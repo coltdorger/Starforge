@@ -3,7 +3,7 @@ import {feature,merge} from 'topojson-client'
 import {geoPath,geoEquirectangular} from 'd3-geo'
 import {loadImage} from '@napi-rs/canvas'
 import fs from 'node:fs'
-import {nodes,symbols,px,W,H,X,Y} from './symbols.mjs'
+import {nodes,symbols,glyphs,px,W,H,X,Y} from './symbols.mjs'
 const world=JSON.parse(fs.readFileSync('node_modules/world-atlas/countries-50m.json'))
 const groups={
  eu_lon:'United Kingdom|Ireland|Isle of Man|Jersey|Guernsey',
@@ -82,7 +82,7 @@ for(const [id,g] of shapes){
 }
 
 for(const n of nodes.filter(n=>['mega','city'].includes(n.kind))){
- const x=X(n.lon),y=Y(n.lat),r=n.kind==='mega'?57:n.terrain==='urban'?37:22
+ const x=X(n.lon),y=Y(n.lat),r=n.kind==='mega'?76:n.terrain==='urban'?47:22
  c.save();c.translate(x,y)
  const haze=c.createRadialGradient(0,0,0,0,0,r*1.65)
  haze.addColorStop(0,'#f9bd72ac');haze.addColorStop(1,'#f89c5300');rect(-2*r,-2*r,4*r,4*r,haze)
@@ -90,7 +90,10 @@ for(const n of nodes.filter(n=>['mega','city'].includes(n.kind))){
   const l=rand()*6.283,d=rand()**1.6*r
   const dx=Math.cos(l)*d,dy=Math.sin(l)*d*.72
   if(buf[4*(Math.round(y+dy)*W+Math.round(x+dx))]<38)continue
-  rect(dx,dy,rand()*2+.5,1.2,rand()<.45?'#ffe2a3be':'#352f30a0')
+  if(n.terrain==='urban'&&i%4===0){
+    const q=rand()*3+.8
+    rect(dx+1,dy+1,q,2,'#302e32ac');rect(dx,dy,q,2,'#bac2cbbb')
+  }else rect(dx,dy,rand()*2+.5,1.2,rand()<.45?'#ffe2a3be':'#352f30a0')
  }
  c.restore()
 }
@@ -103,6 +106,19 @@ if(process.argv[1].endsWith('atlas.mjs')){
  rect(36,36,5,108,blue)
  text('EARTH    /    REGIONAL SURVEY     01',59,64,16,blue,'M')
  text('Europe & North Africa',58,105,40,white,'D')
+ rect(36,145,409,52,'#081621ee','#476275')
+ line([58,171,89,171],white,2)
+ text('Land route',101,171,17,white,'S')
+ line([239,171,276,171],blue,2,[6,5])
+ text('Sea route',287,171,17,white,'S')
+ const labels=['plains','forest','mountains','urban','desert','ocean']
+ rect(1072,H-84,W-1108,52,'#081621f5','#476275')
+ labels.forEach((label,i)=>{
+   let x=[1106,1254,1402,1596,1744,1900][i],y=H-58
+   if(label==='urban')icon(a,7,x,y,24,'#e5dbb6')
+   else a.path(glyphs[label],x,y,24,'#e5dbb6',2)
+   text(label[0].toUpperCase()+label.slice(1),x+23,y,19,white,'B')
+ })
  rect(36,H-80,640,46,'#081621ee')
  text('32 PX / DEG     +     5° GRID     /     EQUIRECTANGULAR     /     N ↑',55,H-57,15,sub,'M')
  a.save('../maps/earth/europe-north-africa.png')
