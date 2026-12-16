@@ -30,7 +30,11 @@ Then open the address it prints (usually http://localhost:5173).
 - Build units in your cities from the left panel. Start research on the right; the technology
   and military trees each research one project at a time.
 - To move units, choose how many with + or All, then right-click the destination.
-- Land units need transport ships (6 units each) to cross a sea zone.
+- Select land units together with transports (6 seats each) or airlifts (3 each) to cross sea zones. Airborne infantry can cross independently and must finish on land.
+- Use the city production filters to browse Land, Air, Sea and Strategic units. Select any unit name, including locked units, to see a 3D preview and the required research.
+- Radar stations, mobile radar and AWACS improve local landing warnings. Only the best warning bonus applies. Stationary theater defense also helps neighboring regions.
+- In peaceful regions, stationary supply trucks restore land units on friendly ground. Carriers restore aircraft. Repairs pause during shortages.
+- Move a cruise or nuclear missile to an Elven Spire. Select that territory and confirm a single-use order. A nuclear order costs 15 morale before normal victory rewards and requires more than 15 morale.
 - Artillery and cruisers fire into the next territory without being hit back.
 - Terrain matters: armor on plains and desert, infantry in cities, forests and mountains.
   Mountains can be fortified further than anywhere else.

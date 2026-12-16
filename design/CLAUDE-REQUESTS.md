@@ -1,12 +1,8 @@
 # Implementation requests for Claude
 
-All 19 model IDs load in both development and the local production preview. The model pack is approximately 32.8 MiB and the loader requests the full set at startup. No game source or tests changed.
+The expanded game now loads 34 GLBs (about 54 MiB), restores flight clearance and centers the rotating previews. The production panel supports category filters and unit previews before research. The modal now appears above the top bar.
 
-## Height and preview follow-up
-
-- **Preserve altitude.** In src/render/models.ts the normalization step subtracts the model minimum Y. It cancels the modeled altitude on fighter, helicopter and wyvern and the smaller hover gap on skimmer. Preserve those four offsets when fitting the X/Z footprint, or restore them when placing the unit. Apply clearance once. The aircraft's lowest point is 48% of footprint length above the origin and the Skimmer's is 9%. Ground and naval models should still touch the ground plane. Check stationary and moving units as well as the rotating preview.
-- **Compact desktop.** In a 1366 × 768 production preview the wrapped top bar overlapped the unit dialog heading. Put the modal above the top bar and keep Close visible. The standalone gallery centers the actual geometry for each view and uses a separate camera from the game.
-- **Distribution.** Copy all 19 GLBs together to the same public directory in the release. If first-load latency is a concern, measure on a cold browser cache before deciding whether to defer unused units.
+Measure cold startup latency before deciding whether to defer unused units.
 
 ## Model presentation
 
@@ -26,7 +22,7 @@ All 19 model IDs load in both development and the local production preview. The 
 ## Interface decisions
 
 - Pin the date, speed, stock, meters and countdown. Reserve a conditional row for shortages and pending decisions so these alerts never obscure the map or overlap Save and New game. Keep values tabular. Expose the contributing factors and trend for each meter before adding directional indicators.
-- In the production panel, make the unit name open its details and the cost start an order. When all 13 types unlock, allow the production section to expand to panel height. Pin the queue and use compact rows. Expose disabled reasons with the control and make every action accessible from the keyboard. The current build hides non-coastal ship choices and puts some disabled reasons in hover titles. Section 5b asks for visible blocking reasons.
+- In the production panel, make the unit name open its details and the cost start an order. When all 28 Earth types unlock, allow the production section to expand to panel height. Pin the queue and use compact rows. Expose disabled reasons with the control and make every action accessible from the keyboard. The current build hides non-coastal ship choices and puts some disabled reasons in hover titles. Section 5b asks for visible blocking reasons.
 - Pair each tier 1 research project with its tier 2 child or children. Keep active work visible. Preserve both independent research slots, progress and prerequisites. Use a visible Resume label after a switch.
 - On Doctrine, show the focused choice before confirmation. Compute the closure list from both excluded roots and all descendants. Once adoption starts, replace the idle warning with percent, time left, Cancel and the lost-progress warning. While adoption is underway, prevent a second choice as the engine already does. Restore tentative rival paths if canceled. At narrower widths, retain the eight data columns and provide scrolling with pinned headers and keyboard focus tracking.
 - The bottom-right detail in the doctrine sheet illustrates consecutive states. Do not ship this annotation in the live screen. The asset spec describes static poses and mentions idle, while the current loader only loads the scene. All 19 GLBs are static and contain no animation clips.

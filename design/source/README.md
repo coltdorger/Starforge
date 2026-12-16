@@ -24,7 +24,7 @@ The terrain step fetches elevation data from Mapzen on AWS and physical vectors 
 | models.mjs | Approved tank and Walker masters, pose, centering, validation and GLB export |
 | catalog.mjs, forms.mjs and palette.mjs | Shared miniature geometry, materials and new unit registry |
 | squads.mjs, vehicles.mjs, aircraft.mjs, fleet.mjs and elven.mjs | Editable masters for the other 17 units |
-| roster.mjs | Both views of all 19 models rendered through the game loader |
+| roster.mjs | Both views of all 34 models rendered through the game loader |
 | finish.mjs | UV packing, visibility bake, surface pigments and texture embedding |
 | proof.mjs and studio.mjs | Load the real game models in an isolated Chrome session and render study views |
 | atlas.mjs and symbols.mjs | Reproject heights, shade terrain, draw boundaries, cities and routes |
@@ -32,6 +32,8 @@ The terrain step fetches elevation data from Mapzen on AWS and physical vectors 
 | command.mjs | London screenshot compositions at two sizes |
 | doctrine.mjs and insignia.mjs | Layout from doctrine data and custom insignia paths |
 | guide.mjs | One-page guide and multi-angle model sheets |
+| reinforcements.mjs | 15 additional Earth models |
+| game-smoke.mjs | Isolated London production and single-use order checks against the running Vite server |
 | verify.mjs | GLB, atlas, contrast, doctrine coverage, game loader, gallery and image-size checks |
 
 To regenerate just one file, use `node models.mjs fighter` with the desired unit ID. Rebuild the roster after changing a model. Model-only work does not require the cartography downloads.
