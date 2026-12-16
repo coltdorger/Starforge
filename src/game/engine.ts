@@ -3,7 +3,7 @@
 // advances one in-game hour per tick().
 
 import { efficiency,travelSpeed,flightRange } from './formations';
-import { advanceAir, airBlock, base, checkBases, inTransit, launch, missile, reachError, syncCargo } from './air';
+import { advanceAir, airBlock, base, checkBases, inTransit, launch, missile, syncCargo } from './air';
 import { falloutTick, resolveStrikes, present } from './strikes';
 import { contactTick } from './contact';
 import { blocs, commandsUnit, entitled, governs, influencePerDay, inaugurate } from './presidency';
@@ -531,7 +531,7 @@ function splitMovement(units:Unit[]) {
 }
 
 /** Collect all possible endpoints in one pass. Airborne groups may transit water. */
-export function destinations(units: Unit[],s?:GameState): Set<string> {
+export function destinations(units: Unit[],s:GameState): Set<string> {
   const reached = new Set<string>();
   if (!units.length||units.some(u=>missile(u)||u.carriedBy)) return reached;
   const from = units[0].node;
@@ -540,9 +540,8 @@ export function destinations(units: Unit[],s?:GameState): Set<string> {
     const {linked,aircraft,carried}=splitMovement(units);
     const targets=linked.length ? destinations(linked,s) : new Set(NODE_LIST.map(n=>n.id));
     for(const id of targets){
-      const rebase=s?base(s,id,units[0].faction):['city','mega'].includes(NODES[id].kind);
-      if(id===from||carried.length&&!rebase||aircraft.some(u=>s?
-        airBlock(s,u,id,rebase?'rebase':'patrol'):reachError(u,id,rebase)))targets.delete(id);
+      const rebase=base(s,id,units[0].faction);
+      if(id===from||carried.length&&!rebase||aircraft.some(u=>airBlock(s,u,id,rebase?'rebase':'patrol')))targets.delete(id);
     }
     return targets;
   }

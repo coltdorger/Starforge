@@ -1,3 +1,4 @@
+import { reach } from '../src/game/formations';
 import { expect, it } from 'vitest';
 import { NODES,distKm } from '../src/data/map';
 import { UNITS } from '../src/data/units';
@@ -227,4 +228,16 @@ it('applies the larger mega-city costs to coalition support and limits forts to 
   run(s,remainingHours(s,u));
   expect(s.presidency!.support.Europe).toBe(support-25);
   expect(s.news.at(-1)?.headline).toMatch(/MEGA CITY/);
+});
+
+it('anchors shrinking fuel circles at home and combat support at the patrol',()=>{
+  const s=game(),jet=spawn(s,'fighter',home);
+  s.nodes[away].owner='elven';
+  orderMove(s,[jet.id],away);
+  run(s,remainingHours(s,jet));
+  const overlay=reach(s,[jet]);
+  expect(overlay.node).toBe(home);
+  expect(overlay.inner).toBeLessThan(5000);
+  expect(overlay.support).toEqual(new Set([away]));
+  expect(overlay.air.size).toBe(0);
 });

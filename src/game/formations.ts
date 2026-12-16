@@ -46,11 +46,13 @@ export function reach(s:GameState,units:Unit[]){
   const inner=aircraft.length?Math.min(...aircraft.map(u=>combatRadius(u.fuel!)),radius!):undefined;
   const envelope={support,air,radius,node,inner,attacking:false};
   if(!node)return envelope;
-  if(units.some(u=>Object.values(UNITS[u.type].attack).some(v=>v>0)))support.add(node);
-  if(!s.battles.includes(node)&&units.some(u=>UNITS[u.type].range&&!u.move)){
-    for(const id of NODES[node].neighbors)support.add(id);
+  // Combat is local to a patrol, even though its fuel circles stay at home.
+  const location=units[0].node;
+  if(units.some(u=>!u.move&&Object.values(UNITS[u.type].attack).some(v=>v>0)))support.add(location);
+  if(!s.battles.includes(location)&&units.some(u=>UNITS[u.type].range&&!u.move)){
+    for(const id of NODES[location].neighbors)support.add(id);
   }
-  if(radius)for(const n of NODE_LIST){
+  if(radius&&!units.some(u=>u.mission||missile(u)))for(const n of NODE_LIST){
     if(n.id!==node && distKm(node,n.id)<=(base(s,n.id,units[0].faction)?radius:inner??radius))air.add(n.id);
   }
   return envelope;
