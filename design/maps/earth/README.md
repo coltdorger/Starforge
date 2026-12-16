@@ -1,6 +1,6 @@
 # Europe and North Africa • approval plate
 
-Equirectangular, 21° W to 45° E and 68° N to 20° N, 32 pixels per degree. The extra resolution lets us review close zoom. This is a regional illustration with overlays. The playable map uses [4096 × 2048 relief](../../../public/earth/relief.webp) and [70 GeoJSON features](../../../public/earth/territories.geojson). Game regions are constructed around the fictional campaign nodes and clipped to land or sea. They are gameplay boundaries.
+Equirectangular, 21° W to 45° E and 68° N to 20° N, 32 pixels per degree. The extra resolution lets us review close zoom. This is a regional illustration with overlays. The playable map uses [4096 × 2048 relief](../../../public/earth/relief.webp) and [120 GeoJSON features](../../../public/earth/territories.geojson). Game regions are constructed around the fictional campaign nodes and clipped to land or sea. They are gameplay boundaries.
 
 The terrain comes from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) with [source credits by region](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Coastlines, rivers and lakes use [Natural Earth](https://www.naturalearthdata.com/) at 1:50 million, including land via world-atlas. See [the build instructions](../../source/README.md) for how to regenerate them.
 

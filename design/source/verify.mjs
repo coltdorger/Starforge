@@ -59,7 +59,7 @@ try{
  for(const id in totals)assert(message.split('for ')[1].split(', ').includes(id))
  console.log(message)
  await tab.goto('http://localhost:5173/design/review/')
- const sheets={roster:[2222,4658],guide:[1920,1350],command:[1920,1080],compact:[1366,768],doctrine:[1920,1080],map:[2112,1536]}
+ const sheets={roster:[2222,5038],guide:[1920,1350],command:[1920,1080],compact:[1366,768],doctrine:[1920,1080],map:[2112,1536]}
  for(const id of [...Object.keys(totals),...Object.keys(sheets)]){
    const link='[href="#'+id+'"]'
    if(id in totals)await tab.locator('#unit').selectOption(id)

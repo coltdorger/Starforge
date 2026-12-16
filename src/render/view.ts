@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { LINK_LIST, NODES, NODE_LIST, type MapNode } from '../data/map';
+import { commandsUnit,governs } from '../game/presidency';
+import { stacks, type Reach } from '../game/formations';
 import { Earth } from './earth';
 import { district } from './district';
 import { UNITS } from '../data/units';
@@ -74,7 +76,10 @@ export class MapView {
     this.controls.update();
 
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x33485e, 2.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    const rim=new THREE.DirectionalLight(0xb4e0ff,1.04);
+    rim.position.set(40,32,-65);
+    this.scene.add(rim);
+    const sun = new THREE.DirectionalLight(0xffebc9, 2.1);
     sun.position.set(-60, 120, 80);
     this.scene.add(sun);
 
@@ -83,7 +88,7 @@ export class MapView {
     this.scene.add(this.unitLayer,this.stacks,this.routes);
 
     this.selection = new THREE.Mesh(
-      new THREE.TorusGeometry(NODE_R + 0.9, 0.16, 8, 40).rotateX(Math.PI / 2),
+      new THREE.TorusGeometry(NODE_R + 0.9, 0.083, 8, 40).rotateX(Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0xffe066 }),
     );
     this.selection.visible = false;
@@ -113,15 +118,15 @@ export class MapView {
     this.earth = new Earth(this.scene,()=>{this.dirty=true});
     const discGeo = new THREE.CylinderGeometry(NODE_R, NODE_R, 0.3, 28);
     const seaGeo = new THREE.CylinderGeometry(2.6, 2.6, 0.1, 28);
-    const ringGeo = new THREE.TorusGeometry(NODE_R + 0.3, 0.14, 8, 36).rotateX(Math.PI / 2);
-    const megaRingGeo = new THREE.TorusGeometry(NODE_R + 0.9, 0.28, 8, 40).rotateX(Math.PI / 2);
+    const ringGeo = new THREE.TorusGeometry(NODE_R + 0.3, 0.065, 8, 36).rotateX(Math.PI / 2);
+    const megaRingGeo = new THREE.TorusGeometry(NODE_R + 0.9, 0.096, 8, 40).rotateX(Math.PI / 2);
     const alertGeo = new THREE.TorusGeometry(NODE_R + 1.6, 0.22, 8, 40).rotateX(Math.PI / 2);
 
     for (const n of NODE_LIST) {
       const p = pos(n);
       const sea = n.kind === 'sea';
       const disc = new THREE.Mesh(sea ? seaGeo : discGeo, new THREE.MeshStandardMaterial({
-        color: sea?0x163c51:0x132333, roughness: 0.8, transparent: sea, opacity: sea ? 0.55 : 1,
+        color: sea?0x163c51:0x142434, roughness: 0.8, transparent: true, opacity: sea ? 0.35 : .62,
       }));
       disc.position.copy(p);
       disc.userData.node = n.id;
@@ -259,13 +264,45 @@ export class MapView {
       const city=this.cities.get(id);
       if(city)city.visible=d<195;
     }
+    if(d>=55&&d<190)for(const item of this.stacks.children){
+      const obj=item as CSS2DObject;
+      if(!obj.element.classList.contains('summary'))continue;
+      const p=obj.position.clone().project(this.camera);
+      const x=(1+p.x)*w/2,y=(1-p.y)*h/2;
+      const box=[x-22,y-10,x+22,y+10];
+      obj.visible=!boxes.some(([l,t,r,b])=>l<box[2]&&box[0]<r&&t<box[3]&&box[1]<b);
+      if(obj.visible)boxes.push(box);
+    }
     this.unitLayer.visible=d<55;
     this.stacks.visible=d>=55&&d<190;
     this.host.classList.toggle("near",d<54);
     this.host.classList.toggle('overview',d>=190);
   }
 
-  private pick(e: PointerEvent): string | null {
+  /** Hit-test the visible models, leaving terrain dragging to MapControls. */
+  unitAt(e: PointerEvent): number | undefined {
+    if (!this.unitLayer.visible || e.target !== this.renderer.domElement) return;
+    const rect=this.renderer.domElement.getBoundingClientRect();
+    const v=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);
+    const ray=new THREE.Raycaster();
+    ray.setFromCamera(v,this.camera);
+    for(const hit of ray.intersectObjects(this.unitLayer.children,true)){
+      let obj:THREE.Object3D|null=hit.object;
+      while(obj && obj.parent!==this.unitLayer)obj=obj.parent;
+      if(obj?.userData.formation)return obj.userData.formation;
+    }
+    // A small grab area also covers gaps between the model's meshes.
+    let best:number|undefined, distance=11;
+    for(const obj of this.unitLayer.children){
+      if(!obj.userData.formation)continue;
+      const p=obj.position.clone().project(this.camera);
+      const d=Math.hypot((p.x-v.x)*rect.width/2,(p.y-v.y)*rect.height/2);
+      if(d<distance){distance=d;best=obj.userData.formation}
+    }
+    return best;
+  }
+
+  pick(e: PointerEvent): string | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const v = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     const ray = new THREE.Raycaster();
@@ -292,9 +329,9 @@ export class MapView {
   }
 
   /** Rebuilds everything that depends on game state. Called a few times a second. */
-  sync(s: GameState, selected: string | null, routes: Set<string>): void {
+  sync(s: GameState, selected: string | null, routes: Set<string>,reach:Reach): void {
     this.dirty=true;
-    this.earth.sync(s,selected);
+    this.earth.sync(s,selected,reach);
     this.selected=selected;
     this.lastLayout='';
     this.occupied.clear();
@@ -306,7 +343,10 @@ export class MapView {
     for(const [id,obj] of this.names){
       const n=NODES[id],ns=s.nodes[id],el=obj.element;
       el.classList.toggle('selected',id===selected);
+      el.classList.toggle('independent',ns.owner==='human'&&!governs(s,id));
       el.classList.toggle('reachable',routes.has(id));
+      el.classList.toggle('support',reach.support.has(id));
+      el.classList.toggle('air-reach',reach.air.has(id));
       const status = ns.capture ? 'Capture '+ns.capture+'/'+CAPTURE_HOURS+'h'
         : ns.strike ? 'Strike '+ns.strike+'h' : ns.fort ? 'Fort '+ns.fort : '';
       el.querySelector('span')!.dataset.status = status;
@@ -314,11 +354,11 @@ export class MapView {
       el.classList.toggle('engaged',s.battles.includes(id));
       el.dataset.count=String(counts.get(id)??'');
       if(!['city','mega'].includes(n.kind))continue;
-      const signature=ns.fort+'/'+(ns.facilities??[]).join();
+      const signature=(selected===id?1:0)+'|'+ns.fort+'/'+(ns.facilities??[]).join();
       if(this.built.get(id)===signature)continue;
       const old=this.cities.get(id);
       if(old){this.scene.remove(old);old.geometry.dispose();old.material.dispose()}
-      const city=district(id,ns);
+      const city=district(id,ns,selected===id);
       this.cities.set(id,city);this.built.set(id,signature);this.scene.add(city);
     }
     for (const [id, ring] of this.rings) {
@@ -366,73 +406,59 @@ export class MapView {
       this.stacks.add(marker);
     }
 
-    // One model per unit type per place, with a count.
-    const groups = new Map<string, { type: string; node: string; next: string | null; frac: number; n: number }>();
-    for (const u of s.units) {
-      const next = u.move?.path[0] ?? null;
-      const key = `${u.node}|${next}|${u.type}`;
-      const g = groups.get(key);
-      if (g) g.n++;
-      else groups.set(key, { type: u.type, node: u.node, next, frac: moveFraction(u), n: 1 });
-    }
-    const slots = new Map<string, number>();
-    const tokens = new Map<string,{obj:CSS2DObject;count:number;extra:number}>();
-    for (const g of groups.values()) {
-      const d = UNITS[g.type];
-      const side = d.faction === 'human' ? 1 : -1;
-      const A = pos(NODES[g.node]);
-      const slotKey = `${g.node}|${g.next}|${d.faction}`;
-      const slot = slots.get(slotKey) ?? 0;
-      slots.set(slotKey, slot + 1);
-      const col = slot % 4, row = Math.floor(slot / 4);
-      const p = new THREE.Vector3(A.x + (col - 1.5) * 2.5, 0.2, A.z + side * (NODE_R + 1.8 + row * 2.6) + (side > 0 ? 1.4 : 0));
-      if(!g.next){
-        const bank=Math.floor(slot/4),j=slot%4;
-        p.set(A.x+side*(3.65+bank*1.92),.32,A.z+(j-1.5)*1.71);
+    // One marker per formation sharing location and orders. Merge on arrival.
+    const slots=new Map<string,number>();
+    for(const group of stacks(s)){
+      const first=group[0], node=first.node, next=first.move?.path[0];
+      const owned=commandsUnit(s,first);
+      const mobile=group.filter(u=>UNITS[u.type].domain!=='static');
+      const lead=(mobile.length?mobile:group).reduce((a,b)=>UNITS[a.type].hp>=UNITS[b.type].hp?a:b);
+      const side=first.faction==='human'?1:-1;
+      const key=node+side;
+      const index=slots.get(key)??0;
+      slots.set(key,index+1);
+      const p=pos(NODES[node]);
+      if(next){
+        const b=pos(NODES[next]),frac=moveFraction(first);
+        let dx=b.x-p.x;
+        if(Math.abs(dx)>180)dx-=Math.sign(dx)*360;
+        p.x=((p.x+dx*frac+540)%360)-180;
+        p.z+=(b.z-p.z)*frac;
       }
-      const model = getModel(g.type);
-      model.scale.setScalar(g.next?1.04:1);
-      if (g.next) {
-        const B = pos(NODES[g.next]);
-        let dx = B.x - A.x;
-        if (dx > 180) dx -= 360;
-        if (dx < -180) dx += 360;
-        p.x += dx * g.frac;
-        p.z += (B.z - A.z) * g.frac;
-        if (p.x > 180) p.x -= 360;
-        if (p.x < -180) p.x += 360;
-        model.rotation.y = Math.atan2(dx, B.z - A.z);
-      } else if (d.faction === 'elven') {
-        model.rotation.y = 0;
-      } else {
-        model.rotation.y = Math.PI;
-      }
-      let token=tokens.get(slotKey);
-      if(!token){
-        const obj=label('','stack '+d.faction);
-        obj.position.copy(p);
-        obj.position.x-=side*9.7;
-        obj.position.z+=1.5;
-        obj.element.onclick=()=>this.onPick(g.node,0);
-        obj.element.oncontextmenu=e=>{e.preventDefault();this.onPick(g.node,2)};
-        this.stacks.add(obj);
-        token={obj,count:0,extra:0};
-        tokens.set(slotKey,token);
-      }
-      if(slot<3){
-        token.obj.element.insertAdjacentHTML('beforeend',`<span title="${d.name}"><img src="/units/${g.type}.webp" alt="${d.name}">${g.next?'›':'×'}${g.n}</span>`);
-      }else token.extra+=g.n;
-      token.count+=g.n;
+      const anchor=p.clone();
+      if(!next)p.x+=side*(NODES[node].kind==='mega'?4.35:3.55);
+      p.z+=index*2.6;
+      p.y=.32;
+      const model=getModel(lead.type);
+      model.scale.setScalar(1.88);
       model.position.copy(p);
+      model.rotation.y=next?Math.atan2(NODES[next].lon-NODES[node].lon,NODES[node].lat-NODES[next].lat):side*2.36;
+      if(owned&&mobile.length)model.userData.formation=lead.id;
       this.unitLayer.add(model);
-      if (g.n > 1) {
-        const t = label(`×${g.n}`, `unit-label ${d.faction}`);
-        t.position.set(p.x + 1.1, d.class === 'air' ? 2.6 : 1.8, p.z + 0.9);
-        this.unitLayer.add(t);
-      }
-    }
-    for(const {obj,extra} of tokens.values()){
-      if(extra)obj.element.insertAdjacentHTML('beforeend','<small>+'+extra+' more</small>');
+      const hp=group.reduce((sum,u)=>sum+u.hp,0)/group.reduce((sum,u)=>sum+UNITS[u.type].hp,0);
+      const command=owned?'Coalition':first.command??'Elven';
+      const title=command+' · '+NODES[node].name+(next?' → '+NODES[first.move!.path.at(-1)!].name:'')+' · '+group.length+' units';
+      const cls='stack formation '+first.faction+(!owned&&side===1?' neutral':'');
+      const tag=(near:boolean)=>{
+        const obj=label('',cls+(near?' counter':node===selected||next||s.battles.includes(node)?'':' summary'));
+        obj.element.title=title;
+        obj.element.dataset.node=node;
+        obj.element.innerHTML=`<span ${owned&&mobile.length?'data-unit="'+lead.id+'"':''}>
+          <img src="/units/${lead.type}.webp" draggable="false" alt="">
+          <b>${next?'› ':''}${group.length}</b></span><i style="width:${Math.round(100*hp)}%"></i>`;
+        obj.element.onclick=()=>this.onPick(node,0);
+        obj.element.oncontextmenu=e=>{e.preventDefault();this.onPick(node,2)};
+        obj.position.copy(near?p:anchor);
+        if(near){obj.position.z-=2.1;obj.position.y+=.9}
+        else{
+          obj.position.z-=(next?0:NODES[node].kind==='mega'?3.9:3.1);
+          if(s.battles.includes(node))obj.position.x+=side*2.6;
+          obj.position.z+=index*2.45;
+        }
+        return obj;
+      };
+      this.unitLayer.add(tag(true));
+      this.stacks.add(tag(false));
     }
   }
 

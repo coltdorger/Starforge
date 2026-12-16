@@ -10,7 +10,7 @@ try{
  const ready=page.waitForEvent('console',{predicate:m=>m.text().includes('loaded final models'),timeout:30000})
  await page.goto('http://localhost:5173/')
  await ready
- await page.click('#fresh')
+ await page.click('#unified')
  await page.click('#modal [data-a=close]')
  const box=await page.locator('.node-label').filter({hasText:/^London$/}).boundingBox()
  await page.mouse.click(box.x+box.width/2,box.y+box.height/2-9)

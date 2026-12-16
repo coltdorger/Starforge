@@ -1,54 +1,51 @@
-# Chapter 1 · Defense of Earth
+# Chapter 1 • Presidential campaign
 
-[World overview](../design/review/globe.webp) · [London district](../design/review/district.webp) · [Paris in combat](../design/review/campaign-battle.webp) · [Doctrines](../design/review/tree1366.webp)
+[Press room](../design/review/briefing.webp) · [New York](../design/review/president.webp) · [Coalition summit](../design/review/summit.webp) · [Split stack](../design/review/split.webp) · [Range display](../design/review/air-range.webp) · [London district](../design/review/district.webp) · [All models](../design/review/roster.png)
 
-## Campaign balance
+## Scenario assumptions
 
-All 180 scripted rules runs reached an ending within 200 in-game days. The first batch compared nine strategies on the same ten seeds. Active strategies won 44 of 80 campaigns. Leaving Earth unattended lost all ten. The second batch used seeds 1 through 30, overlapping a few of the first ten. See the [results by strategy and seed](chapter-one-campaigns.csv).
+The US, Russia, China and Europe start with 76, 54, 46 and 38 formations respectively. The remaining five delegations have 96 between them. These are fictional game weights. The alternate Unified Earth scenario uses approximate 2020 regional personnel shares from the [World Bank and IISS](https://data.worldbank.org/indicator/MS.MIL.TOTL.P1). No scenario represents present-day deployments.
 
-| Strategy | Wins in first 10 | Wins in 30-seed check |
-| --- | ---: | ---: |
-| Air | 9 | 17 |
-| Mechanized | 7 | |
-| City development | 7 | |
-| Defense | 6 | |
-| Combined | 4 | 11 |
-| Naval | 4 | |
-| Reserve | 4 | |
-| Rapid | 3 | 14 |
-| Idle | 0 | |
+The [Conflict of Nations unit guide](https://wiki.conflictnations.com/Units) informed the grouped orders, efficiency, speed, destination and ETA display. Starforge uses its own tuning. Each unit above the most overloaded domain’s threshold reduces group speed and combat efficiency by 1.2 percentage points, down to 80%. The thresholds are 10 land, 5 air and 5 sea. Combat considers the side present in the territory. Route estimates assume current road control and no interruption by fighting.
 
-Air remains strong, especially on the original seeds. The larger sample gave a less lopsided result. These figures measure scripted decisions and include repeated seeds. They do not predict human win rates. The tuning pass reduced ordinary aircraft damage against Spires, rewarded mixed ground groups, adjusted repairs and costs, and prevented isolated enemy units from stalling reinforcement waves.
+## Playtests
 
-## Browser checks
+Fifty deterministic campaigns reached an ending. See the [seed results](chapter-one-campaigns.csv). The scripts used the same ten seeds per strategy and skipped single-use strategic strikes. The player script accepted the default joint statement, selected research, resolved events and deployed forces. The president strategy also sought agreements. The isolation strategy kept the US on its own. The passive and idle controls took no player actions. New contracts came from the production manager.
 
-Two automated Chrome campaigns began at New Game and advanced with an accelerated clock. Both saved and reloaded at hour 480. The first lost the last mega city on day 74. The second lost on morale on day 70. Both completed without page errors. A separate check loaded the last hour of winning and losing simulations and verified the ending, final newspaper and map review in Chrome.
+| Scenario | Strategy | Wins out of 10 |
+| --- | --- | ---: |
+| US President | Coalition diplomacy | 5 |
+| US President | Isolation | 0 |
+| US President | Passive | 0 |
+| Unified Earth | Managed recruitment | 10 |
+| Unified Earth | Idle | 0 |
 
-The browser tests also visited all 70 territories, opened 49 district previews, checked both research queues, ordered units with the keyboard, commissioned construction, tested production refunds and confirmed and canceled strategic orders. A separate mixed-force battle fixture exercised the combat panel. Layout checks covered 1366 × 768, 1920 × 1080 and 2560 × 1440. Unit models are static meshes. Cities use stylized architecture and individually configured skylines.
+These results compare scripted decisions. They are not estimates of human win rates. Unified Earth is considerably easier in this sample. The first Elven expedition in the coalition runs landed 173–177 formations plus 12 Spires. The scenario allows 150–200. The expedition enters at 82% health after transit. Later reinforcements enter at full health. Uncontested occupied territory produces a terrain-specific group every 120 hours. Subsequent waves still depend on Spires.
+
+## Checks
+
+The production build and 73 Vitest tests passed. Chrome checks covered the first statement, independent and allied control, diplomacy, save and reload, individual formation selection, invalid drops, cancellation, dragging a 3D stack and selected groups, keyboard movement and the range overlay. The map check visited 120 territories and opened 49 city previews. Layout checks covered 1366 × 768, 1920 × 1080 and 2560 × 1440. All 37 static models passed validation.
+
+Victory and defeat were checked in Chrome by loading the final hour of two simulated campaigns. The full 120-day playthroughs ran in the headless rules engine. Browser checks used isolated profiles. Manual human testing and laptop performance testing remain useful.
 
 ## Reproduction
 
-Use Node 24 and PowerShell. From the root, install with `npm ci`, run `npm test` and `npm run build`. Keep `npm run dev -- --port 5173 --strictPort` and `npm run preview -- --port 4175 --strictPort` running in separate terminals. With Chrome installed, run the following from the root.
+Use Node 24, PowerShell and Chrome. Install with `npm ci`, run `npm test` and `npm run build`, then leave `npm run dev -- --port 5173 --strictPort` running. In a second terminal at the repository root run the following.
 
 ```powershell
-$env:SEEDS = '7,11,19,29,41,53,67,71,83,97'
-node tests/campaign.mjs
-$env:SEEDS = (1..30) -join ','
-node tests/campaign.mjs air rapid combined
-$env:SEEDS = '7'
-$env:CHECKPOINT = '1'
-node tests/campaign.mjs combined idle
+$env:SEEDS='7,11,19,29,41,53,67,71,83,97'
+$env:NO_STRIKES='1'
+node tests/campaign.mjs president isolation passive managed idle
+$env:SEEDS='11'
+$env:CHECKPOINT='1'
+node tests/campaign.mjs president passive
 Set-Location design/source
 npm ci
+node president-check.mjs
+node strategy-check.mjs
+node end-check.mjs
 node command-check.mjs
 node game-smoke.mjs
-$env:PLAY_URL = 'http://localhost:4175/'
 node map-check.mjs
-node end-check.mjs
-node browser-campaign.mjs
-$env:SEED = '29'
-$env:PLAN = 'ground'
-node browser-campaign.mjs
+npm run verify
 ```
-
-Each Chrome test uses an isolated profile. The campaign runner uses the normal game rules and serializes the state at hour 700. Browser fixtures use the development server for direct setup of specific encounters. The map, endings and full browser campaigns run on the production preview.

@@ -30,8 +30,10 @@ const settle=()=>page.evaluate(()=>new Promise(resolve=>{
 let orders=0,builds=0,events=0,fights=0
 try{
  await page.goto(path)
- await page.click('#fresh')
+ await page.click('#unified')
  await page.click('#modal [data-a=close]')
+ await act('tab','research')
+ await settle()
  await act('research','industrial_surge')
  await act('research',ground?'mil_tank':'mil_fighter')
  await act('tab','doctrine')
@@ -92,13 +94,14 @@ try{
     else if(!await act('all'))continue
     await page.click('#world')
     await settle()
-    await page.locator('[data-node="'+dest+'"]').dispatchEvent('contextmenu',{button:2})
+    await page.locator('.node-label[data-node="'+dest+'"]').dispatchEvent('contextmenu',{button:2})
     orders++
   }
   if(s.hour===480){
     await act('save')
     await page.reload()
     await page.click('#continue')
+    await page.click('[data-a=tab][data-v=research]')
     assert.equal(await page.evaluate(()=>window.starforge.state.hour),480)
   }
   await page.evaluate(n=>window.starforge.tick(n),s.hour<672?48:12)

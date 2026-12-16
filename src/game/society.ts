@@ -255,9 +255,13 @@ function weeklyEdition(s: GameState, stage: number): void {
   const stories: NewsStory[] = [];
 
   if (s.phase === 'prep') {
-    [headline, deck] = PREP_HEADLINES[Math.min(weekNo - 1, PREP_HEADLINES.length - 1)];
+    [headline, deck] = PREP_HEADLINES[Math.min(Math.floor((weekNo-1)/5), PREP_HEADLINES.length - 1)];
     const days = Math.ceil((s.invasionHour - s.hour) / 24);
-    stories.push({ title: 'Countdown', text: `Astronomers put the Elven fleet ${days} day${days === 1 ? '' : 's'} from Earth orbit. Its course has not changed since it was first detected.` });
+    if(s.presidency&&s.hour<720){
+      headline=['THE FIRST PHOTOGRAPHS','OBSERVATORIES COMPARE NOTES','THE LIGHTS CHANGE COURSE','A SECOND SURVEY'][weekNo-1];
+      deck='Researchers have yet to identify the objects beyond Neptune';
+      stories.push({title:'Unconfirmed reports',text:'Independent teams are checking the projected approach. The White House has asked governments to share their observations.'});
+    }else stories.push({ title: 'Countdown', text: `Astronomers put the Elven fleet ${days} day${days === 1 ? '' : 's'} from Earth orbit. Its course has not changed since it was first detected.` });
   } else {
     if (w.freed.length && w.freed.length >= w.lost.length) {
       headline = w.freed.length === 1 ? `${NODES[w.freed[0]].name.toUpperCase()} RETAKEN` : `${w.freed.length} TERRITORIES LIBERATED`;
@@ -295,9 +299,16 @@ function weeklyEdition(s: GameState, stage: number): void {
 // ---------- hooks called by the engine ----------
 
 export function onGameStart(s: GameState): void {
-  publish(s, 'extra', 'FLEET DETECTED', 'Deep-space arrays track an armada thirty days from Earth', [
+  if(s.presidency){
+    publish(s,'extra','LIGHTS BEYOND NEPTUNE','Unconfirmed sightings prompt a White House briefing',[
+      {title:'A question of distance',text:'The first photographs show a faint chain of lights. Astronomers disagree about their size, origin and destination. A preliminary calculation puts their closest approach four months away.'},
+      {title:'The press gathers',text:'A news crew has arrived at the White House. The President will make the first public statement.'},
+    ]);
+    return;
+  }
+  publish(s, 'extra', 'FLEET DETECTED', 'Deep-space arrays track an armada 120 days from Earth', [
     { title: 'What We Know', text: 'The objects were first taken for a comet swarm. They are decelerating. Every observatory that has looked agrees on the count, the course, and the arrival date.' },
-    { title: 'The Council Convenes', text: 'Heads of government have been summoned to an emergency session. No nation has the means to meet this alone, and none has yet agreed who will command.' },
+    { title: 'The Council Convenes', text: s.presidency ? 'Washington has called for a joint command. The President can open the Coalition summit in Intel and make offers to eight delegations. Each will keep its own command until support reaches 100%.' : 'Heads of government have been summoned to an emergency session. No nation has the means to meet this alone, and none has yet agreed who will command.' },
   ]);
 }
 

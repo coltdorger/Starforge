@@ -1,12 +1,12 @@
 # Starforge · Chapter 1 art review
 
-**All 34 Chapter 1 unit models are integrated.** Earth reads as a present-day military force. The tank wears dusty olive, clay and charcoal paint, with steel blue reserved for recognition markings. The Walker carries its weight on four curved limbs. A violet shell and teal seams define the Elven silhouette from above.
+**All 37 Chapter 1 unit models are integrated.** Earth reads as a present-day military force. The tank wears dusty olive, clay and charcoal paint, with steel blue reserved for recognition markings. The Walker carries its weight on four curved limbs. A violet shell and teal seams define the Elven silhouette from above.
 
 Run `npm ci` and `npm run dev` at the repository root. Open [the review gallery](http://localhost:5173/design/review/) on the port Vite prints. The gallery belongs to the design workspace and runs separately from the playable build. Choose a unit from the faction menu or step through with the previous and next buttons. Drag to orbit, use the wheel to zoom, or focus the canvas and use the arrow and plus/minus keys. Home returns to the default view. **Game map** reproduces the map's light setup. The study sheets use studio lighting and ground shadows.
 
 | Review | Files |
 |---|---|
-| Complete collection | [34-unit contact sheet](review/roster.png) · [All GLBs](../public/models/final/) |
+| Complete collection | [37-unit contact sheet](review/roster.png) · [All GLBs](../public/models/final/) |
 | Palette, surfaces and faction silhouettes | [One-page guide](ui/style-guide.png) |
 | Earth | [Tank study](review/tank.png) · [tank.glb](../public/models/final/tank.glb) |
 | Elven | [Walker study](review/walker.png) · [walker.glb](../public/models/final/walker.glb) |

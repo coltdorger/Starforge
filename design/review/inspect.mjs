@@ -5,7 +5,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 const $=id=>document.getElementById(id)
 import {UNIT_LIST} from '../../src/data/units.ts'
 const sheets={
- roster:['roster.png','All 34 models · Studio and overhead views'],
+ roster:['roster.png','All 37 models · Studio and overhead views'],
  guide:['../ui/style-guide.png','Faction palette, materials and silhouette guide'],
  command:['../ui/mockups/02-london-1920.png','London selected at 1920 × 1080'],
  compact:['../ui/mockups/02-london-1366.png','London selected at 1366 × 768'],

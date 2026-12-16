@@ -9,7 +9,11 @@ const {DOCTRINE_LIST}=await server.ssrLoadModule('/src/data/doctrines.ts')
 const {NODES,MEGA_CITIES,distKm,LAND_NODES}=await server.ssrLoadModule('/src/data/map.ts')
 const {UNITS}=await server.ssrLoadModule('/src/data/units.ts')
 const {commission}=await server.ssrLoadModule('/src/game/city.ts')
+const {negotiate,commandsUnit,blocs}=await server.ssrLoadModule('/src/game/presidency.ts')
 const plans={
+ president:['mil_orbital_battery',[]],
+ isolation:['mil_orbital_battery',[]],
+ passive:['',[]],
  cities:['mil_fighter mil_aa mil_tank',['mechanized','tank','fighter','mobile_radar','radar_station','supply_truck','awacs']],
  reserve:['mil_artillery',['infantry','artillery','infantry','armored_vehicle']],
  mechanized:['mil_tank',['mechanized','tank','supply_truck','mechanized']],
@@ -18,15 +22,24 @@ const plans={
  defense:['mil_aa mil_orbital_battery',['mechanized','mobile_radar','theater_defense','nuclear_missile','infantry']],
  rapid:['mil_special_forces mil_fighter',['airborne','special_forces','airlift','mechanized']],
  naval:['mil_naval mil_cruiser',['marines','submarine','carrier','fighter','destroyer','mechanized']],
+ managed:['mil_fighter mil_artillery mil_tank mil_naval',[]],
  idle:['',[]]
 }
 function play(seed,plan){
  const [mil,cycle]=plans[plan]
- let s=createGame(seed),orders=0,low=0,loss=0,peak=0,events=0,minCities=6,round=0,spent=0
+ const presidential=['president','isolation','passive'].includes(plan)
+ let s=createGame(seed,presidential?'president':'unified'),orders=0,low=0,loss=0,peak=0,events=0,minCities=6,round=0,spent=0
+ if(!presidential && plan!=='managed' && plan!=='idle')s.policy='manual'
  const builds={},trace=[]
- for(;s.hour<24*200 && !['won','lost'].includes(s.phase);){
-  if(s.event && plan!=='idle')for(const i of [0,1,2])if(!resolveEvent(s,i)){events++;break}
-  if(s.hour%6===0 && plan!=='idle'){
+ for(;s.hour<24*280 && !['won','lost'].includes(s.phase);){
+  if(plan==='president' && s.hour%24===0){
+    for(const i of [3,1,2,4,5,6,7,8]){
+      const b=blocs[i]
+      if(negotiate(s,b.name,'aid'))negotiate(s,b.name,'talks')
+    }
+  }
+  if(s.event && plan!=='idle' && plan!=='passive')for(const i of [0,1,2])if(!resolveEvent(s,i)){events++;break}
+  if(s.hour%6===0 && plan!=='idle' && plan!=='passive'){
    if(plan==='cities'&&s.hour<480){
     const n=MEGA_CITIES[Math.floor(s.hour/72)%6]
     if(!s.nodes[n.id].facilities?.length&&!s.nodes[n.id].project)commission(s,n.id,s.hour<145?'lab':'factory')
@@ -35,12 +48,13 @@ function play(seed,plan){
     if(!s.research[tree])for(const id of ids.split(' '))if(!s.techs[id]&&!startResearch(s,id))break
    }
    if(!s.doctrine)for(const d of DOCTRINE_LIST)if(!adoptDoctrine(s,d.id))break
-   for(let i=0;i<6;i++){
+   for(let i=0;i<6 && !presidential && plan!=='managed';i++){
     const city=MEGA_CITIES[(round+i)%6].id
     if(s.nodes[city].queue.length)continue
     if(plan==='cities'&&s.hour<430&&s.resources.materials<170)continue
     if(s.nodes[city].fort===0 && !s.nodes[city].fortHours)buildFort(s,city)
-    if(s.units.length>155 && s.hour<720)continue
+    if(s.wavesSent && !s.units.some(u=>u.faction==='elven') && !s.landings.length)continue
+    if(s.units.length>155 && s.hour<s.invasionHour)continue
     const choices=cycle.filter(t=>s.techs[UNITS[t].requires])
     if(plan==='naval'&&!NODES[city].coastal)choices.push('infantry')
     // Save for a flagship before distributing smaller contracts.
@@ -57,10 +71,19 @@ function play(seed,plan){
    round++
    const foes=s.units.filter(u=>u.faction==='elven')
    const threats=[...new Set([...foes.map(u=>u.node),...visibleLandings(s).map(l=>l.node),...LAND_NODES.filter(n=>s.nodes[n.id].owner==='elven').map(n=>n.id)])]
-   const here=Object.groupBy(s.units.filter(u=>u.faction==='human'&&!u.move),u=>u.node)
+   // If only occupied territory remains, procure airborne formations for isolated islands.
+   if(!foes.length && threats.length && s.wavesSent && !s.landings.length){
+     const airborne=s.units.filter(u=>u.type==='airborne').length
+     const queued=LAND_NODES.some(n=>s.nodes[n.id].queue.some(q=>q.type==='airborne'))
+     if(!airborne&&!queued){
+       if(!s.techs.mil_special_forces)startResearch(s,'mil_special_forces')
+       else if(!presidential&&plan!=='managed')for(const n of LAND_NODES)if(!queueBuild(s,n.id,'airborne'))break
+     }
+   }
+   const here=Object.groupBy(s.units.filter(u=>commandsUnit(s,u)&&!u.move),u=>u.node)
    for(const [node,army] of Object.entries(here)){
     if(foes.some(u=>u.node===node)){
-     for(const u of army)if(u.type.endsWith('_missile')&&!strikeSpire(s,node,u.type))spent++
+     for(const u of army)if(!process.env.NO_STRIKES && u.type.endsWith('_missile')&&!strikeSpire(s,node,u.type))spent++
      continue
     }
     if(!threats.length||threats.includes(node))continue
@@ -87,8 +110,9 @@ function play(seed,plan){
   if(s.shortage)low++
   if(s.hour%168===0)trace.push([s.hour/24,s.units.length,s.spiresDestroyed,Math.round(s.morale)])
  }
- if(peak>150)throw Error('Enemy cap exceeded')
- return {plan,seed,result:s.phase,hours:s.hour,waves:s.wavesSent,spires:s.spiresDestroyed,minCities,loss,low,peak,orders,spent,events,builds,trace}
+ if(s.phase==='invasion')console.error('Unfinished',plan,seed,s.units.filter(u=>u.faction==='elven').map(u=>u.node),LAND_NODES.filter(n=>s.nodes[n.id].owner==='elven').map(n=>n.id))
+ if(peak>(presidential?320:150))throw Error('Enemy cap exceeded')
+ return {plan,seed,landing:s.presidency?.firstWave,partners:s.presidency?Object.values(s.presidency.support).filter(x=>x>=100).length:0,automated:s.autoCount??0,result:s.phase,hours:s.hour,waves:s.wavesSent,spires:s.spiresDestroyed,minCities,loss,low,peak,orders,spent,events,builds,trace}
 }
 for(const plan of process.argv.length>2?process.argv.slice(2):Object.keys(plans))
  for(const seed of (process.env.SEEDS||'7,29,71').split(',').map(Number))console.log(JSON.stringify(play(seed,plan)))

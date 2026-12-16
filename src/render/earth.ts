@@ -1,3 +1,4 @@
+import type { Reach } from '../game/formations';
 import * as T from 'three';
 import { NODE_LIST } from '../data/map';
 import type { GameState } from '../game/types';
@@ -36,7 +37,9 @@ export class Earth {
       this.previous='';this.refresh();
     }).catch(()=>console.warn('Territory outlines unavailable'));
   }
-  sync(state:GameState,selected:string|null){
+  private reach?:Reach;
+  sync(state:GameState,selected:string|null,reach:Reach){
+    this.reach=reach;
     this.state=state;this.selected=selected;this.refresh();
   }
   pick(x:number,z:number){
@@ -47,7 +50,7 @@ export class Earth {
   private refresh(){
     const s=this.state;
     if(!s||!this.image.naturalWidth)return;
-    const signature=(this.selected??'')+NODE_LIST.map(n=>s.nodes[n.id].owner[0]).join('');
+    const signature=(this.selected??'')+[...this.reach?.support??[]].join()+':'+[...this.reach?.air??[]].join()+NODE_LIST.map(n=>s.nodes[n.id].owner[0]).join('');
     if(signature===this.previous)return;
     this.previous=signature;
     const c=this.ctx;
@@ -61,6 +64,18 @@ export class Earth {
       c.strokeStyle=owner==='none'?'#7194af35':owner==='elven'?'#dfa1ff':'#d2e3d54f';
       c.lineWidth=owner==='elven'?1.4:.74;
       c.stroke(path);
+    }
+    if(this.reach){
+      for(const [list,color,stroke,dash] of [[this.reach.air,'#44dbea36','#75e4fa',[10,7]],[this.reach.support,'#ff9b383d','#ffbe73',[]]] as const){
+        c.setLineDash([...dash]);
+        for(const id of list){
+          const path=this.areas.get(id);
+          if(!path)continue;
+          c.fillStyle=color;c.fill(path,'evenodd');
+          c.strokeStyle=stroke;c.lineWidth=2;c.stroke(path);
+        }
+      }
+      c.setLineDash([]);
     }
     if(this.selected && this.areas.has(this.selected)){
       c.strokeStyle='#ffe095ce';c.lineWidth=1.5;c.stroke(this.areas.get(this.selected)!);

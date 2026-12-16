@@ -3,13 +3,14 @@ import { LAND_NODES, MEGA_CITIES, NODES, NODE_LIST } from '../src/data/map';
 import { TECH_LIST, TECHS } from '../src/data/tech';
 import { ELVEN_UNITS, UNITS } from '../src/data/units';
 import {
-  PREP_HOURS, buildFort, createGame, defenseBonus, elvenStage, findPath, groupInfo, landingDefense,
+  PREP_HOURS, buildFort, createUnifiedGame as createGame, defenseBonus, elvenStage, findPath, groupInfo, landingDefense,
   orderMove, queueBuild, researchBlock, spawn, startResearch, tick, unitsIn, visibleLandings,
 } from '../src/game/engine';
 import type { GameState } from '../src/game/types';
 
 function empty(seed = 7): GameState {
   const s = createGame(seed);
+  s.policy = 'manual';
   s.units = [];
   return s;
 }
@@ -190,6 +191,8 @@ describe('combat balance', () => {
 describe('the invasion', () => {
   it('gives warning, lands on schedule, and starts without combined arms', () => {
     const s = createGame(11);
+    // Isolate the global warning window from starting regional sensors.
+    s.units = s.units.filter(u=>!['radar_station','mobile_radar','awacs'].includes(u.type));
     run(s, PREP_HOURS - 10);
     expect(s.phase).toBe('prep');
     expect(s.landings.length).toBe(4);

@@ -63,6 +63,8 @@ export interface TechDef {
 }
 
 export interface Unit {
+  standing?: boolean;
+  command?: string;
   id: number;
   type: string;
   faction: Faction;
@@ -81,9 +83,10 @@ export interface NodeState {
   fortHours: number;
   /** Hours an invader has held the territory unopposed. */
   capture: number;
-  queue: { type: string; remaining: number }[];
+  queue: { type: string; remaining: number; auto?: boolean }[];
   /** Hours of strike left. Production here is halted while it lasts. */
   strike: number;
+  occupationHours?: number;
 }
 
 export interface NewsStory {
@@ -131,7 +134,13 @@ export interface LogEntry {
 
 export type Phase = 'prep' | 'invasion' | 'won' | 'lost';
 
+export type Policy = 'manual' | 'balanced' | 'ground' | 'air' | 'naval';
 export interface GameState {
+  presidency?: { release?: 'open'|'joint'|'cautious'; firstWave?:number; influence:number; support:Record<string,number>; cooldown:Record<string,number> };
+  policy?: Policy;
+  productionFocus?: string;
+  productionNote?: string;
+  autoCount?: number;
   version: number;
   rng: number;
   hour: number;

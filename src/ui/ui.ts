@@ -1,6 +1,12 @@
 // DOM interface: top bar, territory panel, research and event panel, and modals.
 // It reads GameState and reports clicks through the handlers; it never changes state itself.
 
+import { commandsUnit, governs, commandOf } from '../game/presidency';
+import { intelHtml } from './intel';
+import type { Policy } from '../game/types';
+import { contactStage } from '../game/contact';
+import { occupationTime,occupationType,remainingHours } from '../game/engine';
+import { efficiency,travelSpeed,reach } from '../game/formations';
 import { badges } from './insignia';
 import { facilities, projectBlock, factoryRate } from '../game/city';
 import { getMods, moraleCombat, moraleEconomy, moraleTarget, unityCombat, unityEconomy, unityTarget } from '../game/society';
@@ -23,7 +29,7 @@ export interface UIState {
   node: string | null;
   /** Unit type -> how many of the player's units of that type are selected in the territory. */
   picks: Record<string, number>;
-  tab: 'research' | 'doctrine' | 'news' | 'log';
+  tab: 'intel' | 'research' | 'doctrine' | 'news' | 'log';
   speed: number;
   /** Highest newspaper issue id the player has opened or been shown. */
   newsSeen: number;
@@ -49,6 +55,14 @@ export interface Handlers {
   paper(id: number): void;
   event(): void;
   choose(index: number): void;
+  summit(offer?:string): void;
+  release(key:string):void;
+  adjust(type:string,delta:number):void;
+  split():void;
+  halt():void;
+  selectDomain(domain:string): void;
+  policy(value:Policy): void;
+  priority(name:string): void;
   routes(): void;
   changed(): void;
 }
@@ -81,6 +95,7 @@ export class UI {
   private category = 'All';
   private buildings = false;
   private territory: string|null = null;
+  private theater='';
   private last = { top: '', left: '', right: '' };
 
   constructor(private ui: UIState, private h: Handlers) {
@@ -107,6 +122,11 @@ export class UI {
       case 'district': this.h.district(v);break;
       case 'project': this.h.project(v);break;
       case 'focus': this.h.focus(v);break;
+      case 'summit':this.h.summit();break;
+      case 'offer':this.h.summit(v);break;
+      case 'policy': this.h.policy(v as Policy); break;
+      case 'priority': this.h.priority(v);break;
+      case 'theater': this.theater=this.theater===v?'':v;break;
       case 'routes': this.h.routes(); break;
       case 'dispatch': this.closeModal(); this.h.order(v); break;
       case 'order': this.h.order(v);break;
@@ -139,8 +159,22 @@ export class UI {
       case 'choose': this.h.choose(Number(v)); break;
       case 'expand': document.body.classList.toggle('expanded');this.right.scrollTop=0;break;
       case 'tab': u.tab = v as UIState['tab']; this.right.scrollTop=0;break;
-      case 'plus': u.picks[v] = (u.picks[v] ?? 0) + 1; break;
-      case 'minus': u.picks[v] = Math.max(0, (u.picks[v] ?? 0) - 1); break;
+      case 'plus': this.h.adjust(v,1);break;
+      case 'split': this.h.split();break;
+      case 'halt':this.h.halt();break;
+      case 'clear-split':
+        for(const el of this.modal.querySelectorAll<HTMLInputElement>('input[name=formation]'))el.checked=false;
+        break;
+      case 'detach':{
+        const ids=Array.from(this.modal.querySelectorAll<HTMLInputElement>('input[name=formation]:checked'),e=>Number(e.value));
+        this.chooseIds(ids);
+        this.closeModal();
+        break;
+      }
+      case 'range': u.picks={[v]:1};this.closeModal();break;
+      case 'minus':this.h.adjust(v,-1);break;
+      case 'release': this.h.release(v);break;
+      case 'domain':this.h.selectDomain(v);break;
       case 'all': u.picks = { '*': 1 }; break;
       case 'none': u.picks = {}; break;
       case 'close': this.closeModal(); break;
@@ -183,7 +217,7 @@ export class UI {
     this.right.dataset.tab=this.ui.tab;
     if(s.phase==='won'||s.phase==='lost'){
       for(const button of document.querySelectorAll<HTMLButtonElement>('button[data-a]')){
-        if(['speed','build','strike','cancel','adopt','research','project','fort','order','minus','plus','all','none','cancel-doctrine','event'].includes(button.dataset.a!))button.disabled=true;
+        if(['summit','offer','policy','priority','speed','build','strike','cancel','adopt','research','project','fort','order','halt','split','range','domain','minus','plus','all','none','cancel-doctrine','event'].includes(button.dataset.a!))button.disabled=true;
       }
     }
     this.right.querySelector('[data-a=expand]')?.setAttribute('aria-expanded',String(document.body.classList.contains('expanded')));
@@ -195,7 +229,11 @@ export class UI {
     const scroll = el.scrollTop;
     const focus = document.activeElement as HTMLElement;
     const match = el.contains(focus) && focus.dataset.a ? [focus.dataset.a,focus.dataset.v] : null;
+    const expandedIndustry=el.querySelector('details.industry[open]')?.getAttribute('data-city');
+    const budgetOpen=!!el.querySelector('.intel details[open]');
     el.innerHTML = html;
+    if(expandedIndustry)el.querySelector('details.industry[data-city="'+expandedIndustry+'"]')?.setAttribute('open','');
+    if(budgetOpen)el.querySelector('.intel details')?.setAttribute('open','');
     if(match)Array.from(el.querySelectorAll<HTMLElement>('[data-a]')).find(b=>b.dataset.a===match[0]&&b.dataset.v===match[1])?.focus({preventScroll:true});
     el.scrollTop = scroll;
   }
@@ -204,10 +242,10 @@ export class UI {
     const inc = incomePerDay(s), r = s.resources;
     const res = (name: string, have: number, per: number) =>
       `<span class="res"><label>${name}</label> <b>${fmt(have)}</b> <small class="${per < 0 ? 'neg' : ''}">${per >= 0 ? '+' : ''}${Math.round(per)}/d</small></span>`;
-    const speeds = [0, 1, 2, 5, 10].map((v) =>
+    const speeds = [0, 1, 2, 5, 10, ...(s.phase==='prep'?[24]:[])].map((v) =>
       `<button data-a="speed" data-v="${v}" class="${this.ui.speed === v ? 'on' : ''}">${v === 0 ? 'Pause' : v + 'x'}</button>`).join('');
     let status: string;
-    if (s.phase === 'prep') status = `<span class="status prep">Elven fleet arrives in ${duration(s.invasionHour - s.hour)}</span>`;
+    if (s.phase === 'prep') status = `<span class="status prep">${s.presidency?contactStage(s).title:'Elven fleet'} · ${duration(s.invasionHour - s.hour)}</span>`;
     else status = `<span class="status invasion">Elven: ${esc(STAGE_NAMES[elvenStage(s)])} · Mega cities held ${megaCount(s, 'human')}/${MEGA_CITIES.length}</span>`;
     if(s.phase==='won'||s.phase==='lost')status=`<span class="status">${s.phase==='won'?'Earth is retaken':'Earth has fallen'} · Map review</span>`;
     return `<div class="economy"><span class="brand"><i class="emblem"></i>STARFORGE</span>
@@ -230,13 +268,40 @@ export class UI {
   /** The player's units selected in the current territory, as unit ids. */
   selectedIds(s: GameState): number[] {
     if (!this.ui.node) return [];
-    const mine = unitsIn(s, this.ui.node, 'human');
+    const mine = unitsIn(s, this.ui.node, 'human').filter(u=>commandsUnit(s,u));
     if (this.ui.picks['*']) return mine.filter((u) => UNITS[u.type].domain !== 'static').map((u) => u.id);
     const ids: number[] = [];
     for (const [type, n] of Object.entries(this.ui.picks)) {
+      if(type.startsWith('@')){
+        const id=Number(type.slice(1));
+        if(mine.some(u=>u.id===id))ids.push(id);
+        continue;
+      }
       ids.push(...mine.filter((u) => u.type === type).slice(0, n).map((u) => u.id));
     }
     return ids;
+  }
+
+  chooseIds(ids:number[]){
+    this.ui.picks=Object.fromEntries(ids.map(id=>['@'+id,1]));
+  }
+  adjust(s:GameState,type:string,delta:number){
+    const ids=new Set(this.selectedIds(s));
+    const unit=s.units.find(u=>u.node===this.ui.node&&commandsUnit(s,u)&&u.type===type&&ids.has(u.id)===(delta<0));
+    if(unit){
+      if(delta<0)ids.delete(unit.id);else ids.add(unit.id);
+    }
+    this.chooseIds([...ids]);
+  }
+  openSplit(s:GameState){
+    const selected=new Set(this.selectedIds(s));
+    const units=s.units.filter(u=>u.node===this.ui.node&&commandsUnit(s,u)&&UNITS[u.type].domain!=='static');
+    this.showModal(`<div class="split"><small>${NODES[this.ui.node!].name.toUpperCase()}　 /　 ${units.length} MOBILE</small>
+      <h1>Split stack</h1><p>Choose the formations to detach. Give them a destination on the map. The others keep their orders.</p>
+      <div class="manifest">${units.map(u=>`<label><input type="checkbox" name="formation" value="${u.id}" ${selected.has(u.id)?'checked':''}>
+        <img alt="" src="/units/${u.type}.webp"><span><b>${UNITS[u.type].name}</b>　#${u.id}<br>
+        <small>${u.move?'→ '+NODES[u.move.path.at(-1)!].name:'Stationed'} · ${Math.ceil(u.hp)}/${UNITS[u.type].hp} HP</small></span></label>`).join('')}</div>
+      <div class="actions"><button data-a="detach">Select detachment</button><button data-a="clear-split">Clear all</button><button data-a="close">Cancel</button></div></div>`,true);
   }
 
   availableRoutes(s: GameState) {
@@ -281,9 +346,10 @@ export class UI {
   guideHtml(): string {
     return `<h1>Command guide</h1>
       <h3>01　Prepare for the invasion</h3>
-      <p>Choose a city on the map or use Find territory. Pick a unit name for details and its cost to start production. Build facilities to specialize each city. Research and military projects share research income.</p>
+      <p>As US President, open the Coalition summit from Intel to seek leadership. Offer talks, aid or a summit. Each delegation joins at 100% support. Allied formations then accept movement orders. Intel shows regional strengths and manages recruitment. Choose a priority region or let the manager allocate worldwide. Manual stops new contracts. Existing orders can be canceled for a refund. Research licenses new production of advanced units already deployed. Choose a city on the map or use Find territory. Pick a unit name for details and its cost to start production. Build facilities to specialize each city. Research and military projects share research income.</p>
       <h3>02　Deploy your forces</h3>
-      <p>Pick + or All, then right-click a destination or open All destinations. Underlined locations are reachable. Units move at the slowest member’s speed. Friendly roads give ground groups 80% extra speed. Ships carry six land units per transport, airlifts carry three. Airborne squads cross independently.</p>
+      <p>Click a stack to select its mobile units. Split stack lets you choose individual formations. Units merge automatically when they arrive together. Above 10 land, 5 sea or 5 air formations, larger groups lose speed and combat efficiency. Solid orange borders show combat reach. Dashed cyan borders show 12 hours of aircraft travel along known routes.</p>
+      <p>Drag a stack or its 3D model to move the group. Drag one unit name to move it separately. Pick + or All to drag a group together. You can also right-click a destination or open All destinations. Underlined locations are reachable. Units move at the slowest member’s speed. Friendly roads give ground groups 80% extra speed. Ships carry six land units per transport, airlifts carry three. Airborne squads cross independently.</p>
       <h3>03　Hold the line</h3>
       <p>Combat resolves hourly. Pair infantry with direct-fire armor for 15% more ground damage. Ranged units support the next territory but fight at half strength up close. Keep support trucks behind the front. Shortages suspend repairs.</p>
       <p>Capture takes ${CAPTURE_HOURS} hours without defenders. Destroy all Spires to stop later waves. Reinforcements already within 72 hours will still arrive. Eliminate every invader and reclaim all territory to win. Losing all six mega cities or all morale ends the campaign.</p>
@@ -320,11 +386,17 @@ export class UI {
     if (n.kind !== 'sea') {
       const owner = ns.owner === 'human' ? '<b class="human">Earth forces</b>' : '<b class="elven">Elven</b>';
       html += `<p>Held by ${owner} · Defense bonus <b>${pct(defenseBonus(s, id))}</b></p>`;
+      if(s.presidency&&ns.owner==='elven'){
+        html+=`<p class="warn">Elven production · ${UNITS[occupationType(id)].name} · ${duration(occupationTime-(ns.occupationHours??0))} left${s.battles.includes(id)?' (paused)':''}</p>`;
+      }
       if (ns.capture > 0) html += `<p class="bad">Being captured: ${ns.capture}/${CAPTURE_HOURS}h</p>`;
       html += `<p>Landing warning <b>${regionalWarning(s, id)}h</b> · Landing defense <b>${pct(landingDefense(s, id))}</b></p>`;
       const landing = visibleLandings(s).find((l) => l.node === id);
       if (landing) html += `<p class="bad">Elven landing in ${landing.hour - s.hour}h (${landing.units.length} units).</p>`;
-      if (ns.owner === 'human') {
+      if(ns.owner==='human'&&!governs(s,id)){
+        html+=`<p class="warn">${commandOf[id]} · Independent command</p><button data-a="summit">Open coalition summit</button>`;
+      }
+      if (ns.owner === 'human' && governs(s,id)) {
         const y = nodeYield(n);
         html += `<p class="dim">Base / day　${y.credits}c · ${y.manpower} mp · ${y.materials} mat · ${y.energy} en · ${y.research+(ns.facilities?.includes('lab')?6:0)} res</p>`;
         const block = fortBlock(s, id);
@@ -346,7 +418,8 @@ export class UI {
       }
     }
 
-    const mine = unitsIn(s, id, 'human'), foes = unitsIn(s, id, 'elven');
+    const locals=unitsIn(s,id,'human');
+    const mine = locals.filter(u=>commandsUnit(s,u)), foes = unitsIn(s, id, 'elven');
     const count = (list: typeof mine) => {
       const m = new Map<string, { n: number; hp: number; moving: number }>();
       for (const u of list) {
@@ -356,24 +429,48 @@ export class UI {
       }
       return m;
     };
-    const selected=this.selectedIds(s).length;
+    const independent=locals.filter(u=>!commandsUnit(s,u));
+    if(independent.length){
+      html+='<h3>Independent forces</h3>';
+      for(const [t,e] of count(independent))html+=`<button class="link" data-a="info" data-v="${t}">${UNITS[t].name} ×${e.n}</button>　`;
+    }
+    const ids=new Set(this.selectedIds(s));
+    const selected=ids.size;
+    const pickedUnits=mine.filter(u=>ids.has(u.id));
     html += `<h3>Your units <small>${selected?selected+' selected':mine.length+' present'}</small></h3>`;
     const moving=new Set(mine.filter(u=>u.move).map(u=>u.move!.path.at(-1)!));
-    for(const dest of moving)html+=`<p class="human">→ ${NODES[dest].name} · ${mine.filter(u=>u.move?.path.at(-1)===dest).length} en route</p>`;
+    for(const dest of moving){
+      const enRoute=mine.filter(u=>u.move?.path.at(-1)===dest);
+      const eta=Math.max(...enRoute.map(u=>remainingHours(s,u)));
+      html+=`<p class="human">→ ${NODES[dest].name} · ${enRoute.length} en route · ${duration(eta)}<br><small>Last arrival ≈ ${clock(s.hour+eta)}</small></p>`;
+    }
     if (!mine.length) html += `<p class="dim">None here.</p>`;
     else {
+      const mobile=mine.filter(u=>UNITS[u.type].domain!=='static');
+      const group=selected?pickedUnits:mobile;
+      if(group.length){
+        const envelope=reach(s,pickedUnits);
+        const hp=group.reduce((a,u)=>a+u.hp,0);
+        html+=`<div class="group-info"><span>${Math.ceil(hp)} HP · ${Math.round(travelSpeed(group,getMods(s).armorSpeed))} km/h · ${pct(efficiency(group))} efficiency</span>
+          <button data-a="split">Split stack</button></div>`;
+        if(selected)html+=`<div class="legend">${envelope.support.size?'<b>Combat</b> '+(envelope.support.size>1?'local + adjacent':'local'):'Support only'}
+          ${envelope.air.size?' · <em>Flight</em> 12h':''}
+          ${group.some(u=>u.move)?'<button data-a="halt">Halt at next stop</button>':''}</div>`;
+      }
       const all = !!this.ui.picks['*'];
+      const domains=['land','air','sea'].filter(d=>mine.some(u=>UNITS[u.type].domain===d));
+      if(domains.length>1)html+=`<div class="policies">${domains.map(d=>`<button data-a="domain" data-v="${d}">Select ${d} · ${mine.filter(u=>UNITS[u.type].domain===d).length}</button>`).join('')}</div>`;
       for (const [type, e] of count(mine)) {
         const d = UNITS[type];
         const fixed = d.domain === 'static';
-        const picked = fixed ? 0 : all ? e.n : Math.min(e.n, this.ui.picks[type] ?? 0);
-        html += `<div class="row"><button class="link grow badge" data-a="info" data-v="${type}"><img alt="" src="/units/${type}.webp">${d.name} ×${e.n}</button>
+        const picked = fixed ? 0 : all ? e.n : pickedUnits.filter(u=>u.type===type).length;
+        html += `<div class="row"><button class="link grow badge" ${fixed?'':`data-drag-type="${type}"`} data-a="info" data-v="${type}"><img alt="" src="/units/${type}.webp">${d.name} ×${e.n}</button>
           <small class="health" style="--hp:${pct(e.hp / e.n)}">${pct(e.hp / e.n)}${e.moving ? ' · moving' : ''}</small>
           ${fixed ? '<small>fixed</small>' : `<button aria-label="Remove ${d.name} from selection" data-a="minus" data-v="${type}" ${all || !picked ? 'disabled' : ''}>−</button>
           <span class="num">${picked}</span><button aria-label="Select ${d.name}" data-a="plus" data-v="${type}" ${all || picked >= e.n ? 'disabled' : ''}>+</button>`}</div>`;
       }
       html += `<div class="row"><button data-a="all" class="${all ? 'on' : ''}">All</button><button data-a="none">None</button>
-        <small>Right-click to move</small></div>`;
+        <small>Drag or right-click to move</small></div>`;
       if(selected) {
         const routes = this.availableRoutes(s);
         html += routes.size ? `<div class="orders"><button data-a="routes">All destinations (${routes.size})</button>
@@ -396,11 +493,11 @@ export class UI {
       }
     }
 
-    if (ns.owner === 'human' && (n.kind === 'mega' || n.kind === 'city')) {
-      html += `<h3>Production　${ns.queue.length} / 5${n.kind === 'mega' ? ' (double speed)' : ''}</h3>`;
+    if (ns.owner === 'human' && governs(s,id) && (n.kind === 'mega' || n.kind === 'city')) {
+      html += `<details class="industry" data-city="${id}" ${s.presidency?'':'open'}><summary>Production　${ns.queue.length} / 5${n.kind === 'mega' ? ' · 2× speed' : ''}</summary>`;
       if (ns.strike > 0) html += `<p class="bad">General strike: no production for ${ns.strike}h. Raise morale to stop strikes.</p>`;
       ns.queue.forEach((q, i) => {
-        html += `<div class="row"><span class="grow">${UNITS[q.type].name}</span><small>${i === 0 ? duration(Math.ceil(q.remaining / factoryRate(s,id,q.type) / (1+getMods(s).buildSpeed) / (n.kind === 'mega' ? 2 : 1))) : 'queued'}</small>
+        html += `<div class="row"><span class="grow">${UNITS[q.type].name}${q.auto?' · Auto':''}</span><small>${i === 0 ? duration(Math.ceil(q.remaining / factoryRate(s,id,q.type) / (1+getMods(s).buildSpeed) / (n.kind === 'mega' ? 2 : 1))) : 'queued'}</small>
           <button aria-label="Cancel ${UNITS[q.type].name}" data-a="cancel" data-v="${i}">✕</button></div>`;
       });
       const group = (d: UnitDef) => d.id.endsWith('_missile') ? 'Strategic'
@@ -418,6 +515,7 @@ export class UI {
       }
       const locked = options.filter((d) => d.requires && !s.techs[d.requires]);
       if (locked.length) html += `<p class="dim">Locked by research: ${locked.map(d => `<button class="link" data-a="info" data-v="${d.id}">${d.name}</button>`).join(', ')}.</p>`;
+      html+='</details>';
     }
     return html;
   }
@@ -426,7 +524,7 @@ export class UI {
     const tab = this.ui.tab;
     const unread = s.news.filter((n) => n.id > this.ui.newsSeen).length;
     const tabBtn = (id: UIState['tab'], label: string) => `<button data-a="tab" data-v="${id}" class="${tab === id ? 'on' : ''}">${label}</button>`;
-    let html = `<div class="tabs">${tabBtn('research', 'Research')}${tabBtn('doctrine', 'Doctrine')}
+    let html = `<div class="tabs">${tabBtn('intel','Intel')}${tabBtn('research', 'Research')}${tabBtn('doctrine', 'Doctrine')}
       ${tabBtn('news', unread ? `News (${unread})` : 'News')}${tabBtn('log', 'Log')}<button data-a="expand" aria-label="Toggle full panel">⛶</button></div>`;
     const contested = Object.keys(s.nodes).filter(id=>s.nodes[id].capture||s.nodes[id].owner==='elven');
     const incidents=[...new Set([...s.battles,...visibleLandings(s).map(l=>l.node),...s.units.filter(u=>u.type==='spire').map(u=>u.node),...contested])];
@@ -438,6 +536,7 @@ export class UI {
       }
       html+='</div>';
     }
+    if (tab === 'intel') return html+intelHtml(s,this.theater);
     if (tab === 'log') {
       html += `<div class="log">`;
       for (const e of [...s.log].reverse()) html += `<p class="${e.kind === 'info' ? '' : e.kind}"><time>${clock(e.hour)}</time>${esc(e.msg)}</p>`;
@@ -545,7 +644,7 @@ export class UI {
       <div class="actions"><button data-a="close">Decide later</button></div>`;
   }
 
-  unitInfoHtml(type: string): string {
+  unitInfoHtml(type: string,s:GameState): string {
     const d = UNITS[type];
     const a = d.attack;
     const rows: [string, string][] = [
@@ -553,7 +652,7 @@ export class UI {
       ['Attack vs infantry', String(a.infantry)], ['Attack vs armor', String(a.armor)],
       ['Attack vs air', String(a.air) + (d.adaptAir ? ` (${d.adaptAir} once adapted)` : '')],
       ['Attack vs ships', String(a.ship)], ['Attack vs structures', String(a.structure)],
-      ['Range', d.range ? 'Adjacent territory' : 'Own territory'],
+      ['Combat reach', Object.values(d.attack).some(v=>v>0)?(d.range ? 'Local and adjacent' : 'Local'):'No direct attack'],
       ['Speed', d.speed ? `${d.speed} km/h` : 'Fixed'],
     ];
     if (d.cargo) rows.push(['Cargo', `${d.cargo} land units`]);
@@ -562,11 +661,14 @@ export class UI {
       rows.push(['Cost', costText(d)], ['Build time', `${d.buildHours}h`], ['Upkeep', `${d.upkeep}c per day`]);
       if (d.requires) rows.push(['Unlocked by', TECHS[d.requires].name]);
       if (d.upgradesTo) rows.push(['Upgrade path', d.upgradesTo.map((u) => UNITS[u].name).join(', ')]);
+    } else if(['thorn_guard','sun_weaver','shard_engine'].includes(d.id)){
+      rows.push(['First appears','After five days of occupation']);
     } else if (d.minStage) {
       rows.push(['First appears', STAGE_NAMES[d.minStage].split(':')[0]]);
     }
     return `<h1 class="${d.faction}">${d.name}</h1><p>${d.role}</p>
       <canvas id="preview" width="400" height="220"></canvas>
+      ${s.units.some(u=>u.node===this.ui.node&&u.type===type&&commandsUnit(s,u))?`<button data-a="range" data-v="${type}">Show range on map</button>`:''}
       <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('')}</table>
       <div class="actions"><button data-a="close">Close</button></div>`;
   }

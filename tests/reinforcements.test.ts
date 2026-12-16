@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { NODES, NODE_LIST } from '../src/data/map';
 import { TECHS } from '../src/data/tech';
 import { HUMAN_UNITS, UNITS } from '../src/data/units';
-import { buildBlock, createGame, landingDefense, orderMove, regionalWarning, spawn, strikeSpire, tick, visibleLandings } from '../src/game/engine';
+import { buildBlock, createUnifiedGame as createGame, landingDefense, orderMove, regionalWarning, spawn, strikeSpire, tick, visibleLandings } from '../src/game/engine';
 
 const port = 'na_ny';
 const adjacent = NODES[port].neighbors.find(id => NODES[id].kind !== 'sea')!;
 const sea = NODE_LIST.find(n => n.kind === 'sea')!.id;
 function empty() {
   const s = createGame(4);
+  s.policy = 'manual';
   s.units = [];
   return s;
 }

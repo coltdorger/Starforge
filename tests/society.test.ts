@@ -3,7 +3,7 @@ import { DOCTRINES, DOCTRINE_LIST } from '../src/data/doctrines';
 import { EVENTS, EVENT_LIST, EVENT_TIMEOUT } from '../src/data/events';
 import { UNITS } from '../src/data/units';
 import {
-  PREP_HOURS, createGame, defenseBonus, elvenStage, fortCost, incomePerDay, queueBuild, spawn, tick, unitsIn, warningHours,
+  PREP_HOURS, createUnifiedGame as createGame, defenseBonus, elvenStage, fortCost, incomePerDay, queueBuild, spawn, tick, unitsIn, warningHours,
 } from '../src/game/engine';
 import {
   adoptDoctrine, cancelDoctrine, changeMorale, doctrineBlock, doctrineClosed, effectsText, getMods, optionBlock,
@@ -240,8 +240,9 @@ describe('newspaper', () => {
     expect(landed).toBeDefined();
     expect(landed.deck).toMatch(/land at/);
     run(s, 168);
-    expect(s.news.at(-1)!.kind).toBe('weekly');
-    expect(s.news.at(-1)!.stories.map((x) => x.title)).toContain('From the Front');
+    // A late capture may also generate an extra after the weekly edition.
+    const report=s.news.find(n=>n.kind==='weekly' && n.hour===Math.floor((PREP_HOURS+168)/168)*168);
+    expect(report?.stories.map(x=>x.title)).toContain('From the Front');
   });
 
   it('reports the decisions the player made', () => {

@@ -2,18 +2,20 @@
 
 An original real-time grand strategy game set in space, played in the browser.
 
-Play **Chapter 1, Defense of Earth**. You have 30 days to
+Play **Chapter 1, Defense of Earth**. You have 120 days to
 prepare for an Elven invasion, then you fight to hold six mega cities and take the planet back.
 The Elven are stronger unit for unit but have never fought a modern combined army, and they get
 better the longer the war lasts.
 
-## Run it
+## Play on a laptop
 
-You need [Node.js](https://nodejs.org) 20 or later.
+Download [the main branch ZIP](https://github.com/coltdorger/Starforge/archive/refs/heads/main.zip) and extract it, or pull the latest main branch. Install [Node.js 24](https://nodejs.org). On Windows, double-click **Start Starforge.cmd** in the extracted folder. Keep the terminal open while playing. On other platforms use the commands below.
+
+Choose **US President** for the 300-formation campaign. The separate **Unified Earth** option starts with 137 formations under joint command and a smaller invasion. Existing saves keep their original forces and countdown. Browser saves are local to the device, browser profile and port.
 
 ```
-npm install
-npm run dev
+npm ci
+npm run dev -- --open
 ```
 
 Then open the address it prints (usually http://localhost:5173).
@@ -23,6 +25,16 @@ Then open the address it prints (usually http://localhost:5173).
 | `npm run dev` | Start the game locally with live reload |
 | `npm test` | Run the rules tests |
 | `npm run build` | Type-check and build a production copy into `dist/` |
+
+## The first 120 days
+
+- Issue the first public statement. Intel updates as satellite observations turn suspected sightings into a confirmed fleet.
+- In **Intel → Coalition summit**, spend influence on negotiations. A delegation grants command of its industry and forces at 100% support. Automatic production only uses idle allied cities and protects resource reserves. Select Manual to stop new automatic contracts.
+- Select a stack or use **Split stack** to choose individual formations. Drag the stack to order the selected group, or drag a single row from the left panel. Stationary formations regroup automatically. Identical moving orders share one marker.
+- Orange borders show combat reach. Dashed cyan borders show 12 hours of air travel. Air travel and combat reach are separate. Use **Show range on map** in a deployed unit’s preview.
+- On first contact, 150–200 Elven formations arrive at 12 sites in the presidential campaign. Spires are counted separately. Occupied land produces new units after five uncontested days. Inspect captured regions for production timers.
+
+[Playtest report and screenshots](docs/CHAPTER_ONE_QA.md) · [Proposed story for Chapters 2 and 3](docs/AFTER_EARTH.md)
 
 ## How to play
 

@@ -1,3 +1,9 @@
+import { issueRelease, releases, type Release } from './game/contact';
+import { reach } from './game/formations';
+import { bindDrag } from './ui/drag';
+import { diplomacyHtml } from './ui/intel';
+import { UNITS } from './data/units';
+import { commandsUnit, negotiate, type Offer } from './game/presidency';
 import { commission } from './game/city';
 import { NODES, NODE_LIST } from './data/map';
 import { buildFort, cancelBuild, createGame, orderMove, queueBuild, startResearch, strikeSpire, tick } from './game/engine';
@@ -28,6 +34,38 @@ const ui = new UI(uiState, {
   },
   project: id => report(uiState.node ? commission(state,uiState.node,id) : null),
   focus: id => focusNode(id),
+  summit: value=>{
+    if(!state.presidency||endShown)return;
+    const scroll=document.querySelector('#modal .card')?.scrollTop??0;
+    if(value){
+      const [key,name]=value.split('|');
+      report(negotiate(state,name,key as Offer));
+    }
+    ui.showModal(diplomacyHtml(state),true);
+    if(value)document.querySelector('#modal .card')!.scrollTop=scroll;
+  },
+  release:key=>{
+    uiState.newsSeen=state.news.at(-1)?.id??0;
+    issueRelease(state,key as Release);
+    ui.closeModal();
+    if(!saveGame(state))ui.toast('Save failed. Browser storage is unavailable.');
+    dirty=true;
+  },
+  split:()=>ui.openSplit(state),
+  adjust:(type,delta)=>ui.adjust(state,type,delta),
+  halt:()=>{
+    const ids=ui.selectedIds(state);
+    for(const u of state.units)if(ids.includes(u.id)&&u.move)u.move.path.splice(1);
+    ui.toast('Selected units will halt at the next stop.');
+  },
+  selectDomain: domain=>{
+    uiState.picks={};
+    for(const u of state.units)if(u.node===uiState.node&&commandsUnit(state,u)&&UNITS[u.type].domain===domain){
+      uiState.picks[u.type]=(uiState.picks[u.type]??0)+1;
+    }
+  },
+  policy: policy => { state.policy=policy;state.productionNote=undefined; },
+  priority: name => { state.productionFocus=name;state.productionNote=undefined; },
   routes: () => ui.showModal(ui.routeHtml(state), true),
   order: id => sendOrder(id),
   build: (type) => report(uiState.node ? queueBuild(state, uiState.node, type) : null),
@@ -44,7 +82,7 @@ const ui = new UI(uiState, {
   fortify: () => report(uiState.node ? buildFort(state, uiState.node) : null),
   research: (id) => report(startResearch(state, id)),
   info: (type) => {
-    ui.showModal(ui.unitInfoHtml(type));
+    ui.showModal(ui.unitInfoHtml(type,state));
     preview?.dispose();
     preview = new ModelPreview(document.getElementById('preview') as HTMLCanvasElement);
     preview.show(type);
@@ -72,6 +110,13 @@ function showPaper(id: number): void {
 /** Opens decisions and extra editions as they arrive. The game is paused while a modal is open. */
 function showArrivals(): void {
   if (ui.modalOpen) return;
+  if(state.presidency&&!state.presidency.release&&state.phase==='prep'){
+    ui.showModal(`<div class="press"><small>WHITE HOUSE　/　PRESS ROOM　 •　 DAY 1</small>
+      <h1>What do we tell the world?</h1>
+      <p>Astronomers recorded a string of lights beyond Neptune. No one has confirmed their origin. A preliminary plot puts their closest approach 120 days away.</p>
+      ${Object.entries(releases).map(([key,r])=>`<button data-a="release" data-v="${key}"><b>${r.title}</b><p>“${r.body}”</p><small>${r.impact}</small></button>`).join('')}</div>`,true);
+    return;
+  }
   if (state.event) {
     const key = `${state.event.id}@${state.event.hour}`;
     if (key !== eventShown) {
@@ -107,10 +152,24 @@ const view = new MapView(document.getElementById('map')!, (node, button) => {
   dirty = true;
 });
 
-function sendOrder(node:string){
+const dragging=bindDrag({
+  view,
+  current:()=>state,
+  enabled:()=>!ui.modalOpen && !endShown,
+  selected:()=>ui.selectedIds(state),
+  origin:()=>uiState.node,
+  select:(node,ids)=>{uiState.node=node;ui.chooseIds(ids);dirty=true},
+  info:type=>document.querySelector<HTMLButtonElement>('#left [data-drag-type="'+type+'"]')?.click(),
+  move:(ids,node)=>{
+    const origin=state.units.find(u=>u.id===ids[0])?.node;
+    if(origin && origin!==uiState.node){uiState.node=origin;uiState.picks={};dirty=true}
+    sendOrder(node,ids);
+  },
+});
+
+function sendOrder(node:string,ids=ui.selectedIds(state)){
   if(endShown)return;
-  if(node===uiState.node){ui.toast('Select a different destination.');return}
-  const ids=ui.selectedIds(state);
+  if(state.units.some(u=>ids.includes(u.id)&&u.node===node)){ui.toast('Select a different destination.');return}
   const error=orderMove(state,ids,node);
   if(error)ui.toast(error);
   else {
@@ -153,10 +212,12 @@ function showStart(confirmNew = false): void {
   const saved = loadGame();
   uiState.speed = 0;
   ui.showModal(`<div class="title-art"><i class="emblem"></i><div>CHAPTER　01　 /　 DEFENSE OF EARTH</div><h1>STARFORGE</h1></div>
-    <p>An Elven invasion fleet is 30 days out. They are stronger than us unit for unit, but they have never fought a modern combined army. Research, build, fortify, and then take Earth back before they learn how we fight.</p>
+    <p><b>Washington, D.C.　/　120 days to first contact</b></p>
+    <p>As President of the United States, you command 76 of Earth’s 300 formations. Eight foreign delegations control the rest. Open Intel to negotiate a coalition before the Elven fleet arrives. Automatic production is on.</p>
+    <p class="dim">Prefer a united command? Unified Earth starts with 137 formations under your control and less technology.</p>
     <div class="actions">
       ${saved ? `<button id="continue">Continue (${clock(saved.hour)})</button>` : ''}
-      <button id="fresh">${saved?'New game · replace save':'New game'}</button>
+      <button id="fresh">US President</button><button id="unified">Unified Earth</button>
       ${confirmNew ? '<button data-a="close">Cancel</button>' : ''}
     </div>`);
   document.getElementById('continue')?.addEventListener('click', () => {
@@ -164,20 +225,20 @@ function showStart(confirmNew = false): void {
     begin();
     uiState.newsSeen = state.news.at(-1)?.id ?? 0;
   });
-  document.getElementById('fresh')?.addEventListener('click', () => {
+  for(const mode of ['fresh','unified'])document.getElementById(mode)?.addEventListener('click', () => {
     if(saved&&!confirm('Start over and replace this saved campaign?'))return;
     clearSave();
-    state = createGame((Date.now() & 0x7fffffff) || 1);
+    state = createGame((Date.now() & 0x7fffffff) || 1,mode==='unified'?'unified':'president');
     begin();
   });
 }
 
 function begin(): void {
-  const start=state.battles[0]??'eu_lon';
+  const start=state.battles[0]??(state.presidency?'na_ny':'eu_lon');
   toasted=0;
   focusNode(start);
   if(start==='eu_lon')view.europe();
-  uiState.tab='research';
+  uiState.tab='intel';
   document.body.classList.remove('expanded');
   uiState.picks = {};
   uiState.newsSeen = 0;
@@ -200,12 +261,11 @@ function showEnd(): void {
       ? `The last Elven forces were destroyed on ${clock(state.hour)}. Now we take the fight to them. Chapter 2, the solar system, comes next.`
       : state.endReason}</p>
     ${saved?'':'<p class="bad">Final save failed. Check browser storage.</p>'}<p>Waves faced　${state.wavesSent}　 ·　 Spires destroyed　${state.spiresDestroyed}</p>
+    ${state.presidency?`<p>US-led coalition　${Object.values(state.presidency.support).filter(v=>v===100).length} of 9 members</p>`:''}
     <p>Morale　${Math.round(state.morale)}%　 ·　 Unity　${Math.round(state.unity)}%</p>
     <div class="actions"><button id="fresh">New game</button><button data-a="paper" data-v="${state.news.at(-1)?.id}">Final edition</button><button data-a="close">Review map</button></div>`);
   document.getElementById('fresh')?.addEventListener('click', () => {
-    clearSave();
-    state = createGame((Date.now() & 0x7fffffff) || 1);
-    begin();
+    showStart(true);
   });
 }
 
@@ -216,12 +276,13 @@ let lastDraw = 0;
 function frame(now: number): void {
   const dt = Math.min(0.25, (now - last) / 1000);
   last = now;
-  if (uiState.speed > 0 && !ui.modalOpen && !endShown) {
+  if (uiState.speed > 0 && !dragging() && !ui.modalOpen && !endShown) {
     acc += dt * uiState.speed;
     while (acc >= 1) {
       acc -= 1;
       const previous=state.battles;
       tick(state);
+      if(state.phase==='invasion'&&uiState.speed===24){uiState.speed=1;acc=0}
       dirty = true;
       const battle=state.battles.find(id=>!previous.includes(id));
       if(battle)ui.toast('Battle · '+NODES[battle].name);
@@ -233,7 +294,9 @@ function frame(now: number): void {
   else if (!endShown) showArrivals();
   if (dirty && now - lastDraw > 120) {
     if (uiState.node && !NODES[uiState.node]) uiState.node = null;
-    view.sync(state, uiState.node, ui.availableRoutes(state));
+    const selected=new Set(ui.selectedIds(state));
+    const selection=state.units.filter(u=>selected.has(u.id));
+    view.sync(state, uiState.node, ui.availableRoutes(state),reach(state,selection));
     ui.render(state);
     dirty = false;
     lastDraw = now;

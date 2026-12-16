@@ -1,0 +1,90 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+ const page=await browser.newPage({viewport:{width:1366,height:768}})
+ page.setDefaultTimeout(7000)
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ const ready=page.waitForEvent('console',{predicate:m=>m.text().includes('loaded final models'),timeout:30000})
+ await page.goto(process.env.PLAY_URL||'http://localhost:5173/')
+ await ready
+ await page.click('#unified')
+ await page.click('#modal [data-a=close]')
+ await page.locator('.intel').waitFor()
+ const shot=name=>page.screenshot({path:'node_modules/'+name+'.png'})
+ await shot('intel')
+ const path=(type)=>page.evaluate(t=>window.starforge.state.units.find(u=>u.type===t&&u.node==='eu_lon').move?.path.at(-1),type)
+ const center=async selector=>{
+   const el=page.locator(selector).first()
+   await el.waitFor()
+   const box=await el.boundingBox()??await el.boundingBox()
+   assert.ok(box,selector)
+   return [box.x+box.width/2,box.y+box.height/2]
+ }
+ const drag=async(source,target,invalid=false,cancel=false)=>{
+   const start=typeof source==='string'?await center(source):source
+   const end=await center('.node-label[data-node="'+target+'"] span')
+   await page.mouse.move(...start)
+   await page.mouse.down()
+   await page.mouse.move(...end,{steps:6})
+   await page.locator('.move-preview:visible').waitFor()
+   const msg=await page.locator('.move-preview').innerText()
+   console.log(msg)
+   assert.equal(msg.includes('Est.'),!invalid)
+   if(cancel)await page.keyboard.press('Escape')
+   else if(!invalid)await shot('movement')
+   await page.mouse.up()
+   await page.locator('.move-preview:visible').waitFor({state:'hidden'})
+ }
+ await page.click('[data-a=split]')
+ await page.locator('.manifest label').filter({hasText:'Infantry'}).first().click()
+ await shot('split')
+ await page.click('[data-a=detach]')
+ await page.getByText('1 selected',{exact:true}).waitFor()
+ await drag('.stack[data-node=eu_lon] [data-unit]','sz_nsea',true)
+ assert.equal(await path('infantry'),undefined)
+ await drag('.stack[data-node=eu_lon] [data-unit]','eu_par',false,true)
+ assert.equal(await path('infantry'),undefined)
+ await drag('.stack[data-node=eu_lon] [data-unit]','eu_par')
+ assert.equal(await path('infantry'),'eu_par')
+ for(const t of ['armored_vehicle','fighter'])await page.click('[data-a=plus][data-v='+t+']')
+ await page.getByText('2 selected',{exact:true}).waitFor()
+ await drag('[data-drag-type=fighter]','eu_ber')
+ assert.equal(await path('armored_vehicle'),'eu_ber')
+ assert.equal(await path('fighter'),'eu_ber')
+ await page.click('[data-a=policy][data-v=ground]')
+ await page.locator('[data-a=theater]').filter({hasText:'Europe'}).click()
+ await page.click('[data-a=priority]')
+ await page.click('[data-a=save]')
+ await page.reload()
+ await page.click('#continue')
+ await page.locator('.intel').waitFor()
+ const status=await page.evaluate(()=>{
+   const {state:s,tick}=window.starforge
+   tick(24)
+   return [s.policy,s.productionFocus,s.autoCount]
+ })
+ assert.deepEqual(status,['ground','Europe & Central Asia',4])
+ await page.click('[data-a=policy][data-v=manual]')
+ assert.equal(await page.evaluate(()=>{window.starforge.tick(24);return window.starforge.state.autoCount}),4)
+ await page.selectOption('#jump','eu_lon')
+ await page.locator('#map.near').waitFor()
+ await shot('near')
+ const before=await center('.node-label[data-node=eu_lon] span')
+ const map=await page.locator('#map').boundingBox()
+ const x=map.x+map.width/2, y=map.y+map.height/2
+ await page.click('[data-a=domain][data-v=land]')
+ await page.getByText('1 selected',{exact:true}).waitFor()
+ // London is centered at distance 51. Drag its representative model.
+ const px=map.height/(2*51*Math.tan(20*Math.PI/180))
+ await drag([x+4.35*px,y-.45*px],'eu_par')
+ assert.equal(await path('mechanized'),'eu_par')
+ await page.mouse.move(x-175,y-162)
+ await page.mouse.down()
+ await page.mouse.move(x-125,y-122,{steps:8})
+ await page.mouse.up()
+ await page.waitForFunction(old=>Math.abs(document.querySelector('.node-label[data-node=eu_lon] span').getBoundingClientRect().left-old)>10,before[0]-await page.locator('.node-label[data-node=eu_lon] span').evaluate(e=>e.offsetWidth/2))
+ assert.deepEqual(errors,[])
+ console.log('Drag, cancel, invalid order, group, policy, priority, reload and pan passed')
+}finally{await browser.close()}

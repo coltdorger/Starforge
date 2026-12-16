@@ -153,7 +153,45 @@ function walker(){
   petal(purple,[[0,2.362,-1.654,.01],[0,2.298,-.569,.351,.141],[0,2.169,.001,.406,.138],[0,1.869,.791,.196,.077],[0,1.531,1.51,.013]])
   petal(aqua,[[0,2.44,-.968,.01],[0,2.411,-.336,.212,.111],[0,2.328,.014,.134,.081],[0,1.982,.646,.008]])
 }
-const all={tank,walker,...catalog}
+function conquered(kind){
+ const ink=coat('Obsidian',0x292238),jade=coat('Malachite',0x238477),amethyst=coat('Royal violet',0x804db9),gold=coat('Sun enamel',0xf2b458),light=coat('Starlight',0xacffeb,.16,.16,0x1eb9be)
+ const shard=(m,x,y,z,X,Y,Z,r)=>petal(m,[[x,y,z,r*.52],[(x+X)/2,(y+Y)/2,(z+Z)/2,r],[X,Y,Z,.009]],6)
+ if(kind==='guard'){
+  for(const [x,z] of [[0,.59],[-.67,-.46],[.67,-.46]]){
+   for(const s of [-1,1]){
+    shard(ink,x+s*.19,.03,z+s*.09,x+s*.06,1.15,z,.13)
+    shard(jade,x+s*.08,.65,z,x+s*.51,1.58,z-.36,.18)
+    shard(gold,x+s*.13,1.24,z,x+s*.3,1.82,z-.23,.056)
+   }
+   shard(amethyst,x,.51,z,x,1.48,z,.28)
+   shard(ink,x,1.19,z,x,1.76,z-.08,.175)
+   shard(light,x,1.25,z+.15,x,1.54,z+.14,.07)
+   shard(jade,x-.14,.43,z+.3,x-.24,1.26,z+.32,.31)
+   shard(gold,x-.14,.48,z+.48,x-.27,1.32,z+.48,.09)
+  }
+ }else if(kind==='sun'){
+  for(const s of [-1,1])for(let k=0;k<6;k++){
+   const a=.65+k*.37
+   const x=s*(.44+Math.sin(a)*1.92),z=Math.cos(a)*1.65-.6
+   shard(k%2?gold:amethyst,s*.19,.38,.45-k*.17,x,.5+Math.abs(k-2)*.2,z,.23)
+   shard(light,x*.52,.68,z*.5,x,.59+Math.abs(k-2)*.2,z,.055)
+  }
+  shard(ink,0,.25,-1.97,0,.48,1.69,.46)
+  shard(gold,0,.48,-1.52,0,.67,1.55,.39)
+  shard(light,0,.83,-1.04,0,.92,.92,.17)
+ }else{
+  for(let i=0;i<6;i++){
+   const a=i*PI/3,x=Math.cos(a),z=Math.sin(a)
+   shard(ink,x*1.12,.09,z*1.12,x*.31,1.05,z*.31,.25)
+   shard(amethyst,x*.78,.41,z*.78,x*1.41,1.72,z*1.41,.35)
+   shard(gold,x*.96,.94,z*.96,x*1.25,2.07,z*1.25,.12)
+  }
+  shard(ink,0,.21,0,0,1.87,0,.97)
+  shard(jade,0,.66,0,0,2.92,0,.68)
+  shard(light,0,1.68,0,0,3.38,0,.31)
+ }
+}
+const all={tank,walker,...catalog,thorn_guard:()=>conquered('guard'),sun_weaver:()=>conquered('sun'),shard_engine:()=>conquered('shard')}
 const selected=process.argv.slice(2)
 for(const id of selected.length?selected:Object.keys(UNITS)){
   const build=all[id]

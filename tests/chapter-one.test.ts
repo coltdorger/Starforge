@@ -4,14 +4,15 @@ import { UNITS } from '../src/data/units';
 import { profiles } from '../src/data/cities';
 import { monument } from '../src/data/architecture';
 import { commission, factoryRate, projectBlock } from '../src/game/city';
-import { destinations, createGame, incomePerDay, spawn, tick, orderMove, queueBuild, CAPTURE_HOURS, landingDefense } from '../src/game/engine';
+import { destinations, createUnifiedGame as createGame, incomePerDay, spawn, tick, orderMove, queueBuild, CAPTURE_HOURS, landingDefense } from '../src/game/engine';
 
 function arena(){
   const s=createGame(20);
   s.phase='invasion';
   s.invasionHour=0;
   s.nextWaveHour=9999;
-  s.units=[];
+  s.policy = 'manual';
+  s.units = [];
   return s;
 }
 const port='eu_lon', city='eu_par';

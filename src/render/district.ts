@@ -19,7 +19,13 @@ export function district(id: string, state: NodeState, detail=false) {
   }
   // Thin illuminated strips on the visible faces, baked into the same vertex buffer.
   function windows(x:number,z:number,w:number,d:number,y:number,h:number){
-    if(!detail)return;
+    if(!detail){
+      if(h>.24){
+        block(x,z+d/2,w*.8,.01,y+h*.63,.046,0x294965);
+        block(x+w/2,z,.01,d*.8,y+h*.63,.046,0x567e92);
+      }
+      return;
+    }
     for(let j=0;j<Math.floor(h/.087);j++){
       const alt=y+.045+j*.087;
       const color=(j+Math.floor(Math.abs(x+2*z)*13))%4===0?0xffcd84:0x283e56;
@@ -35,6 +41,14 @@ export function district(id: string, state: NodeState, detail=false) {
   }
   const tint = [0x9ab8bb,0xa1b1c2,0xc6af93,0x96a8bc][palette];
   block(0,0,2.55,2.55,-.04,.12,0x253746);
+  for(const i of [-1,1]){
+    block(i*1.19,0,.06,2.39,.083,.02,0x496067);
+    block(0,i*1.19,2.39,.06,.083,.02,0x496067);
+    for(let j=-4;j<=4;j++){
+      block(i*1.18,j*.26,.046,.046,.113,.035,0xffc982);
+      block(j*.26,i*1.18,.046,.046,.113,.035,0xffd397);
+    }
+  }
   if(detail){
     for(const s of [-1,1]){
       block(s*1.24,0,.04,2.48,.08,.035,0x91b9c8);
@@ -57,16 +71,26 @@ export function district(id: string, state: NodeState, detail=false) {
   }
   for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
     if (Math.abs(j)<2 && Math.abs(i)<3 || i*i+j*j>14)continue;
+    if(Math.abs(i)>=2&&Math.abs(j)>=2 && state.facilities?.includes(j>0?(i>0?'hospital':'factory'):i>0?'dock':'lab'))continue;
     const h = .12+density*(.52+.48*Math.sin(82*i+j*gap+height))*1.1;
     block(i*.32,j*.32,.246,.23,.07,h,(i+j)%2?tint:0x617891);
     windows(i*.32,j*.32,.246,.23,.09,h-.02);
-    if(h>.55)block(i*.32,j*.32,.17,.14,h+.07,.06,0xe5d6b1);
+    const x=i*.32,z=j*.32;
+    block(x,z,.251,.239,h+.07,.018,0xb8c6ca);
+    if(h>.38){
+      block(x,z,.17,.14,h+.088,.054,0x405761);
+      block(x+.037,z,.065,.093,h+.14,.042,0xbfc0b3);
+      if(detail&&h>.6){
+        block(x-.05,z,.009,.009,h+.14,.17,0x80929c);
+        block(x-.05,z,.02,.02,h+.31,.018,0xf58064);
+      }
+    }
   }
   for(const [x,y,w,h,t,col,z,d] of monument(style)){
     if(w===t && w>=16 && h>=24)windows(x*.016,z*.016,w*.016,Math.min(.76,d*.016),.08+y*.021*height,h*.021*height);
     block(x*.016,z*.016,Math.max(.018,w*.016),Math.min(.76,d*.016),.08+y*.021*height,h*.021*height,[0xe4e0d1,0x99cbe4,0xe3a865][col],Math.max(.014,t*.016));
   }
-  if(style==='bridge' && detail){
+  if(style==='bridge'){
     for(const s of [-1,1]){
       block(.576*s,0,.398,.39,.086,.26,0x728496);
       for(const y of [.57,1.16,1.46]) block(.576*s,0,.351,.345,y,.035,0xb4a58a);
@@ -89,15 +113,23 @@ export function district(id: string, state: NodeState, detail=false) {
   for(const f of state.facilities ?? []){
     if(f==='hospital'){
       block(.72,.86,.62,.53,.1,1,0xc5d6df);
+      windows(.72,.86,.62,.53,.11,.91);
       block(.72,.86,.42,.12,1.11,.04,0xbf4641);
       block(.72,.86,.12,.42,1.11,.04,0xbf4641);
     }else if(f==='factory'){
       block(-.74,.86,.68,.56,.1,.94,0x8e9999);
+      for(let j=0;j<4;j++)block(-.97+j*.15,.86,.1,.54,1.04,.114,0xa5b2ac,.025);
+      windows(-.74,.86,.68,.56,.14,.75);
       for(const x of [-.88,-.64])block(x,.91,.12,.12,1,.44,0xcd8959,.09);
     }else if(f==='lab'){
       block(-.8,-.9,.65,.51,.09,1.2,0x519dc2);
+      windows(-.8,-.9,.65,.51,.12,1.08);
       block(-.8,-.9,.48,.38,1.29,.24,0xc9ecfd,.21);
     }else if(f==='dock'){
+      block(.8,-.91,.79,.59,.1,.06,0x2c7593);
+      for(const y of [-1.1,-.77])block(.8,y,.74,.065,.16,.08,0xada899);
+      block(1.13,-.91,.025,.025,.83,.7,0x485057);
+      block(1.13,-.91,.095,.095,.76,.08,0xf4ad48);
       for(const x of [.6,1])block(x,-.91,.09,.09,.08,1.45,0xecaf63);
       block(.8,-.91,.95,.12,1.53,.1,0xecaf63);
     }
@@ -106,8 +138,8 @@ export function district(id: string, state: NodeState, detail=false) {
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   g.computeVertexNormals();
-  const mesh = new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.82}));
-  mesh.scale.setScalar(NODES[id].kind==='mega'?1.08:.84);
+  const mesh = new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.61,metalness:.13}));
+  mesh.scale.setScalar(NODES[id].kind==='mega'?1.34:1.09);
   mesh.position.set(NODES[id].lon,.19,-NODES[id].lat);
   return mesh;
 }

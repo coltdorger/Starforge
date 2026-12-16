@@ -15,7 +15,7 @@ try{
  await page.goto(process.env.PLAY_URL||'http://localhost:5173/')
  await ready
  await shot('menu')
- await page.click('#fresh')
+ await page.click('#unified')
  await page.click('#modal [data-a=close]')
  await page.locator('#left .panorama').waitFor()
  await shot('london')

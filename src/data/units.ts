@@ -108,6 +108,12 @@ const LIST: UnitDef[] = [
     200, 0.1, [22, 18, 0, 12, 25], 20, [0, 0, 0, 0], 0, 0, { minStage: 1, range: 1 }),
   unit('wyvern', 'Wyvern', 'elven', 'air', 'air', 'Elven aircraft. Appears late.',
     180, 0.1, [12, 12, 12, 12, 6], 300, [0, 0, 0, 0], 0, 0, { minStage: 2 }),
+  unit('thorn_guard', 'Thorn Guard', 'elven', 'infantry', 'land', 'Armored sentinels grown in occupied forests and plains.',
+    175,.22,[14,7,3,0,8],32,[0,0,0,0],0,0,{minStage:1}),
+  unit('sun_weaver', 'Sun Weaver', 'elven', 'air', 'air', 'A winged construct raised in occupied deserts and coastal ports.',
+    105,.08,[8,8,10,9,6],190,[0,0,0,0],0,0,{minStage:1}),
+  unit('shard_engine', 'Shard Engine', 'elven', 'armor', 'land', 'A slow crystal siege platform forged in captured mountains and cities.',
+    260,.2,[11,15,0,0,18],18,[0,0,0,0],0,0,{range:1,minStage:1}),
   unit('spire', 'Spire', 'elven', 'structure', 'static', 'Spawns reinforcements. Takes half damage from aircraft except heavy bombers.',
     800, 0.3, [6, 6, 4, 0, 0], 0, [0, 0, 0, 0], 0, 0, { minStage: 0 }),
 ];

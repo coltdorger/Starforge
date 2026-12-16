@@ -1,3 +1,4 @@
+import { NODE_LIST } from '../data/map';
 import { SAVE_VERSION } from './engine';
 import type { GameState } from './types';
 
@@ -17,7 +18,12 @@ export function loadGame(): GameState | null {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as GameState;
-    return s.version === SAVE_VERSION ? s : null;
+    if (s.version !== SAVE_VERSION) return null;
+    // Existing campaigns keep their armies, orders in transit and manual queues.
+    for (const n of NODE_LIST) s.nodes[n.id] ??= {
+      owner: n.kind === 'sea' ? 'none' : 'human', fort: 0, fortHours: 0, capture: 0, queue: [], strike: 0
+    };
+    return s;
   } catch {
     return null;
   }

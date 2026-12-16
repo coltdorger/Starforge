@@ -1,3 +1,4 @@
+import { governs } from './presidency';
 import { NODES } from '../data/map';
 import { UNITS } from '../data/units';
 import type { GameState } from './types';
@@ -14,6 +15,7 @@ export function projectBlock(s: GameState, node: string, id: string): string | n
   if (!Object.hasOwn(facilities,id) || !n || !['mega','city'].includes(n.kind) || ns.owner !== 'human') return 'Requires a friendly city.';
   if (s.phase === 'won' || s.phase === 'lost') return 'Campaign ended.';
   if (id === 'dock' && !n.coastal) return 'Requires a coastal city.';
+  if(!governs(s,node))return 'Requires a coalition agreement.';
   if (ns.project) return 'Construction underway.';
   if (ns.facilities?.includes(id)) return 'Already built.';
   if ((ns.facilities?.length ?? 0) >= (n.kind === 'mega' ? 3 : 2)) return 'No building slots left.';

@@ -43,7 +43,7 @@ function petal(m,points,n=8){
   const centers=points.map(p=>V(...p.slice(0,3)))
   loft(m,centers.map((center,i)=>{
     const axis=centers[Math.min(i+1,points.length-1)].clone().sub(centers[Math.max(0,i-1)]).normalize()
-    const u=V(0,1,0).cross(axis).normalize(),v=axis.clone().cross(u)
+    const u=(Math.abs(axis.y)===1?V(0,0,1):V(0,1,0)).cross(axis).normalize(),v=axis.clone().cross(u)
     return Array.from({length:n},(_,j)=>center.clone().addScaledVector(u,points[i][3]*Math.cos(j*2*PI/n)).addScaledVector(v,(points[i][4]??points[i][3])*Math.sin(j*2*PI/n)))
   }))
 }

@@ -24,7 +24,7 @@ try{
  page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
  page.setDefaultTimeout(10000)
  await page.goto(process.env.PLAY_URL||'http://localhost:5173/')
- await page.click('#fresh')
+ await page.click('#unified')
  await page.click('#modal [data-a=close]')
  for(const n of NODE_LIST){
    await page.selectOption('#jump',n.id)
@@ -37,6 +37,7 @@ try{
    }
  }
  await page.selectOption('#jump','eu_lon')
+ await page.click('[data-a=tab][data-v=research]')
  await page.click('[data-v=industrial_surge]')
  await page.click('[data-v=mil_fighter]')
  await page.click('[data-a=buildings]')
@@ -45,6 +46,7 @@ try{
  await page.click('[data-a=save]')
  await page.reload()
  await page.click('#continue')
+ await page.click('[data-a=tab][data-v=research]')
  await page.getByText(/Research campus ·/).waitFor()
  await page.locator('#left [data-a=cancel]').waitFor()
  await page.locator('#right .bar').first().waitFor()
