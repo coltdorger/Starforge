@@ -1,7 +1,7 @@
 import {coat,plate,rod,drum,box,oval,tilted,girder,place,sides,black,dark,ice,steel,glass,field,sage,teal,plum,violet,iris,gold,petal} from './palette.mjs'
 const night=coat('Night cloth',0x434b53,.05,.87),vest=coat('Webbing',0x756b50,.04,.92)
 const faces=[0x805340,0xc39777,0xa56c50].map((v,i)=>coat('Complexion '+i,v,.02,.92))
-function figure(i,special,elf){
+export function figure(i,special,elf){
  const cloth=elf?plum:special?night:field,armor=elf?violet:special?dark:vest,trim=elf?iris:special?black:sage
  const step=[.16,-.11,.095][i],head=elf?1.79:1.65
  const hip=elf?.99:.884,shoulder=head-.293
@@ -85,3 +85,4 @@ function trio(special,elf){
  for(const s of sides)place(()=>figure(s>0?1:2,special,elf),s*d,0,special?s*.335-.408:-.462,s*.37)
 }
 export const squads={infantry:()=>trio(false,false),special_forces:()=>trio(true,false),warrior:()=>trio(false,true)}
+

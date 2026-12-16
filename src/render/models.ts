@@ -138,12 +138,12 @@ function placeholder(id: string): THREE.Object3D {
 }
 
 /** Scales and centers a loaded model so it sits on the ground at the standard size. */
-function normalize(obj: THREE.Object3D): THREE.Object3D {
+function normalize(obj: THREE.Object3D, clearance: number): THREE.Object3D {
   const bounds = new THREE.Box3().setFromObject(obj);
   const size = bounds.getSize(new THREE.Vector3());
   const scale = MODEL_SIZE / Math.max(size.x, size.z, 0.001);
   const center = bounds.getCenter(new THREE.Vector3());
-  obj.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+  obj.position.set(-center.x * scale, clearance * MODEL_SIZE - bounds.min.y * scale, -center.z * scale);
   obj.scale.setScalar(scale);
   const wrap = new THREE.Group();
   wrap.add(obj);
@@ -161,7 +161,7 @@ export async function loadFinalModels(): Promise<string[]> {
       const type = head.headers.get('content-type') ?? '';
       if (!head.ok || type.includes('text/html')) return;
       const gltf = await loader.loadAsync(url);
-      finals.set(u.id, normalize(gltf.scene));
+      finals.set(u.id, normalize(gltf.scene, u.domain === 'air' ? .48 : u.id === 'skimmer' ? .09 : 0));
       cache.delete(u.id);
       found.push(u.id);
     } catch {

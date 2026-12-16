@@ -66,7 +66,7 @@ function wheeledBase(){
  }
  box(field,0,1.39,-.052,2.717,.247,8.456)
 }
-function rocket(){
+export function truck(){
  wheeledBase()
  plate(field,0,2.116,3.081,2.703,1.457,2.112,.094,.957)
  plate(sage,0,2.891,3.042,2.724,.107,2.102,.11,.986)
@@ -83,6 +83,9 @@ function rocket(){
  for(let j=0;j<4;j++)box(steel,0,1.628+j*.089,4.204,1.188,.023,.031)
  box(steel,0,1.119,4.326,2.735,.219,.289)
  lights(.971,1.683,4.163)
+}
+function rocket(){
+ truck()
  drum(dark,0,1.674,-1.412,.973,.337)
  plate(field,0,2.213,-1.415,1.693,1.083,2.019)
  place(()=>{
@@ -185,3 +188,4 @@ function battery(orbital){
 }
 import {light as lightFinish} from './palette.mjs'
 export const vehicles={armored_vehicle:carrier,artillery,rocket_artillery:rocket,aa_battery:()=>battery(false),orbital_battery:()=>battery(true)}
+

@@ -5,7 +5,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 const $=id=>document.getElementById(id)
 import {UNIT_LIST} from '../../src/data/units.ts'
 const sheets={
- roster:['roster.png','All 19 models · Studio and overhead views'],
+ roster:['roster.png','All 34 models · Studio and overhead views'],
  guide:['../ui/style-guide.png','Faction palette, materials and silhouette guide'],
  command:['../ui/mockups/02-london-1920.png','London selected at 1920 × 1080'],
  compact:['../ui/mockups/02-london-1366.png','London selected at 1366 × 768'],
@@ -33,7 +33,7 @@ const notes={
  wyvern:'A central spine framed by overlapping, individually swept wing plates.',
  spire:'A tall faceted crystal passes through luminous rings above six buttresses.'
 }
-const models=Object.fromEntries(UNIT_LIST.map(u=>[u.id,[u.faction==='human'?'Earth forces':'Elven',u.name,notes[u.id]]]))
+const models=Object.fromEntries(UNIT_LIST.map(u=>[u.id,[u.faction==='human'?'Earth forces':'Elven',u.name,notes[u.id] ?? u.role]]))
 const ids=Object.keys(models)
 for(const faction of ['Earth forces','Elven']){
  const group=document.createElement('optgroup')

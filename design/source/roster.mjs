@@ -14,7 +14,8 @@ try{
  for(const id of ids){
    const result=await tab.evaluate(async id=>{
     const T=await import('/node_modules/three/build/three.module.js')
-    const {getModel}=await import('/src/render/models.ts')
+    const {getModel,loadFinalModels}=await import('/src/render/models.ts')
+    if(!getModel(id).getObjectByName(id))await loadFinalModels()
     const object=getModel(id)
     if(!object.getObjectByName(id))throw Error('Placeholder '+id)
     const scene=new T.Scene(),r=new T.WebGLRenderer({antialias:true,alpha:true})
