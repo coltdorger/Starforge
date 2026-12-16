@@ -2,7 +2,7 @@
 // unit tested and later run on a server. The whole game is one JSON-serializable GameState that
 // advances one in-game hour per tick().
 
-import { efficiency,travelSpeed } from './formations';
+import { efficiency,travelSpeed,flightRange } from './formations';
 import { contactTick } from './contact';
 import { blocs, commandsUnit, entitled, governs, influencePerDay, inaugurate } from './presidency';
 import { opening, commandRegions } from '../data/forces';
@@ -449,12 +449,30 @@ function legCost(rough: boolean, a: string, b: string): number {
   return rough && nb.kind !== 'sea' ? d * TERRAIN[nb.terrain].move : d;
 }
 
+// An airlift carries a full load directly. Other surface units and missiles
+// retain their link orders, even when issued alongside aircraft.
+function splitMovement(units:Unit[]) {
+  const aircraft=units.filter(u=>UNITS[u.type].flightRangeKm);
+  const capacity=groupInfo(aircraft).cargo;
+  const cargo=units.filter(u=>UNITS[u.type].domain==='land' && u.type!=='airborne');
+  const carried=cargo.slice(0,capacity);
+  const linked=units.filter(u=>!aircraft.includes(u)&&!carried.includes(u));
+  return {aircraft,carried,linked};
+}
+
 /** Collect all possible endpoints in one pass. Airborne groups may transit water. */
 export function destinations(units: Unit[]): Set<string> {
   const reached = new Set<string>();
   if (!units.length) return reached;
-  const group = groupInfo(units);
   const from = units[0].node;
+  const radius=flightRange(units);
+  if(radius){
+    const {linked}=splitMovement(units);
+    const targets=linked.length ? destinations(linked) : new Set(NODE_LIST.map(n=>n.id));
+    for(const id of targets)if(id===from||distKm(from,id)>radius)targets.delete(id);
+    return targets;
+  }
+  const group = groupInfo(units);
   reached.add(from);
   for (const id of reached) {
     for (const next of NODES[id].neighbors) {
@@ -499,6 +517,25 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   const from = units[0].node;
   if (units.some((u) => u.node !== from)) return 'Units must start in the same territory.';
   if (from === dest) return null;
+  const radius=flightRange(units);
+  if(radius){
+    const distance=distKm(from,dest);
+    const {aircraft,carried,linked}=splitMovement(units);
+    if(distance>radius){
+      const g=groupInfo(linked);
+      const warning=NODES[dest].kind==='sea' && g.land>g.cargo ? ' More transport capacity is also needed.' : '';
+      return `Destination is ${Math.ceil(distance)} km away. Flight range is ${radius} km.`+warning;
+    }
+    if(linked.length){
+      const error=orderMove(s,linked.map(u=>u.id),dest,faction);
+      if(error)return error;
+    }
+    for(const u of [...aircraft,...carried]){
+      const speed=UNITS[u.type].flightRangeKm ? UNITS[u.type].speed : UNITS.airlift.speed;
+      u.move={path:[dest],progress:0,speed,rough:false};
+    }
+    return null;
+  }
   if (NODES[dest].kind === 'sea' && units.some(u => u.type === 'airborne')) return 'Airborne infantry must land on land.';
   const g = groupInfo(units);
   if (g.fixed) return 'Batteries and other structures cannot move.';
@@ -521,7 +558,8 @@ export function previewMove(s:GameState, ids:number[], dest:string) {
   if(units[0]?.node===dest)return {error:'Choose another territory'};
   const error=orderMove({...s,units},ids,dest);
   if(error)return {error};
-  return {hours:remainingHours(s,units[0]),path:units[0].move!.path};
+  const last=units.reduce((a,b)=>remainingHours(s,a)>=remainingHours(s,b)?a:b);
+  return {hours:remainingHours(s,last),path:last.move!.path};
 }
 
 export function remainingHours(s:GameState,u:Unit){
@@ -789,6 +827,15 @@ function elvenAI(s: GameState): void {
       movers = movers.filter((u) => u !== guard);
     }
     if (movers.length < 3) continue;
+    const {aircraft,linked}=splitMovement(movers);
+    if(aircraft.length){
+      const targets=[...destinations(aircraft)].filter(id=>s.nodes[id].owner==='human');
+      targets.sort((a,b)=>Number(NODES[b].kind==='mega')-Number(NODES[a].kind==='mega')
+        || distKm(node,a)-distKm(node,b));
+      if(targets.length)orderMove(s,aircraft.map(u=>u.id),targets[0],'elven');
+    }
+    movers=linked;
+    if(!movers.length)continue;
     const g = groupInfo(movers);
     const path =
       findPath(node, g, (id) => NODES[id].kind === 'mega' && s.nodes[id].owner === 'human') ??

@@ -1,4 +1,4 @@
-import { NODES,distKm } from '../data/map';
+import { NODES,NODE_LIST,distKm } from '../data/map';
 import { UNITS } from '../data/units';
 import { commandsUnit } from './presidency';
 import type { GameState, Unit } from './types';
@@ -31,30 +31,23 @@ export function travelSpeed(group:Unit[],armorBonus=0){
   return movers.length?Math.min(...movers.map(u=>UNITS[u.type].speed*(UNITS[u.type].class==='armor'?1+armorBonus:1)))*efficiency(group):0;
 }
 
+export function flightRange(units:Unit[]) {
+  const ranges=units.map(u=>UNITS[u.type].flightRangeKm).filter((r):r is number=>r!==undefined);
+  return ranges.length ? Math.min(...ranges) : undefined;
+}
+
 export function reach(s:GameState,units:Unit[]){
   const support=new Set<string>(),air=new Set<string>();
   const node=units[0]?.node;
-  if(!node)return {support,air};
+  const radius=flightRange(units);
+  if(!node)return {support,air,radius,node};
   if(units.some(u=>Object.values(UNITS[u.type].attack).some(v=>v>0)))support.add(node);
   if(!s.battles.includes(node)&&units.some(u=>UNITS[u.type].range&&!u.move)){
     for(const id of NODES[node].neighbors)support.add(id);
   }
-  // Twelve hours of flight along the actual movement graph, stopping at hostiles.
-  const aircraft=units.filter(u=>UNITS[u.type].domain==='air');
-  if(aircraft.length){
-    const radius=travelSpeed(aircraft)*12;
-    const best=new Map([[node,0]]), pending=[node];
-    const occupied=new Set(s.units.filter(u=>u.faction==='elven').map(u=>u.node));
-    while(pending.length){
-      const id=pending.pop()!;
-      for(const nb of NODES[id].neighbors){
-        const d=best.get(id)!+distKm(id,nb);
-        if(d>radius||d>=(best.get(nb)??Infinity))continue;
-        best.set(nb,d);air.add(nb);
-        if(!occupied.has(nb))pending.push(nb);
-      }
-    }
+  if(radius)for(const n of NODE_LIST){
+    if(n.id!==node && distKm(node,n.id)<=radius)air.add(n.id);
   }
-  return {support,air};
+  return {support,air,radius,node};
 }
 export type Reach=ReturnType<typeof reach>;

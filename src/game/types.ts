@@ -29,6 +29,8 @@ export interface UnitDef {
   attack: Record<UnitClass, number>;
   /** 0 = fights in its own territory, 1 = can also fire into an adjacent territory. */
   range: 0 | 1;
+  /** Maximum direct flight in km. Absent for units restricted to links. */
+  flightRangeKm?: number;
   /** Strategic speed in km per hour. */
   speed: number;
   /** Reserved for fog of war (not used in the Chapter 1 slice). */
