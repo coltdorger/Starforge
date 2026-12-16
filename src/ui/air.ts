@@ -28,11 +28,13 @@ export class AirSelection {
   mode='';
   force:Unit[]=[];
   valid=new Set<string>();
+  private prompt=document.createElement('div');
   private dest='';
   private target?:Target;
   constructor(private ui:UI,private changed:()=>void,private depart:(units:Unit[])=>void){}
   cancel(){
     if(!this.mode)return;
+    this.prompt.remove();
     this.ui.closeModal();
     this.mode='';
     this.force=[];
@@ -67,7 +69,10 @@ export class AirSelection {
       this.ui.toast('No eligible destinations in reach for this selection.');
       return;
     }
-    this.ui.toast(mode==='rebase'?'Choose a friendly base':'Choose a highlighted strike territory');
+    this.prompt.className='air-prompt';
+    this.prompt.innerHTML=(mode==='rebase'?'Choose a friendly base':mode==='nuclear'?'Choose a territory for nuclear review':'Choose a red strike target')+
+      '　<button data-a="abort">Cancel · Esc</button>';
+    document.getElementById('map')!.append(this.prompt);
   }
 
   pick(s:GameState,id:string){
@@ -76,6 +81,7 @@ export class AirSelection {
       this.ui.toast(error??'Choose a highlighted territory.');
       return;
     }
+    this.prompt.remove();
     this.dest=id;
     if(this.mode==='rebase'){this.confirm(s);return}
     const title=NODES[id].name;

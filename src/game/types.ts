@@ -29,7 +29,7 @@ export interface UnitDef {
   attack: Record<UnitClass, number>;
   /** 0 = fights in its own territory, 1 = can also fire into an adjacent territory. */
   range: 0 | 1;
-  /** Maximum direct flight in km. Absent for units restricted to links. */
+  /** Aircraft fuel capacity expressed as full one-way range in km. */
   flightRangeKm?: number;
   sorties?:number;
   missileRangeKm?:number;

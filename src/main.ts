@@ -166,6 +166,12 @@ const view = new MapView(document.getElementById('map')!, (node, button) => {
 const air=new AirSelection(ui,()=>{dirty=true},units=>{
   for(const u of units)if(u.move)view.recordDeparture(u.move,state.hour+acc);
 });
+// Selecting a different panel action leaves map targeting before dispatch.
+document.addEventListener('pointerdown',e=>{
+  if(!air.mode||ui.modalOpen||e.button!==0)return;
+  const action=(e.target as Element).closest<HTMLElement>('[data-a]')?.dataset.a;
+  if(action&&action!=='abort')air.cancel();
+},true);
 document.addEventListener('contextmenu',e=>{
   if(air.mode){e.preventDefault();air.cancel()}
 });

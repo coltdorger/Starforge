@@ -310,3 +310,4 @@ h3 small{font:600 12px Plex;text-transform:none;letter-spacing:0;color:var(--hum
 .flight-targets button {text-align:left;padding:10px}
 .node-label.strike-target span {border:2px solid #ff5478;background:#551c2c;color:white}
 #authorize {background:#081521;border:1px solid #f67985;color:white;padding:7px}
+.air-prompt {position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:8;white-space:nowrap;background:#081521ee;border:1px solid #6fe9f5;color:#fff;padding:6px 10px;font-weight:600}

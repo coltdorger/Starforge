@@ -59,12 +59,12 @@ export function launch(u:Unit,dest:string,order:AirOrder,target?:Target){
   const origin={lon,lat};
   u.mission={order,target,origin,distance:distanceBetween(origin,NODES[dest]),airborneStart:!!u.mission};
   u.move={path:[dest],progress:0,speed:UNITS[u.type].speed,rough:false};
-  if(order==='strike'&&u.ordnance)u.ordnance--;
+
 }
 
 export function recall(s:GameState,ids:number[]){
   const units=s.units.filter(u=>ids.includes(u.id));
-  if(!units.length||units.some(u=>!commandsUnit(s,u)||!u.home||!u.mission||u.mission.order==='return'))return 'Select airborne aircraft.';
+  if(!units.length||units.length!==ids.length||units.some(u=>!commandsUnit(s,u)||!u.home||!u.mission||u.mission.order==='return'))return 'Select airborne aircraft.';
   if(units.some(u=>distanceBetween(airPosition(u),NODES[u.home!])>u.fuel!))return 'Insufficient fuel to turn back.';
   for(const u of units)launch(u,u.home!,'return');
   syncCargo(s);
@@ -149,7 +149,10 @@ export function advanceAir(s:GameState){
     if(move.progress<m.distance)continue;
     u.node=dest;
     delete u.move;
-    if(m.order==='strike')arrivals.push(u);
+    if(m.order==='strike'){
+      if(u.ordnance)u.ordnance=Math.max(0,u.ordnance-1);
+      arrivals.push(u);
+    }
     else if(m.order==='patrol'){
       m.order='station';
       if(u.fuel!<=distKm(dest,u.home!)+RESERVE)launch(u,u.home!,'return');

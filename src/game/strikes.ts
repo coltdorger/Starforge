@@ -23,7 +23,7 @@ export const nuclearCapable=(s:GameState,u:Unit)=>u.type==='nuclear_missile'||
 export function canTarget(s:GameState,force:Unit[],id:string,nuclear=false){
   if(!force.length||force.some(u=>airBlock(s,u,id,'strike')))return false;
   if(nuclear)return force.length===1&&nuclearCapable(s,force[0]);
-  return (s.nodes[id].owner==='elven'&&s.nodes[id].fort>0)||present(s,id).some(u=>u.faction==='elven');
+  return targets(s,id,force).some(row=>row.damage>0);
 }
 
 export function strikeDamage(u:Unit,target:Unit|'fort'){

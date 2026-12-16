@@ -429,7 +429,10 @@ export function manageForts(s:GameState){
     id:n.id, tier:fortPriority(s,n,landings), level:s.nodes[n.id].fort,
     yield:Object.values(nodeYield(n)).reduce((a,b)=>a+b,0)
   })).sort((a,b)=>a.tier-b.tier||a.level-b.level||b.yield-a.yield);
-  let slots=AUTO_FORT_LIMIT-Object.values(s.nodes).filter(ns=>ns.autoFort&&ns.fortHours).length;
+  let slots=AUTO_FORT_LIMIT-LAND_NODES.filter(n=>{
+    const ns=s.nodes[n.id];
+    return ns.autoFort&&ns.fortHours&&!ns.excludeFort&&!ns.strike&&!ns.capture&&!ns.fallout&&governs(s,n.id);
+  }).length;
   const started:string[]=[];
   for(const {id} of candidates){
     if(slots<=0||fortWait(s,id))break;
@@ -443,11 +446,13 @@ export function manageForts(s:GameState){
 
 function production(s: GameState): void {
   const speed = 1 + getMods(s).buildSpeed;
+  let activeForts=0;
   for (const n of LAND_NODES) {
     const ns = s.nodes[n.id];
     if (ns.owner !== 'human'||ns.fallout) continue;
     if (ns.strike > 0) { ns.strike--; continue; } // a general strike halts all work here
-    const paused=ns.autoFort && (!s.autoFortify||ns.excludeFort||ns.capture||!governs(s,n.id));
+    const paused=ns.autoFort && (!s.autoFortify||ns.excludeFort||ns.capture||!governs(s,n.id)||activeForts>=AUTO_FORT_LIMIT);
+    if(ns.autoFort&&!paused)activeForts++;
     if (!paused && ns.fortHours > 0 && --ns.fortHours === 0) {
       ns.fort++;
       if(!ns.autoFort)addLog(s, `${n.name} fortified to level ${ns.fort}.`, 'good');
@@ -673,7 +678,7 @@ function movement(s: GameState): void {
   // Land units left at sea without enough transport capacity are lost.
   for (const n of NODE_LIST) {
     if (n.kind !== 'sea') continue;
-    const here = unitsIn(s, n.id, 'human');
+    const here = unitsIn(s, n.id, 'human').filter(u=>!inTransit(u));
     const g = groupInfo(here);
     let excess = g.land - g.cargo;
     if (excess <= 0) continue;
@@ -754,7 +759,7 @@ export function visibleLandings(s: GameState) {
 export function landingDefense(s: GameState, node: string): number {
   let total = 0;
   for (const u of s.units) {
-    if (u.faction !== 'human') continue;
+    if (u.faction !== 'human'||inTransit(u)) continue;
     if (u.type === 'theater_defense' && u.move) continue;
     if (u.node === node) total += UNITS[u.type].landingDefense ?? 0;
     else if (u.type === 'theater_defense' && NODES[node].neighbors.includes(u.node)) total += .08;
