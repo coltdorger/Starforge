@@ -122,6 +122,7 @@ function doctrineTick(s: GameState): void {
 function eligible(s: GameState, e: EventDef): boolean {
   if (s.eventsSeen.includes(e.id)) return false;
   const w = e.when;
+  if(w.impact&&!s.impacts)return false;
   if (w.phase && s.phase !== w.phase) return false;
   if (w.minOccupied && LAND_NODES.filter((n) => s.nodes[n.id].owner === 'elven').length < w.minOccupied) return false;
   if (w.minSpires && s.spiresDestroyed < w.minSpires) return false;

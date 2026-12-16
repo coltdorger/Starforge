@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { NODES,distKm } from '../src/data/map';
 import { UNITS } from '../src/data/units';
 import { combatRadius, recall, SERVICE, RESERVE } from '../src/game/air';
-import { autoReserve, buildBlock, buildFort, createGame, createUnifiedGame, fortCost, manageForts, orderMove, remainingHours, spawn, tick } from '../src/game/engine';
+import { incomePerDay, autoReserve, buildBlock, buildFort, createGame, createUnifiedGame, fortCost, manageForts, orderMove, remainingHours, spawn, tick } from '../src/game/engine';
 import { FALLOUT_HOURS, interception, nuclearCost, orderStrike, targets } from '../src/game/strikes';
 import type { GameState } from '../src/game/types';
 
@@ -126,8 +126,6 @@ it('charges a larger price for a mega city, destroys infrastructure and expires 
   const ally=spawn(s,'carrier',home),enemy=spawn(s,'walker',home);
   ns.fort=2;ns.facilities=['lab'];ns.queue=[{type:'tank',remaining:50}];
   expect(nuclearCost(s,'eu_lon').morale).toBeGreaterThan(nuclearCost(s,home).morale);
-  s.morale=32;
-  expect(orderStrike(s,[m.id],home,'nuclear')).toMatch(/morale/);
   s.morale=60;
   expect(orderStrike(s,[m.id],home,'nuclear')).toBeNull();
   tick(s);
@@ -227,7 +225,7 @@ it('applies the larger mega-city costs to coalition support and limits forts to 
   expect(orderStrike(s,[u.id],'eu_lon','nuclear')).toBeNull();
   run(s,remainingHours(s,u));
   expect(s.presidency!.support.Europe).toBe(support-25);
-  expect(s.news.at(-1)?.headline).toMatch(/MEGA CITY/);
+  expect(s.news.map(n=>n.headline).join()).toMatch(/MEGA CITY/);
 });
 
 it('anchors shrinking fuel circles at home and combat support at the patrol',()=>{
@@ -251,4 +249,50 @@ it('does not retarget a strike after the selected defender leaves',()=>{
   expect(other.hp).toBe(UNITS.walker.hp);
   expect(picked.hp).toBe(UNITS.walker.hp);
   expect(jet.mission?.order).toBe('return');
+});
+
+it('rewards open strikes even at low morale, most on the first success',()=>{
+  const s=game(),id=Object.values(NODES).find(n=>n.kind==='sea')!.id;
+  s.morale=3;
+  const gains=[];
+  for(let i=0;i<2;i++){
+    const m=spawn(s,'nuclear_missile',id),before=s.morale,unity=s.unity;
+    spawn(s,'warrior',id);
+    expect(orderStrike(s,[m.id],id,'nuclear')).toBeNull();
+    tick(s);
+    expect(s.unity).toBeCloseTo(unity,0);
+    gains.push(s.morale-before);
+  }
+  expect(gains[0]).toBeGreaterThan(gains[1]);
+  expect(gains[1]).toBeGreaterThan(1);
+});
+
+it('warns before seeded retaliation, halves output, and allows battery interception',()=>{
+  const s=game();
+  run(s,8);
+  expect(s.asteroids).toBeUndefined();
+  const u=spawn(s,'nuclear_missile',home);
+  s.rng=1;
+  orderStrike(s,[u.id],home,'nuclear');
+  tick(s);
+  const a=s.asteroids![0];
+  expect(s.nodes[a.node].owner).toBe('human');
+  expect(['city','mega']).toContain(NODES[a.node].kind);
+  expect(a.hour-s.hour).toBe(6);
+  run(s,5);
+  const alt=structuredClone(s);
+  for(let i=0;i<12;i++)spawn(alt,'orbital_battery',a.node);
+  tick(alt);
+  expect(alt.effects![0].kind).toBe('fragments');
+  const tank=spawn(s,'tank',a.node),before=s.morale;
+  tick(s);
+  expect(s.effects![0].kind).toBe('asteroid');
+  expect(tank.hp).toBeLessThanOrEqual(0);
+  expect(s.morale).toBeLessThan(before-10);
+  const ns=s.nodes[a.node];
+  expect(ns.recovery).toBe(240);
+  ns.fallout=0;
+  const reduced=incomePerDay(s);
+  ns.recovery=0;
+  expect(incomePerDay(s).credits).toBeGreaterThan(reduced.credits);
 });

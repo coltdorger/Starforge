@@ -260,6 +260,7 @@ export class UI {
       <div class="file"><button data-a="save">Save</button><button data-a="new">New game</button></div></div>
       <div class="timeline"><strong>${clock(s.hour)}</strong>${speeds}
       ${s.event ? `<button class="alert" data-a="event">Decision needed: ${esc(EVENTS[s.event.id].title)} (${EVENT_TIMEOUT - (s.hour - s.event.hour)}h)</button>` : ''}
+      ${(s.asteroids??[]).map(a=>'<b class="bad">☄ '+NODES[a.node].name+' '+(a.hour-s.hour)+'h</b>').join('')}
       ${Object.values(s.nodes).some(ns=>ns.fallout)?'<b class="bad">☢ Fallout</b>':''}
       ${s.shortage ? '<span class="bad">Shortage: units fight at 75%</span>' : ''}
       ${status}<span class="chapter">CHAPTER 01　 /　 DEFENSE OF EARTH</span></div>`;
@@ -382,6 +383,7 @@ export class UI {
       ${urban?`<button class="inspect" data-a="district" data-v="${id}">3D city</button>`:''}
       <button data-a="focus" data-v="${id}" aria-label="Center on ${n.name}">◎</button></div><p class="dim">${terrain.note}</p>`;
     const fight=s.engagements?.[id];
+    if(ns.recovery)html+='<p class="bad">Impact recovery · Half yield and production for '+ns.recovery+'h</p>';
     if(ns.fallout)html+=`<p class="bad">☢ Fallout · ${ns.fallout}h left · No production or construction · −2 HP/h</p>`;
     if(fight && s.hour-fight.hour<48){
       html+=`<div class="combat"><strong>${fight.hour===s.hour?'In combat':'Last engagement'} · ${fight.hour-fight.started+1}h</strong>

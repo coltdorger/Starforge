@@ -93,7 +93,8 @@ const sparkMaterial=new THREE.MeshBasicMaterial({color:0xffdd85});
 const ringGeometry=new THREE.RingGeometry(.95,1,96).rotateX(-Math.PI/2);
 
 export function impact(scene:THREE.Scene,event:NonNullable<GameState['effects']>[number],now:number,overview:boolean){
-  const group=new THREE.Group(),n=NODES[event.node],large=event.kind==='nuclear';
+  const broken=event.kind==='fragments',rock=broken||event.kind==='asteroid';
+  const group=new THREE.Group(),n=NODES[event.node],large=rock||event.kind==='nuclear';
   const short=event.kind==='intercept' ? .1 : 0;
   group.position.set(n.lon+longitudeDelta(n.lon,event.from.lon)*short,short?4:.6,
     -n.lat+(n.lat-event.from.lat)*short);
@@ -108,9 +109,23 @@ export function impact(scene:THREE.Scene,event:NonNullable<GameState['effects']>
   const flash=part(0xfff2b1,sparkGeometry),ring=part(0xffcf62,ringGeometry);
   const core=part(0xff792b,sparkGeometry);
   const cloud=Array.from({length:large?14:0},(_,i)=>part(i%2?0xb37655:0xffab57,sparkGeometry));
+  const streak=Array.from({length:rock?16:0},(_,i)=>part(i?0xff9441:0xfff4bb,sparkGeometry));
+  const shadow=part(0x170e0b,sparkGeometry);
   return (time:number)=>{
-    const f=Math.min(1,(time-now)/(large?3200:800));
-    const radius=large?29:4;
+    const elapsed=(time-now)/(large?3200:800);
+    const fall=Math.min(1,elapsed*3);
+    shadow.visible=rock&&fall<1;
+    shadow.scale.set(12*fall,.1,8*fall);shadow.material.opacity=.6;
+    streak.forEach((p,i)=>{
+      const t=1-fall+i*.016,split=broken?Math.max(0,fall-.48)*3:0;
+      p.visible=fall<1;
+      p.position.set(-44*t+split*10*Math.sin(i),36*t,22*t+split*8*Math.cos(i));
+      p.scale.setScalar(3-i*.15);
+    });
+    const f=Math.min(1,rock?(elapsed*3-1)/2:elapsed);
+    for(const p of [flash,core,ring,...cloud])p.visible=f>=0;
+    if(f<0)return true;
+    const radius=broken?13:rock?39:large?29:4;
     flash.scale.setScalar(radius*(.2+.55*Math.sin(Math.PI*f)));
     flash.material.opacity=Math.max(0,1-f*2);
     core.scale.setScalar(radius*(.22+.35*Math.sin(Math.PI*f)));
@@ -125,7 +140,7 @@ export function impact(scene:THREE.Scene,event:NonNullable<GameState['effects']>
     });
     if(f<1)return true;
     scene.remove(group);
-    for(const mesh of [flash,core,ring,...cloud])mesh.material.dispose();
+    for(const mesh of [flash,core,ring,...cloud,...streak,shadow])mesh.material.dispose();
     return false;
   };
 }

@@ -306,7 +306,7 @@ function step(){
   tick(state);
   if(state.effects?.length){
     view.showImpacts(state);
-    if(state.effects.some(e=>e.kind==='nuclear'))holdUntil=performance.now()+3200;
+    if(state.effects.some(e=>e.kind.match(/^(nuclear|asteroid|fragments)$/)))holdUntil=performance.now()+3200;
   }
 }
 function frame(now: number): void {

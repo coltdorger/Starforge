@@ -22,7 +22,7 @@ import type { Faction, GameState, Resources, Unit, UnitClass } from './types';
 
 export { addLog } from './core';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const PREP_HOURS = 120 * 24;
 export const WAVE_INTERVAL = 7 * 24;
 export const WAVE_NOTICE = 72 + 24 + 36; // Orbital tracking, doctrine and the best regional bonus
@@ -168,9 +168,9 @@ export function incomePerDay(s: GameState): Resources {
   const r: Resources = { credits: 0, manpower: 0, materials: 0, energy: 0, research: 0 };
   for (const n of LAND_NODES) {
     if (s.nodes[n.id].fallout || s.nodes[n.id].owner !== 'human' || !governs(s,n.id)) continue;
-    const y = nodeYield(n);
-    r.credits += y.credits; r.manpower += y.manpower; r.materials += y.materials;
-    r.energy += y.energy; r.research += y.research + (s.nodes[n.id].facilities?.includes('lab') ? 6 : 0);
+    const y = nodeYield(n), factor=s.nodes[n.id].recovery?.5:1;
+    r.credits += factor*y.credits; r.manpower += factor*y.manpower; r.materials += factor*y.materials;
+    r.energy += factor*y.energy; r.research += factor*(y.research + (s.nodes[n.id].facilities?.includes('lab') ? 6 : 0));
   }
   // The US federal reserve sustains the early campaign before allies contribute.
   if(s.presidency){r.credits+=140;r.energy+=65;r.materials+=60;r.research+=s.hour>=720?100:80}
@@ -458,7 +458,7 @@ function production(s: GameState): void {
       if(!ns.autoFort)addLog(s, `${n.name} fortified to level ${ns.fort}.`, 'good');
     }
     if(!ns.fortHours)delete ns.autoFort;
-    if (ns.project && --ns.project.left === 0) {
+    if (ns.project && (ns.project.left-=ns.recovery?.5:1)<=0) {
       const {id} = ns.project;
       (ns.facilities ??= []).push(id);
       delete ns.project;
@@ -1139,7 +1139,7 @@ function checkEnd(s: GameState): void {
   }
   const elvenLeft = s.units.some((u) => u.faction === 'elven');
   const occupied = LAND_NODES.some((n) => s.nodes[n.id].owner === 'elven');
-  if (s.wavesSent >= 1 && !s.landings.length && !elvenLeft && !occupied) {
+  if (s.wavesSent >= 1 && !s.landings.length && !elvenLeft && !occupied && !s.asteroids?.length) {
     s.phase = 'won';
     s.endReason = 'The last Elven forces on Earth are destroyed.';
     addLog(s, 'The last Elven forces on Earth are destroyed. Earth is ours again.', 'good');
@@ -1165,7 +1165,7 @@ export function tick(s: GameState): void {
   const damage=new Map<number,number>();
   falloutTick(s,damage);
   const stage=elvenStage(s);
-  for(const [id,raid] of resolveStrikes(s,arrivals,stage,damage)){
+  for(const [id,raid] of resolveStrikes(s,arrivals,stage,damage,warningHours(s))){
     const defenders=present(s,id).filter(u=>u.faction==='elven');
     fire(s,defenders,raid,id,efficiency(defenders),stage,damage);
   }

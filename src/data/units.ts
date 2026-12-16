@@ -94,7 +94,7 @@ const LIST: UnitDef[] = [
     135, .06, [13, 9, 1, 4, 11], 30, [95, 18, 18, 5], 20, 4, { requires: 'mil_naval' }),
   unit('cruise_missile', 'Cruise Missile', 'human', 'air', 'air', 'Single use. Deals 180 HP to one selected target if it arrives.',
     45, 0, [0, 0, 0, 0, 0], 550, [170, 0, 85, 25], 26, 2, { missileRangeKm: 4000, requires: 'mil_rocket_artillery' }),
-  unit('nuclear_missile', 'Nuclear Missile', 'human', 'air', 'air', 'Single use. Devastates a territory, leaves fallout and costs public support.',
+  unit('nuclear_missile', 'Nuclear Missile', 'human', 'air', 'air', 'Single use. Devastates a territory, leaves fallout and risks Elven retaliation.',
     50, 0, [0, 0, 0, 0, 0], 550, [650, 0, 260, 125], 108, 18, { missileRangeKm: 12000, requires: 'mil_orbital_battery' }),
 
   // ---- Elven ----

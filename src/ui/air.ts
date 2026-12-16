@@ -2,7 +2,7 @@ import { NODES, NODE_LIST } from '../data/map';
 import { UNITS } from '../data/units';
 import { airBlock, base, missile, recall, SERVICE, serviceRate } from '../game/air';
 import { elvenStage, orderMove } from '../game/engine';
-import { CRUISE_DAMAGE, canTarget, interception, nuclearCapable, nuclearCost, orderStrike, present, targets } from '../game/strikes';
+import { CRUISE_DAMAGE, forecast, canTarget, interception, nuclearCapable, nuclearCost, orderStrike, present, targets } from '../game/strikes';
 import type { GameState, Target, Unit } from '../game/types';
 import type { UI } from './ui';
 
@@ -102,6 +102,7 @@ export class AirSelection {
   review(s:GameState,key:string){
     this.target=key==='nuclear'||key==='fort'?key:Number(key);
     const id=this.dest,n=NODES[id],ns=s.nodes[id],cost=nuclearCost(s,id);
+    const prediction=forecast(s,id,elvenStage(s));
     const nuclear=this.target==='nuclear';
     const row=targets(s,id,this.force).find(r=>r.target===this.target);
     const list=present(s,id).filter(u=>!this.force.includes(u)).map(u=>
@@ -112,7 +113,7 @@ export class AirSelection {
         Fort ${ns.fort}, ${ns.queue.length} queued orders, ${ns.facilities?.length??0} facilities and all construction will be lost.</p>
         <ul>${list||'<li>No units currently present</li>'}</ul>
         <p>72 hours of fallout · No production or building · −2 HP hourly</p>
-        <p class="bad">−${cost.morale} morale · −${cost.unity} unity${s.presidency?' · −'+cost.support+' partner support':''} · Elven adaptation +10 days</p>
+        <p class="bad">Expected morale change ${prediction.net.toFixed(1)} · −${cost.unity} unity · ${Math.round(prediction.risk*100)}% retaliation if detonated${s.presidency?' · Nearby partners −'+(cost.support||10)+' support':''} · Elven adaptation +10 days</p>
         <label>Type CONFIRM to authorize <input id="authorize" autocomplete="off"></label>`:
         `<p>${this.force.length} units → ${row?.name} · ${row?.damage.toFixed(1)} potential damage</p>`}
       <div class="actions"><button data-a="abort">Cancel</button>

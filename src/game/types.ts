@@ -72,7 +72,8 @@ export interface Point { lon:number; lat:number }
 export interface AirMission {
   order:AirOrder;
   target?:Target;
-  cost?:{morale:number;unity:number;support:number;label:string};
+
+  originId:string;
   origin:Point;
   distance:number;
   airborneStart:boolean;
@@ -99,6 +100,7 @@ export interface NodeState {
   fort: number;
   autoFort?: boolean;
   excludeFort?: boolean;
+  recovery?:number;
   fallout?: number;
   fortDamage?: number;
   facilities?: string[];
@@ -162,7 +164,9 @@ export type Policy = 'manual' | 'balanced' | 'ground' | 'air' | 'naval';
 export interface GameState {
   presidency?: { release?: 'open'|'joint'|'cautious'; firstWave?:number; influence:number; support:Record<string,number>; cooldown:Record<string,number> };
   escalation?:number;
-  effects?:{hour:number;node:string;kind:'impact'|'intercept'|'nuclear';from:Point}[];
+  nuclearUses?:number; successes?:number; impacts?:number;
+  asteroids?:{node:string;hour:number}[];
+  effects?:{hour:number;node:string;kind:'impact'|'intercept'|'nuclear'|'asteroid'|'fragments';from:Point}[];
   autoFortify: boolean;
   policy?: Policy;
   productionFocus?: string;

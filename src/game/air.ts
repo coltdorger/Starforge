@@ -57,7 +57,7 @@ export function airPosition(u:Unit):Point{
 export function launch(u:Unit,dest:string,order:AirOrder,target?:Target){
   const {lon,lat}=airPosition(u);
   const origin={lon,lat};
-  u.mission={order,target,origin,distance:distanceBetween(origin,NODES[dest]),airborneStart:!!u.mission};
+  u.mission={order,target,origin,originId:u.node,distance:distanceBetween(origin,NODES[dest]),airborneStart:!!u.mission};
   u.move={path:[dest],progress:0,speed:UNITS[u.type].speed,rough:false};
 
 }

@@ -104,13 +104,11 @@ describe('Earth reinforcements', () => {
     expect(orderStrike(s,[cruise.id],port,spire.id)).toBeTruthy();
     tick(s);
     expect(spire.hp).toBe(UNITS.spire.hp-180);
-    s.morale=15;
-    expect(orderStrike(s,[nuclear.id],port,'nuclear')).toBeTruthy();
     s.morale=60;
     expect(orderStrike(s,[nuclear.id],port,'nuclear')).toBeNull();
     tick(s);
     expect(s.units).toHaveLength(0);
-    expect(s.morale).toBeCloseTo(24.04+1/24);
+    expect(s.morale).toBeCloseTo(30.04+1/24);
     expect(s.spiresDestroyed).toBe(1);
     expect(s.week.spires).toBe(1);
   });

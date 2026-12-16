@@ -37,8 +37,9 @@ export function commission(s: GameState, node: string, id: string): string | nul
 }
 
 export function factoryRate(s: GameState, node: string, unit: string): number {
+  const factor=s.nodes[node].recovery?.5:1;
   const has = s.nodes[node].facilities;
-  if (UNITS[unit].domain === 'land' && has?.includes('factory')) return 1.25;
-  if (UNITS[unit].domain === 'sea' && has?.includes('dock')) return 1.35;
-  return 1;
+  if (UNITS[unit].domain === 'land' && has?.includes('factory')) return factor*1.25;
+  if (UNITS[unit].domain === 'sea' && has?.includes('dock')) return factor*1.35;
+  return factor*1;
 }

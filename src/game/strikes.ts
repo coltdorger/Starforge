@@ -2,8 +2,8 @@ import { NODES } from '../data/map';
 import { UNITS } from '../data/units';
 import { airBlock, inTransit, launch, missile } from './air';
 import { addLog, rand } from './core';
-import { commandsUnit, US } from './presidency';
-import { changeUnity, publish } from './society';
+import { commandOf, commandsUnit, US } from './presidency';
+import { changeMorale, changeUnity, publish } from './society';
 import type { GameState, Target, Unit } from './types';
 
 export const CRUISE_DAMAGE=180;
@@ -14,7 +14,7 @@ export function nuclearCost(s:GameState,id:string){
   if(kind==='city')return s.nodes[id].owner==='human'
     ? {morale:32,unity:24,support:20,label:'Earth-held city'}
     : {morale:24,unity:16,support:15,label:'occupied city'};
-  return {morale:15,unity:10,support:10,label:kind==='sea'?'sea zone':'open ground'};
+  return {morale:0,unity:0,support:0,label:kind==='sea'?'sea zone':'open ground'};
 }
 
 export const present=(s:GameState,id:string)=>s.units.filter(u=>u.node===id&&u.hp>0&&!inTransit(u)&&u.mission?.order!=='strike');
@@ -59,11 +59,8 @@ export function orderStrike(s:GameState,ids:number[],id:string,target:Target){
   }
   if(target==='nuclear'){
     if(force.length!==1||!nuclearCapable(s,force[0]))return 'Select one nuclear missile or a qualified bomber.';
-    const cost=nuclearCost(s,id);
-    const pending=s.units.reduce((n,u)=>n+(u.mission?.cost?.morale??0),0);
-    if(s.morale<=cost.morale+pending)return 'Insufficient morale. Requires more than '+(cost.morale+pending)+'.';
     launch(force[0],id,'strike',target);
-    force[0].mission!.cost=cost;
+
   }else{
     if(force.some(u=>u.type==='nuclear_missile'))return 'Nuclear orders require territory confirmation.';
     const row=targets(s,id,force).find(r=>r.target===target);
@@ -87,35 +84,92 @@ function hit(damage:Damage,u:Unit,amount:number){
   damage.set(u.id,(damage.get(u.id)??0)+amount);
 }
 
-function detonate(s:GameState,u:Unit,damage:Damage){
-  const id=u.node,ns=s.nodes[id],cost=u.mission!.cost!,name=NODES[id].name;
-  for(const victim of present(s,id))hit(damage,victim,UNITS[victim.type].class==='structure'?1000:350);
+function announce(s:GameState,title:string,text:string,good=false){
+  publish(s,'extra',title,text,[]);
+  addLog(s,text,good?'good':'bad');
+}
+
+export function forecast(s:GameState,id:string,stage:number,victims=present(s,id)){
+  const killed=victims.filter(v=>v.hp<=blast(v));
+  const foes=killed.filter(v=>v.faction==='elven'), spires=foes.filter(v=>v.type==='spire').length;
+  const reward=foes.length?(s.successes?2:6)+Math.min(4,Math.floor(foes.length/3)):0;
+  const risk=Math.min(.95,.25+.12*(s.nuclearUses??0)+(spires?.25:0)+.08*stage);
+  const net=reward+4*spires+.04*foes.length-.15*(killed.length-foes.length)-nuclearCost(s,id).morale;
+  return {reward,risk,net};
+}
+const blast=(u:Unit)=>UNITS[u.type].class==='structure'?1000:350;
+
+function devastate(s:GameState,id:string){
+  const ns=s.nodes[id];
   ns.fort=ns.fortHours=ns.fortDamage=0;
   ns.facilities=[];ns.queue=[];delete ns.project;delete ns.autoFort;
-  ns.fallout=FALLOUT_HOURS;
-  s.morale=Math.max(0,s.morale-cost.morale);
+}
+
+function detonate(s:GameState,u:Unit,damage:Damage,stage:number,warning:number){
+  const id=u.node,cost=nuclearCost(s,id),name=NODES[id].name;
+  const victims=present(s,id).filter(v=>v.hp>(damage.get(v.id)??0));
+  const {reward,risk}=forecast(s,id,stage,victims);
+  for(const v of victims)hit(damage,v,blast(v));
+  devastate(s,id);
+  s.nodes[id].fallout=FALLOUT_HOURS;
+  changeMorale(s,reward);
+  changeMorale(s,-cost.morale);
   changeUnity(s,-cost.unity);
   if(s.presidency){
     const support=s.presidency.support;
-    for(const bloc of Object.keys(support))if(bloc!==US)support[bloc]=Math.max(0,support[bloc]-cost.support);
+    const near=[id,...NODES[id].neighbors].filter(k=>['city','mega'].includes(NODES[k].kind)).map(k=>commandOf[k]);
+    for(const bloc of Object.keys(support))if(bloc!==US){
+      const delta=near.includes(bloc)?-(cost.support||10):reward&&!cost.morale?3:0;
+      support[bloc]=Math.min(100,Math.max(0,support[bloc]+delta));
+    }
   }
   s.escalation=(s.escalation??0)+ESCALATION_DAYS;
+  s.nuclearUses=(s.nuclearUses??0)+1;
+  if(reward)s.successes=(s.successes??0)+1;
   const headline=cost.label==='mega city'?'A MEGA CITY GOES DARK':cost.label==='occupied city'?
     'OCCUPIED CITY DEVASTATED':cost.label==='Earth-held city'?'EARTH STRIKES ITS OWN CITY':'NUCLEAR STRIKE ON THE FRONT';
-  const text=name+' · '+cost.label+' · Fallout for 72 hours. Morale −'+cost.morale+', unity −'+cost.unity+'.';
-  addLog(s,text,'bad');
-  publish(s,'extra',headline,text,[{title:'Aftermath',text:'Production has stopped. Survivors are exposed to radiation. Elven adaptation advances ten days.'}]);
+  announce(s,headline,name+' · '+cost.label+' · Fallout for 72 hours. Strike bonus +'+reward+', civic losses −'+cost.morale+' morale, −'+cost.unity+' unity.',!!reward&&!cost.morale);
+  if(rand(s)>=risk)return;
+  const pool=Object.values(NODES).filter(n=>['mega','city'].includes(n.kind)&&s.nodes[n.id].owner==='human'&&!s.nodes[n.id].capture);
+  const weight=(k:string)=>k===(u.home??u.mission!.originId)?100:NODES[k].kind==='mega'?12:
+    1+Math.min(9,(s.nodes[k].facilities?.length??0)*2+s.nodes[k].queue.length);
+  let roll=rand(s)*pool.reduce((a,n)=>a+weight(n.id),0);
+  const target=pool.find(n=>(roll-=weight(n.id))<=0);
+  if(!target)return;
+  (s.asteroids??=[]).push({node:target.id,hour:s.hour+warning});
+  announce(s,'ASTEROID DETECTED',target.name+' threatened by Elven retaliation in '+warning+' hours.');
+}
+
+function impacts(s:GameState,damage:Damage){
+  for(const {node:id,hour} of s.asteroids??[]){
+    if(hour>s.hour)continue;
+    const n=NODES[id],ns=s.nodes[id];
+    const broken=s.units.some(u=>u.faction==='human'&&!u.move&&(u.node===id||n.neighbors.includes(u.node))&&
+      (u.type==='orbital_battery'||u.type==='theater_defense')&&rand(s)<(u.type==='orbital_battery'?.45:.25));
+    if(broken)announce(s,'BATTERIES BREAK THE ASTEROID',n.name+' spared the worst by local defenders.',true);
+    for(const v of present(s,id))hit(damage,v,blast(v)*(broken?.2:1));
+    if(!broken)devastate(s,id);
+    ns.recovery=Math.max(ns.recovery??0,broken?96:240);
+    changeMorale(s,broken?-3:n.kind==='mega'?-25:-16);
+    if(s.presidency&&commandOf[id]!==US)changeUnity(s,broken?-1:-6);
+    (s.effects??=[]).push({node:id,hour,kind:broken?'fragments':'asteroid',from:{lon:n.lon,lat:n.lat}});
+    s.impacts=(s.impacts??0)+1;
+    announce(s,broken?'FRAGMENTS FALL':'ASTEROID IMPACT',n.name+' hit. Half output for '+ns.recovery+' hours. No radiation.');
+  }
+  if(s.asteroids)s.asteroids=s.asteroids.filter(a=>a.hour>s.hour);
 }
 
 export function falloutTick(s:GameState,damage:Damage){
   for(const [id,ns] of Object.entries(s.nodes)){
+    if(ns.recovery)ns.recovery--;
     if(!ns.fallout)continue;
     for(const u of present(s,id))hit(damage,u,2);
     ns.fallout--;
   }
 }
 
-export function resolveStrikes(s:GameState,arrivals:Unit[],stage:number,damage:Damage){
+export function resolveStrikes(s:GameState,arrivals:Unit[],stage:number,damage:Damage,warning:number){
+  impacts(s,damage);
   const raids=new Map<string,Unit[]>();
   for(const u of arrivals){
     const id=u.node,m=u.mission!,ns=s.nodes[id];
@@ -123,7 +177,7 @@ export function resolveStrikes(s:GameState,arrivals:Unit[],stage:number,damage:D
     (s.effects??=[]).push({hour:s.hour,node:id,from:m.origin,
       kind:intercepted?'intercept':m.target==='nuclear'?'nuclear':'impact'});
     if(intercepted)addLog(s,'Missile intercepted near '+NODES[id].name+'.','bad');
-    else if(m.target==='nuclear')detonate(s,u,damage);
+    else if(m.target==='nuclear')detonate(s,u,damage,stage,warning);
     else if(m.target==='fort'&&ns.owner==='elven'&&ns.fort){
       const hp=Math.max(0,ns.fort*FORT_HP-(ns.fortDamage??0)-strikeDamage(u,'fort'));
       ns.fort=Math.ceil(hp/FORT_HP);

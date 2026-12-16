@@ -26,6 +26,7 @@ export interface EventOption {
 }
 
 export interface EventWhen {
+  impact?:boolean;
   phase?: 'prep' | 'invasion';
   /** At least this many territories are Elven-held. */
   minOccupied?: number;
@@ -49,6 +50,12 @@ export interface EventDef {
 }
 
 export const EVENT_LIST: EventDef[] = [
+  {id:'after_impact',title:'After the sky fell',weight:30,when:{impact:true},fallback:0,
+   text:'Survivors ask whether Earth should keep using nuclear force.',
+   options:[
+    {label:'Keep the option open',effects:{unity:-4,morale:3},news:'The Council defended its right to answer the invaders with every means available.'},
+    {label:'Urge restraint',effects:{unity:5,morale:-3},news:'The Council called for restraint after hearing testimony from the impact zone.'}
+   ]},
   {
     id: 'command_dispute', title: 'Dispute Over Supreme Command', weight: 3, when: {}, fallback: 1,
     text: 'Two blocs of nations each insist that their own general must lead the joint defense. Staff talks have stopped, and both delegations are briefing the press against each other.',

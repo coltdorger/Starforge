@@ -79,7 +79,7 @@ export class Earth {
   private refresh(){
     const s=this.state;
     if(!s||!this.image.naturalWidth)return;
-    const signature=[this.selected,this.reach?.node,this.reach?.radius,this.reach?.inner,this.reach?.attacking].join('/')+[...this.reach?.support??[]].join()+':'+[...this.reach?.air??[]].join()+NODE_LIST.map(n=>s.nodes[n.id].owner[0]+(s.nodes[n.id].fallout?'!':'')).join('');
+    const signature=[this.selected,this.reach?.node,this.reach?.radius,this.reach?.inner,this.reach?.attacking].join('/')+[...this.reach?.support??[]].join()+':'+[...this.reach?.air??[]].join()+NODE_LIST.map(n=>s.nodes[n.id].owner[0]+(s.nodes[n.id].fallout?'!':s.nodes[n.id].recovery?'X':'')).join('');
     if(signature===this.previous)return;
     this.previous=signature;
     const c=this.ctx;
@@ -125,6 +125,13 @@ export class Earth {
       if(path)c.fill(path,'evenodd');
       c.beginPath();c.arc((180+n.lon)*w/360,(90-n.lat)*h/180,51,0,Math.PI*2);
       c.fill();c.strokeStyle='#efff58';c.lineWidth=10;c.stroke();
+    }
+    for(const n of NODE_LIST)if(s.nodes[n.id].recovery){
+      const x=(180+n.lon)*w/360,y=(90-n.lat)*h/180;
+      const crater=c.createRadialGradient(x,y,0,x,y,68);
+      crater.addColorStop(0,'#150f0c');crater.addColorStop(.73,'#543c2c');
+      crater.addColorStop(.79,'#e9b988');crater.addColorStop(1,'#29170700');
+      c.fillStyle=crater;c.fillRect(x-68,y-68,136,136);
     }
     this.tex.needsUpdate=true;
     this.invalidate();
