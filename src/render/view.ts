@@ -357,8 +357,9 @@ export class MapView {
       el.classList.toggle('independent',ns.owner==='human'&&!governs(s,id));
       el.classList.toggle('reachable',routes.has(id));
       el.classList.toggle('support',reach.support.has(id));
-      el.classList.toggle('air-reach',reach.air.has(id));
-      const status = ns.capture ? 'Capture '+ns.capture+'/'+CAPTURE_HOURS+'h'
+      el.classList.toggle('air-reach',!reach.attacking&&reach.air.has(id));
+      el.classList.toggle('strike-target',reach.attacking&&reach.air.has(id));
+      const status = ns.fallout?'☢ '+ns.fallout+'h':ns.capture ? 'Capture '+ns.capture+'/'+CAPTURE_HOURS+'h'
         : ns.strike ? 'Strike '+ns.strike+'h' : ns.fort ? 'Fort '+ns.fort : '';
       el.querySelector('span')!.dataset.status = status;
       el.classList.toggle('hostile',ns.owner==='elven');

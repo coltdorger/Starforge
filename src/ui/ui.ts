@@ -1,6 +1,8 @@
 // DOM interface: top bar, territory panel, research and event panel, and modals.
 // It reads GameState and reports clicks through the handlers; it never changes state itself.
 
+import { airRow } from './air';
+import { combatRadius, SERVICE, missile } from '../game/air';
 import { commandsUnit, governs, commandOf } from '../game/presidency';
 import { intelHtml } from './intel';
 import type { Policy } from '../game/types';
@@ -36,6 +38,7 @@ export interface UIState {
 }
 
 export interface Handlers {
+  air(a:string,v:string):void;
   speed(v: number): void;
   save(): void;
   newGame(): void;
@@ -114,6 +117,7 @@ export class UI {
   private act(a: string, v: string): void {
     const u = this.ui;
     switch (a) {
+      case 'air':case 'target':case 'launch':case 'abort':this.h.air(a,v);break;
       case 'speed': this.h.speed(Number(v)); break;
       case 'save': this.h.save(); break;
       case 'new': this.h.newGame(); break;
@@ -217,7 +221,7 @@ export class UI {
     this.right.dataset.tab=this.ui.tab;
     if(s.phase==='won'||s.phase==='lost'){
       for(const button of document.querySelectorAll<HTMLButtonElement>('button[data-a]')){
-        if(['summit','offer','auto-fort','exclude-fort','policy','priority','speed','build','strike','cancel','adopt','research','project','fort','order','halt','split','range','domain','minus','plus','all','none','cancel-doctrine','event'].includes(button.dataset.a!))button.disabled=true;
+        if(['air','summit','offer','auto-fort','exclude-fort','policy','priority','speed','build','strike','cancel','adopt','research','project','fort','order','halt','split','range','domain','minus','plus','all','none','cancel-doctrine','event'].includes(button.dataset.a!))button.disabled=true;
       }
     }
     this.right.querySelector('[data-a=expand]')?.setAttribute('aria-expanded',String(document.body.classList.contains('expanded')));
@@ -256,6 +260,7 @@ export class UI {
       <div class="file"><button data-a="save">Save</button><button data-a="new">New game</button></div></div>
       <div class="timeline"><strong>${clock(s.hour)}</strong>${speeds}
       ${s.event ? `<button class="alert" data-a="event">Decision needed: ${esc(EVENTS[s.event.id].title)} (${EVENT_TIMEOUT - (s.hour - s.event.hour)}h)</button>` : ''}
+      ${Object.values(s.nodes).some(ns=>ns.fallout)?'<b class="bad">☢ Fallout</b>':''}
       ${s.shortage ? '<span class="bad">Shortage: units fight at 75%</span>' : ''}
       ${status}<span class="chapter">CHAPTER 01　 /　 DEFENSE OF EARTH</span></div>`;
   }
@@ -348,7 +353,7 @@ export class UI {
       <h3>01　Prepare for the invasion</h3>
       <p>As US President, open the Coalition summit from Intel to seek leadership. Offer talks, aid or a summit. Each delegation joins at 100% support. Allied formations then accept movement orders. Intel shows regional strengths and manages recruitment. Choose a priority region or let the manager allocate worldwide. Manual stops new contracts. Existing orders can be canceled for a refund. Research licenses new production of advanced units already deployed. Choose a city on the map or use Find territory. Pick a unit name for details and its cost to start production. Build facilities to specialize each city. Research and military projects share research income.</p>
       <h3>02　Deploy your forces</h3>
-      <p>Click a stack to select its mobile units. Split stack lets you choose individual formations. Units merge automatically when they arrive together. Above 10 land, 5 sea or 5 air formations, larger groups lose combat efficiency and surface groups also lose speed. Solid orange borders show combat reach. The turquoise line shows the shortest selected flight range. Cyan rings mark valid destinations. Aircraft fly directly at their own speeds.</p>
+      <p>Click a stack to select its mobile units. Split stack lets you choose individual formations. Units merge automatically when they arrive together. Above 10 land, 5 sea or 5 air formations, larger groups lose combat efficiency and surface groups also lose speed. Solid orange borders show combat reach. The inner turquoise line shows combat radius. The dashed blue line shows rebase range. Cyan rings mark move destinations and red rings mark strike targets. Move to a base to rebase, or elsewhere to patrol until recalled or low on fuel. Aircraft fly directly at their own speeds.</p>
       <p>Drag a stack or its 3D model to move the group. Drag one unit name to move it separately. Pick + or All to drag a group together. You can also right-click a destination or open All destinations. Underlined locations are reachable. Surface groups move at the slowest member’s speed. Friendly roads give ground groups 80% extra speed. Ships carry six land units per transport, airlifts carry three. Airborne squads cross independently.</p>
       <h3>03　Hold the line</h3>
       <p>Combat resolves hourly. Pair infantry with direct-fire armor for 15% more ground damage. Ranged units support the next territory but fight at half strength up close. Keep support trucks behind the front. Shortages suspend repairs.</p>
@@ -377,6 +382,7 @@ export class UI {
       ${urban?`<button class="inspect" data-a="district" data-v="${id}">3D city</button>`:''}
       <button data-a="focus" data-v="${id}" aria-label="Center on ${n.name}">◎</button></div><p class="dim">${terrain.note}</p>`;
     const fight=s.engagements?.[id];
+    if(ns.fallout)html+=`<p class="bad">☢ Fallout · ${ns.fallout}h left · No production or construction · −2 HP/h</p>`;
     if(fight && s.hour-fight.hour<48){
       html+=`<div class="combat"><strong>${fight.hour===s.hour?'In combat':'Last engagement'} · ${fight.hour-fight.started+1}h</strong>
         <div>Earth lost ${Math.round(fight.human)} HP · ${fight.humanLoss} units</div>
@@ -397,7 +403,7 @@ export class UI {
         html+=`<p class="warn">${commandOf[id]} · Independent command</p><button data-a="summit">Open coalition summit</button>`;
       }
       if (ns.owner === 'human' && governs(s,id)) {
-        const y = nodeYield(n);
+        const y = ns.fallout?{credits:0,manpower:0,materials:0,energy:0,research:0}:nodeYield(n);
         html += `<p class="dim">Base / day　${y.credits}c · ${y.manpower} mp · ${y.materials} mat · ${y.energy} en · ${y.research+(ns.facilities?.includes('lab')?6:0)} res</p>`;
         const block = fortBlock(s, id);
         const fc = fortCost(s);
@@ -460,8 +466,9 @@ export class UI {
         html+=`<div class="group-info"><span>${Math.ceil(hp)} HP · ${speed} km/h · ${pct(efficiency(group))} efficiency</span>
           <button data-a="split">Split stack</button></div>`;
         if(selected)html+=`<div class="legend">${envelope.support.size?'<b>Combat</b> '+(envelope.support.size>1?'local + adjacent':'local'):'Support only'}
-          ${envelope.radius?' · <em>Flight</em> '+envelope.radius+' km':''}
-          ${group.some(u=>u.move)?'<button data-a="halt">Halt at next stop</button>':''}</div>`;
+          ${envelope.inner!==undefined?' · Combat radius '+Math.floor(envelope.inner)+' km':''}
+          ${envelope.radius?' · <em>Full reach</em> '+Math.floor(envelope.radius)+' km':''}
+          ${group.some(u=>u.move&&!u.mission)?'<button data-a="halt">Halt at next stop</button>':''}</div>`;
       }
       const all = !!this.ui.picks['*'];
       const domains=['land','air','sea'].filter(d=>mine.some(u=>UNITS[u.type].domain===d));
@@ -474,10 +481,11 @@ export class UI {
           <small class="health" style="--hp:${pct(e.hp / e.n)}">${pct(e.hp / e.n)}${e.moving ? ' · moving' : ''}</small>
           ${fixed ? '<small>fixed</small>' : `<button aria-label="Remove ${d.name} from selection" data-a="minus" data-v="${type}" ${all || !picked ? 'disabled' : ''}>−</button>
           <span class="num">${picked}</span><button aria-label="Select ${d.name}" data-a="plus" data-v="${type}" ${all || picked >= e.n ? 'disabled' : ''}>+</button>`}</div>`;
+        if(d.domain==='air')for(const u of mine.filter(u=>u.type===type))html+=airRow(s,u);
       }
       html += `<div class="row"><button data-a="all" class="${all ? 'on' : ''}">All</button><button data-a="none">None</button>
         <small>Drag or right-click to move</small></div>`;
-      if(selected) {
+      if(selected&&!pickedUnits.some(u=>missile(u)||u.mission)) {
         const routes = this.availableRoutes(s);
         html += routes.size ? `<div class="orders"><button data-a="routes">All destinations (${routes.size})</button>
           ${n.neighbors.filter(nb=>routes.has(nb)).map(nb=>`<button data-a="order" data-v="${nb}">${NODES[nb].name}</button>`).join(' ')}</div>`
@@ -653,7 +661,9 @@ export class UI {
       ['Combat reach', Object.values(d.attack).some(v=>v>0)?(d.range ? 'Local and adjacent' : 'Local'):'No direct attack'],
       ['Speed', d.speed ? `${d.speed} km/h` : 'Fixed'],
     ];
-    if (d.flightRangeKm) rows.push(['Flight range',d.flightRangeKm+' km']);
+    if(d.flightRangeKm)rows.push(['Fuel / full range',d.flightRangeKm+' km'],['Combat radius',combatRadius(d.flightRangeKm)+' km'],
+      ['Refuel and rearm',SERVICE+'h · double during strike or energy shortage'],['Strikes per load',String(d.sorties)]);
+    if(d.missileRangeKm)rows.push(['Launch range',d.missileRangeKm+' km'],['Interception','0–75% · exact chance shown at target selection']);
     if (d.cargo) rows.push(['Cargo', `${d.cargo} land units`]);
     if (d.landingDefense) rows.push(['Landing defense', `${pct(d.landingDefense)} shot down`]);
     if (d.faction === 'human') {

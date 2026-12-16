@@ -1,4 +1,5 @@
 import { issueRelease, releases, type Release } from './game/contact';
+import { AirSelection } from './ui/air';
 import { reach } from './game/formations';
 import { bindDrag } from './ui/drag';
 import { diplomacyHtml } from './ui/intel';
@@ -23,6 +24,13 @@ let preview: ModelPreview | null = null;
 let endShown = false;
 
 const ui = new UI(uiState, {
+  air:(a,v)=>{
+    if(endShown)return;
+    if(a==='air')air.start(state,v);
+    if(a==='target')air.review(state,v);
+    if(a==='launch')air.confirm(state);
+    if(a==='abort')air.cancel();
+  },
   speed: (v) => { uiState.speed = v; },
   save: () => { ui.toast(saveGame(state)?'Game saved in this browser.':'Save failed. Browser storage is unavailable.'); },
   newGame: () => showStart(true),
@@ -138,6 +146,12 @@ function report(error: string | null): void {
 }
 
 const view = new MapView(document.getElementById('map')!, (node, button) => {
+  if(air.mode){
+    if(button===2)air.cancel();
+    else if(node)air.pick(state,node);
+    dirty=true;
+    return;
+  }
   if (button === 2) {
     if (!node) return;
     sendOrder(node);
@@ -149,10 +163,16 @@ const view = new MapView(document.getElementById('map')!, (node, button) => {
   dirty = true;
 });
 
+const air=new AirSelection(ui,()=>{dirty=true},units=>{
+  for(const u of units)if(u.move)view.recordDeparture(u.move,state.hour+acc);
+});
+document.addEventListener('contextmenu',e=>{
+  if(air.mode){e.preventDefault();air.cancel()}
+});
 const dragging=bindDrag({
   view,
   current:()=>state,
-  enabled:()=>!ui.modalOpen && !endShown,
+  enabled:()=>!air.mode&&!ui.modalOpen && !endShown,
   selected:()=>ui.selectedIds(state),
   origin:()=>uiState.node,
   select:(node,ids)=>{uiState.node=node;ui.chooseIds(ids);dirty=true},
@@ -188,7 +208,7 @@ function focusNode(id:string){
 const jump=document.querySelector<HTMLSelectElement>('#jump')!;
 jump.add(new Option('Find territory…',''));
 for(const n of [...NODE_LIST].sort((a,b)=>a.name.localeCompare(b.name)))jump.add(new Option(n.name,n.id));
-jump.onchange=()=>{if(jump.value)focusNode(jump.value);jump.value=''};
+jump.onchange=()=>{if(jump.value){if(air.mode)air.pick(state,jump.value);else focusNode(jump.value)}jump.value=''};
 document.getElementById('world')!.onclick=()=>view.focus(null);
 document.getElementById('closer')!.onclick=()=>view.zoom(.7);
 document.getElementById('farther')!.onclick=()=>view.zoom(1.43);
@@ -196,6 +216,7 @@ document.getElementById('brief')!.onclick=()=>ui.showModal(ui.guideHtml(),true);
 document.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return;
   if(e.key==='Escape'){
+    if(air.mode){air.cancel();return}
     const close=document.querySelector<HTMLButtonElement>('#modal.show [data-a=close]');
     if(close)close.click();
     else if(!ui.modalOpen){uiState.picks={};dirty=true;document.body.classList.remove('expanded')}
@@ -276,7 +297,7 @@ let lastDraw = 0;
 function frame(now: number): void {
   const dt = Math.min(0.25, (now - last) / 1000);
   last = now;
-  if (uiState.speed > 0 && !dragging() && !ui.modalOpen && !endShown) {
+  if (!air.mode && uiState.speed > 0 && !dragging() && !ui.modalOpen && !endShown) {
     acc += dt * uiState.speed;
     while (acc >= 1) {
       acc -= 1;
@@ -295,11 +316,13 @@ function frame(now: number): void {
   if (dirty && now - lastDraw > 120) {
     if (uiState.node && !NODES[uiState.node]) uiState.node = null;
     const selected=new Set(ui.selectedIds(state));
-    const selection=state.units.filter(u=>selected.has(u.id));
-    const routes=ui.availableRoutes(state);
+    const selection=air.mode?air.force:state.units.filter(u=>selected.has(u.id));
+    const routes=air.mode?air.valid:ui.availableRoutes(state);
     const envelope=reach(state,selection);
+    envelope.attacking=!!air.mode&&air.mode!=='rebase';
     if(envelope.radius)envelope.air=routes;
-    view.sync(state, uiState.node, routes,envelope);
+    if(envelope.attacking)envelope.support.clear();
+    view.sync(state, uiState.node, envelope.attacking?new Set():routes,envelope);
     ui.render(state);
     dirty = false;
     lastDraw = now;

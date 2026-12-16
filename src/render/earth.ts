@@ -7,7 +7,7 @@ type Boundaries = {features: {id:string;geometry:{coordinates:number[][][][]}}[]
 const w=4096, h=2048;
 // Spherical destination formula, using the same sphere as distKm. Unwrap
 // each segment locally and let the texture clip its copy at the other edge.
-function flightBoundary(c:CanvasRenderingContext2D,node:string,km:number){
+function flightBoundary(c:CanvasRenderingContext2D,node:string,km:number,outer=false){
   const rad=Math.PI/180, a=km/EARTH_RADIUS_KM;
   const {lon,lat}=NODES[node], phi=lat*rad;
   c.save();
@@ -28,8 +28,9 @@ function flightBoundary(c:CanvasRenderingContext2D,node:string,km:number){
     prev=px;
     previousY=py;
   }
+  if(outer)c.setLineDash([48,22]);
   c.strokeStyle='#042a38';c.lineWidth=15;c.stroke();
-  c.strokeStyle='#65fff3';c.lineWidth=9;c.stroke();
+  c.strokeStyle=outer?'#90b8ff':'#65fff3';c.lineWidth=9;c.stroke();
   c.restore();
 }
 
@@ -78,7 +79,7 @@ export class Earth {
   private refresh(){
     const s=this.state;
     if(!s||!this.image.naturalWidth)return;
-    const signature=[this.selected,this.reach?.node,this.reach?.radius].join('/')+[...this.reach?.support??[]].join()+':'+[...this.reach?.air??[]].join()+NODE_LIST.map(n=>s.nodes[n.id].owner[0]).join('');
+    const signature=[this.selected,this.reach?.node,this.reach?.radius,this.reach?.inner,this.reach?.attacking].join('/')+[...this.reach?.support??[]].join()+':'+[...this.reach?.air??[]].join()+NODE_LIST.map(n=>s.nodes[n.id].owner[0]+(s.nodes[n.id].fallout?'!':'')).join('');
     if(signature===this.previous)return;
     this.previous=signature;
     const c=this.ctx;
@@ -94,7 +95,7 @@ export class Earth {
       c.stroke(path);
     }
     if(this.reach){
-      for(const [list,color,stroke,dash] of [[this.reach.air,'#44dbea36','#75e4fa',[10,7]],[this.reach.support,'#ff9b383d','#ffbe73',[]]] as const){
+      for(const [list,color,stroke,dash] of [[this.reach.air,this.reach.attacking?'#ff315460':'#44dbea36',this.reach.attacking?'#ff5478':'#75e4fa',[10,7]],[this.reach.support,'#ff9b383d','#ffbe73',[]]] as const){
         c.setLineDash([...dash]);
         for(const id of list){
           const path=this.areas.get(id);
@@ -109,13 +110,21 @@ export class Earth {
       c.strokeStyle='#ffe095ce';c.lineWidth=1.5;c.stroke(this.areas.get(this.selected)!);
     }
     if(this.reach?.radius){
-      flightBoundary(c,this.reach.node,this.reach.radius);
+      flightBoundary(c,this.reach.node,this.reach.radius,this.reach.inner!==undefined);
+      if(this.reach.inner)flightBoundary(c,this.reach.node,this.reach.inner);
       for(const id of this.reach.air){
         const {lon,lat}=NODES[id];
         c.beginPath();
         c.arc((180+lon)*w/360,(90-lat)*h/180,3.25*w/360,0,Math.PI*2);
-        c.strokeStyle='#65fff3';c.lineWidth=6;c.stroke();
+        c.strokeStyle=this.reach.attacking?'#ff3154':'#65fff3';c.lineWidth=this.reach.attacking?14:6;c.stroke();
       }
+    }
+    for(const n of NODE_LIST)if(s.nodes[n.id].fallout){
+      const path=this.areas.get(n.id);
+      c.fillStyle='#d9ef3680';
+      if(path)c.fill(path,'evenodd');
+      c.beginPath();c.arc((180+n.lon)*w/360,(90-n.lat)*h/180,51,0,Math.PI*2);
+      c.fill();c.strokeStyle='#efff58';c.lineWidth=10;c.stroke();
     }
     this.tex.needsUpdate=true;
     this.invalidate();

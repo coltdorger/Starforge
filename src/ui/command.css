@@ -303,3 +303,11 @@ h3 small{font:600 12px Plex;text-transform:none;letter-spacing:0;color:var(--hum
 .press button p{margin:5px 0 9px}
 @media(max-width:1480px){.timeline .chapter{display:none}.tabs button{font-size:11px}.group-info{font-size:11px}}
 @media(max-width:1150px){:root{--side:280px}.policies button{font-size:11px}.tabs button{font-size:10px}.timeline button{padding:3px 5px}.timeline .status{font-size:13px}}
+
+.flight-card {padding:7px 9px;margin:4px 0 9px;background:#102436;border-left:2px solid #65fff3}
+.flight-card meter {width:36%;accent-color:#65fff3}
+.flight-targets {display:grid;gap:8px;margin:12px 0}
+.flight-targets button {text-align:left;padding:10px}
+.node-label.strike-target span {border:2px solid #ff5478;background:#551c2c;color:white}
+#authorize {background:#081521;border:1px solid #f67985;color:white;padding:7px}
+
