@@ -1,3 +1,4 @@
+import {finish,embed} from './finish.mjs'
 // Starforge miniature masters. All measurements are arbitrary art units.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -24,6 +25,11 @@ function drum(m,x,y,z,r,h,axis='y',n=12,r2=r){
   const g=new T.CylinderGeometry(r2,r,h,n)
   if(axis==='x')g.rotateZ(-PI/2)
   if(axis==='z')g.rotateX(PI/2)
+  // Omit internal end caps on nested wheel rings.
+  if(axis==='x'&&y===.467){
+    const ix=Array.from(g.index.array),start=6*n
+    g.setIndex(ix.slice(0,start).concat(x>0?ix.slice(start,start+n*3):ix.slice(start+n*3)))
+  }
   part(m,g,x,y,z)
 }
 // Faceted loft, counterclockwise rings seen along the longitudinal axis.
@@ -42,56 +48,106 @@ function plate(m,x,y,z,w,h,d,c=.18,t=.86){
   loft(m,[1,t].map((s,k)=>[[-1+c,1],[1-c,1],[1,1-c],[1,-1+c],[1-c,-1],[-1+c,-1],[-1,-1+c],[-1,1-c]].map(([u,v])=>V(x+u*s*w/2,y+(k-.5)*h,z+v*s*d/2))))
 }
 function tank(){
-  const iron=coat('Oxide',0x202c39),rubber=coat('Tread',0x101821,.06,.86),steel=coat('Mill blue',0x4b7297),cap=coat('Glacier',0x80aac9),edge=coat('Zinc',0xb9d0de),white=coat('Recognition paint',0xeffaff,.12),glass=coat('Optical blue',0x54cfff,.22,.14,0x1660a0),amber=coat('Amber',0xffae43,.1,.35,0xad4609)
-  plate(iron,0,.51,0,2.08,.68,3.86)
-  plate(steel,0,.84,.04,2.52,.39,4.02,.12,.92)
-  plate(cap,0,1.04,.08,2.08,.09,3.56,.12,.98)
+  const iron=coat('Charcoal steel',0x535549,.41,.69),rubber=coat('Track rubber',0x393937,.05,.91),steel=coat('Olive drab',0x9d9e7a,.23,.71),cap=coat('Field enamel',0xa6a889,.28,.65),edge=coat('Brushed edge',0xaaa796,.41,.66),white=coat('Recognition paint',0x9dcced,.08,.84),glass=coat('Optical glass',0x263e4d,.59,.18,0x082134),amber=coat('Lamp',0xf4cb82,.18,.31,0x7b5527)
+  // Chamfered cross sections of the miniature, from back to front
+  const sweep=(m,rows)=>loft(m,rows.map(([z,w,b,t,d=.1])=>[
+   [-w,b], [w,b],[w,t-(t-b)*.45],[w-d,t],[-w+d,t],[-w,t-(t-b)*.45]
+  ].map(([x,y])=>V(x,y,z))))
+  sweep(iron,[[-3.56,1.27,.69,1.37],[-2.91,1.35,.366,1.38],[2.88,1.35,.366,1.066],[3.63,1.26,.818,.987]])
+  sweep(steel,[[-3.68,1.64,1.018,1.433],[-1.18,1.67,1.018,1.427],[1.47,1.68,1.017,1.381],[3.65,1.61,.952,1.014]])
+  // Broad low crown with swept cheeks and an offset rear overhang
+  drum(iron,0,1.447,-.21,1.284,.132,'y',16)
+  sweep(steel,[[-2.892,1.174,1.587,2.149],[-1.37,1.338,1.512,2.28],[-.497,1.556,1.49,2.32,.25],[.456,1.546,1.495,2.288,.278],[1.558,1.144,1.539,2.178,.253],[1.878,.672,1.642,2.009,.21]])
+  sweep(cap,[[-1.399,1.113,2.249,2.311],[-.243,1.216,2.252,2.346],[.643,1.06,2.205,2.29],[1.486,.861,2.152,2.209],[1.75,.481,1.992,2.057]])
   for(const s of [-1,1]){
-    const x=s*1.083
-    plate(rubber,x,.405,0,.59,.81,3.94,.11,.98)
+    const x=s*1.426
+    // Continuous belt with rising ends
+    const outline=[[-3.537,.85],[-3.49,.566],[-2.764,.051],[-2.45,.002],[2.57,.002],[2.835,.076],[3.54,.585],[3.583,.85],[3.42,1.09],[-3.36,1.09]]
+    const loops=[-.313,.313].map(d=>outline.map(([z,y])=>V(x+d,y,z)).reverse())
+    loft(rubber,loops)
     for(let j=-3;j<=3;j++){
-      const z=j*.535,y=.303+.14*(Math.abs(j)===3)
-      drum(iron,x,y,z,.264,.61,'x',10)
-      drum(steel,x+s*.313,y,z,.207,.05,'x',8)
-      drum(iron,x+s*.346,y,z,.125,.036,'x',8)
-      drum(edge,x+s*.37,y,z,.068,.028,'x',6)
+      let z=j*.826+.019*s
+      drum(rubber,x,.467,z,.4,.665,'x',10)
+      drum(steel,x+s*.336,.467,z,.322,.032,'x',10)
+      drum(iron,x+s*.362,.467,z,.211,.037,'x',6)
+      drum(cap,x+s*.397,.467,z,.126,.05,'x',6)
     }
-    for(let i=-10;i<=10;i++){
-      for(const y of [.036])box(iron,x,y,i*.185,.618,.072,.142)
+    for(const a of [-1,1]){
+      drum(iron,x,.777,3.195*a,.316,.69,'x',10)
+      drum(steel,x+s*.359,.777,3.195*a,.221,.053,'x',8)
+      for(let j=0;j<5;j++){
+        const g=new T.BoxGeometry(.685,.092,.122).rotateX(-a*.619)
+        part(iron,g,x,.114+.115*j,(2.84+j*.159)*a)
+      }
+      box(rubber,x,.809,a*3.553,.665,.256,.123)
+      box(iron,x,.936,a*3.562,.721,.14,.168)
     }
-    for(const a of [-1,1])for(let i=0;i<5;i++)box(iron,x,.114+.15*i,a*1.972,.616,.105,.065)
-    for(let i=0;i<6;i++){
-      let z=-1.633+i*.652
-      plate(i%2?cap:steel,x,.963,z,.625,.22,.637,.085,.94)
-      box(steel,1.405*s,.717,z,.085,.41,.608)
-      box(iron,s*1.455,.843,z,.026,.055,.385)
-      box(edge,s*1.455,.68,z,.024,.075,.135)
+    box(iron,x,.039,0,.688,.078,5.42)
+    for(let i=0;i<7;i++){
+      let z=-2.935+i*.966,h=i===0?.45:i<4?.625:.722
+      let y=1.322-Math.max(0,z-1.25)*.128
+      box(i%3===0?cap:steel,1.764*s,y-h/2,z,.177,h,.943)
+      box(iron,1.866*s,y-.139,z,.041,.058,.196)
+
+      box(steel,1.622*s,y+.012,z,.418,.064,.952)
     }
-    for(const z of [1.29,1.5])box(white,x,1.081,z,.531,.012,.101)
-    box(iron,x,1.04,1.86,.29,.13,.171)
-    box(amber,x,1.057,1.951,.213,.076,.02)
-    box(iron,.426*s,1.104,-1.43,.663,.059,.691)
-    for(let i=0;i<8;i++)box(steel,.426*s,1.142,-1.72+i*.082,.59,.023,.034)
-    box(amber,x,.951,-1.969,.23,.087,.037)
+    for(let j=0;j<2;j++)box(white,1.86*s,.936,1.84+j*.167,.019,.558,.077)
+    for(let j=0;j<3;j++){
+      box(iron,s*1.56,1.814,-1.16-j*.509,.284,.624,.488)
+      box(steel,s*1.586,1.843,-1.162-j*.509,.306,.567,.453)
+      box(edge,s*1.591,2.141,-1.162-j*.509,.343,.036,.467)
+      box(iron,s*1.75,1.934,-1.162-j*.509,.029,.103,.116)
+    }
+    box(steel,s*1.371,1.989,-2.738,.354,.268,1.105)
+    box(iron,s*1.327,1.64,-2.795,.058,.055,1.152)
+    for(let j=0;j<3;j++)box(iron,s*1.326,1.842,-2.41-.361*j,.046,.484,.039)
+    box(iron,s*.753,1.443,-3.27,1.279,.046,.694)
+    for(let i=0;i<5;i++)box(steel,s*.753,1.473,-3.57+i*.14,1.228,.036,.047)
+    box(iron,x,1.146,3.113,.347,.157,.221)
+    box(amber,x,1.146,3.229,.252,.086,.033)
+    box(iron,x,1.239,3.105,.364,.037,.268)
+    drum(iron,s*1.082,2.253,-1.926,.071,.189,'y',6)
+    drum(iron,s*1.082,2.81,-1.926,.017,1.036,'y',5,.008)
+    drum(iron,s*.559,2.351,-.538,.404,.093,'y',12)
+    drum(cap,s*.559,2.42,-.538,.355,.063,'y',12)
+    box(iron,s*.559,2.471,-.536,.212,.05,.042)
+    // Small metal catches and folded canvas break up the broad roof.
+    for(const k of [-1,1]){
+      box(iron,s*.559+k*.108,2.465,-.536,.034,.08,.042)
+      box(iron,s*.581+.213*k,2.344,-1.004,.118,.059,.107)
+    }
+    box(iron,s*.977,2.264,-1.767,.087,.089,.343)
+    box(steel,s*.977,2.315,-1.767,.069,.023,.404)
+    box(iron,s*1.104,2.276,-.432,.121,.214,.322)
+    box(iron,s*1.156,2.243,-.733,.15,.212,.241)
+    for(let j=0;j<4;j++)box(iron,s*1.014,1.269-.022*j,2.216+.135*j,.148,.051-j*.005,.052)
+    // Panel seams and stencils
+    box(iron,s*.948,1.853,1.702,.042,.092,.508,-s*.91)
+    box(white,s*1.752,1.792,-1.681,.022,.174,.231)
+    box(iron,s*.746,2.348,.24,.487,.072,.34)
+    box(glass,s*.746,2.353,.414,.376,.058,.023)
   }
-  drum(iron,0,1.128,.035,.895,.18,'y',16)
-  plate(steel,0,1.335,.025,1.994,.385,2.01,.37,.848)
-  plate(cap,0,1.54,.004,1.72,.117,1.769,.355,.88)
-  plate(iron,0,1.38,-.953,1.54,.343,.49)
+  drum(iron,0,1.819,-3.069,.185,2.294,'x',8)
   for(const s of [-1,1]){
-    plate(steel,s*.413,1.51,-.943,.747,.193,.451,.14)
-    box(edge,s*.42,1.61,-.94,.055,.016,.375)
-    for(let i=0;i<3;i++)plate(iron,s*.925,1.417,-.46+i*.3,.166,.187,.255,.1)
-    drum(iron,.592*s,1.824,-.718,.021,.645,'y',6)
-    box(white,s*.397,1.608,.36,.398,.018,.101,s*.59)
+    drum(steel,s*.761,1.82,-3.069,.199,.089,'x',8)
+    box(iron,s*.883,1.152,2.767,.069,.129,.716)
+    box(steel,s*.883,1.201,2.767,.115,.06,.669)
+    box(iron,s*.703,1.06,3.462,.112,.127,.248)
   }
-  drum(iron,-.251,1.629,-.236,.361,.072,'y',16)
-  drum(steel,-.251,1.679,-.236,.303,.05,'y',16)
-  box(edge,-.25,1.72,-.24,.27,.044,.045)
-  plate(iron,.411,1.677,-.134,.343,.192,.418)
-  box(glass,.411,1.7,.078,.261,.087,.02)
-  plate(iron,0,1.344,.988,.605,.372,.59)
-  for(const [z,r,h,m] of [[1.39,.152,.55,steel],[2.24,.086,1.48,cap],[1.922,.124,.405,steel],[2.18,.099,.09,iron],[2.92,.11,.259,iron],[3.01,.114,.051,edge],[3.055,.073,.015,rubber]])drum(m,0,1.362,z,r,h,'z')
+  box(iron,0,1.86,-3.305,2.723,.062,.035)
+  box(iron,0,1.644,-3.305,2.723,.062,.035)
+  for(let i=-2;i<=2;i++)box(iron,i*.55,1.801,-3.317,.049,.409,.044)
+  box(iron,0,2.291,-1.146,1.741,.055,.061)
+  box(iron,-.814,2.352,.059,.332,.059,.128)
+  drum(iron,-.559,2.523,-.523,.229,.161,'y',9)
+  drum(cap,-.559,2.615,-.523,.244,.044,'y',9)
+  plate(steel,.565,2.527,-.028,.484,.308,.426,.09)
+  box(glass,.565,2.543,.184,.356,.148,.032)
+  box(cap,.565,2.701,.02,.493,.057,.494)
+  plate(iron,-.366,2.4,.662,.398,.203,.353,.08)
+  box(glass,-.366,2.421,.847,.306,.11,.02)
+  sweep(iron,[[1.453,.394,1.575,2.114],[2.09,.328,1.652,2.028]])
+  for(const [z,r,h,m] of [[2.178,.184,.399,steel],[4.51,.098,4.473,cap],[3.614,.149,.744,steel],[2.946,.113,.656,steel],[4.049,.111,.079,iron],[5.211,.104,.065,iron],[6.62,.117,.289,steel],[6.768,.085,.014,rubber]])drum(m,0,1.851,z,r,h,'z',8)
 }
 // A petal is a variable elliptical section swept along a spine.
 function petal(m,points,n=8){
@@ -103,20 +159,31 @@ function petal(m,points,n=8){
   }))
 }
 function walker(){
-  const dusk=coat('Black plum',0x281541),purple=coat('Amethyst',0x6835a6,.42,.39),lilac=coat('Iris',0xb47ae2,.36,.32),rim=coat('Pearl',0xe2bef7,.54,.33),aqua=coat('Luminous sap',0x46f8dc,.14,.19,0x20e8b6)
+  const dusk=coat('Black plum',0x352943),purple=coat('Amethyst',0x67488d,.39,.46),lilac=coat('Iris',0xa38cc3,.43,.38),rim=coat('Pearl',0xcdb69d,.49,.39),aqua=coat('Luminous sap',0x4ad8bf,.21,.29,0x0fb397)
   for(const s of [-1,1]){
     for(const a of [-1,1]){
       const limb=(m,p,n=8)=>petal(m,p.map(([x,y,z,...r])=>[x*s,y,z*a,...r]),n)
       limb(dusk,[[.33,1.15,.34,.19],[.96,1.31,.79,.166],[1.51,1.78,1.12,.24],[1.81,1.85,1.57,.08]])
-      limb(purple,[[1.48,1.72,1.21,.18],[1.8,1.51,1.61,.214],[1.86,.68,1.99,.115],[1.74,.115,2.12,.056]])
+      limb(purple,[[1.48,1.72,1.21,.18],[1.8,1.51,1.61,.214],[1.86,.68,1.99,.166],[1.74,.115,2.12,.123]])
       limb(lilac,[[1.6,1.69,1.37,.138],[1.923,1.43,1.69,.13],[1.926,.79,1.934,.045],[1.818,.337,2.071,.009]])
-      limb(dusk,[[1.777,.23,2.054,.091],[1.715,.083,2.137,.132,.078],[1.57,.041,2.38,.023]])
+      limb(dusk,[[1.839,.176,1.842,.081],[1.762,.113,2.129,.255,.112],[1.572,.087,2.513,.042,.046]])
+      limb(purple,[[1.838,.514,2.027,.104],[1.756,.242,2.186,.226,.163],[1.538,.094,2.483,.029]])
+      limb(rim,[[1.944,.237,2.105,.024],[1.891,.211,2.246,.041],[1.595,.09,2.472,.008]],6)
+      limb(dusk,[[1.515,1.737,1.211,.146],[1.688,1.627,1.532,.299],[1.824,1.359,1.734,.18]],10)
+      limb(rim,[[1.541,1.484,1.398,.061],[1.692,1.389,1.526,.084],[1.786,1.156,1.61,.019]],6)
+      limb(purple,[[1.636,1.641,1.262,.13],[1.919,1.586,1.54,.179],[2.074,1.28,1.793,.087],[2.038,.974,1.909,.005]])
+      limb(rim,[[.589,1.66,.45,.007],[.886,1.836,.578,.037],[1.422,2.042,.982,.044],[1.69,2.061,1.467,.016]],6)
       limb(purple,[[.51,1.366,.435,.174],[.942,1.609,.783,.327,.213],[1.43,1.9,1.195,.308,.283],[1.665,2.04,1.665,.18,.139],[1.737,2.069,2.111,.01]])
       limb(lilac,[[.715,1.562,.65,.046],[1.13,1.956,1.006,.204,.063],[1.45,2.158,1.36,.179,.046],[1.717,2.09,2.026,.008]])
       limb(aqua,[[.91,1.798,.824,.022],[1.22,2.065,1.117,.083,.041],[1.467,2.211,1.425,.049,.025],[1.656,2.146,1.876,.006]],6)
       limb(aqua,[[1.782,1.55,1.757,.047],[1.835,1.144,1.904,.057],[1.855,.753,2.086,.012]],6)
     }
     const blade=(m,p,n=8)=>petal(m,p.map(([x,...r])=>[s*x,...r]),n)
+    for(let i=0;i<5;i++){
+      const z=-1.54+i*.365,y=1.35-Math.abs(2-i)*.06
+      blade(purple,[[.11,y-.36,z,.084],[.523,y-.361,z+.163,.17,.084],[.858,y-.098,z+.357,.109],[.88,y+.207,z+.444,.041]],6)
+    }
+    blade(rim,[[.14,1.408,1.708,.012],[.342,1.613,1.115,.032],[.479,1.891,.568,.022],[.541,2.019,.135,.012]],6)
     blade(purple,[[.51,1.955,-1.99,.012],[.734,1.761,-.971,.26,.187],[.779,1.497,-.153,.339,.314],[.578,1.425,.922,.261,.213],[.239,1.41,1.809,.01]])
     blade(rim,[[.544,1.954,-1.855,.013],[.833,1.966,-.88,.042],[.995,1.7,.052,.041],[.745,1.572,.91,.022],[.322,1.452,1.624,.008]],6)
     blade(aqua,[[.479,1.816,-1.15,.014],[.627,1.848,-.57,.072],[.645,1.78,.159,.094],[.477,1.653,.97,.05],[.26,1.478,1.624,.009]])
@@ -140,10 +207,10 @@ for(const build of [tank,walker]){
   }
   const bounds=new T.Box3().setFromObject(group),c=bounds.getCenter(V())
   group.children.forEach(o=>o.geometry.translate(-c.x,-bounds.min.y,-c.z))
-  const data=new Uint8Array(await new GLTFExporter().parseAsync(group,{binary:true}))
+  const atlas=finish(group)
+  const data=embed(await new GLTFExporter().parseAsync(group,{binary:true}),atlas)
   const report=await validator.validateBytes(data)
   console.log(build.name,count,report.issues.numErrors,report.issues.numWarnings,new T.Box3().setFromObject(group))
   if(report.issues.numErrors||report.issues.numWarnings||count>5000)throw Error(JSON.stringify(report.issues.messages.slice(0,2)))
   fs.writeFileSync('../../public/models/final/'+build.name+'.glb',data)
 }
-
