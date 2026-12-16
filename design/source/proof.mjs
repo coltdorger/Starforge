@@ -1,0 +1,35 @@
+import {chromium} from 'playwright'
+import fs from 'node:fs'
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+const p=await browser.newPage({viewport:{width:1366,height:768}})
+p.on('console',m=>{if(m.text().includes('Starforge:'))console.log(m.text())})
+await p.goto('http://localhost:5173/')
+await p.waitForFunction(()=>document.querySelector('#modal button'))
+await p.waitForTimeout(1200)
+for(const id of ['tank','walker']) for(const top of [false,true]){
+ const png=await p.evaluate(async({id,top})=>{
+  const T=await import('/node_modules/three/build/three.module.js')
+  const {getModel}=await import('/src/render/models.ts')
+  const model=getModel(id)
+  if(!model.getObjectByName(id))throw Error('Fallback: '+id)
+  const r=new T.WebGLRenderer({antialias:true,alpha:true})
+  r.setSize(1024,850)
+  const scene=new T.Scene(),c=new T.OrthographicCamera(-1.12,1.12,.93,-.93,.01,20)
+  const mid=new T.Box3().setFromObject(model).getCenter(new T.Vector3())
+  c.position.set(...(top?[0,6,.001]:[3.3,3.6,4.8])).add(mid)
+  c.lookAt(mid)
+  scene.add(model,new T.HemisphereLight(0xf5faff,0x96afdb,1.65))
+  for(const [x,y,z,intensity,color] of [[-3,5,2,2.5,0xfff4df],[1,2,-4,2.2,0xbfeaff],[4,1,3,.54,0xb6d1ff]]){
+    const light=new T.DirectionalLight(color,intensity)
+    light.position.set(x,y,z)
+    scene.add(light)
+  }
+  r.render(scene,c)
+  const out=r.domElement.toDataURL()
+  r.dispose()
+  return out.split(',')[1]
+ },{id,top})
+ fs.writeFileSync('node_modules/'+id+(top?'-top':'')+'.png',Buffer.from(png,'base64'))
+}
+}finally{await browser.close()}
