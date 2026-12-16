@@ -1,0 +1,79 @@
+# Starforge asset spec for Astra 6.3
+
+Astra 6.3 designs the visual models. Claude builds the game and ships simple placeholder shapes
+so the game is playable before final art arrives. This document lists every model the Chapter 1
+slice needs and the rules a model must follow to drop in without code changes.
+
+## How a model gets into the game
+
+1. Export the model as a single binary glTF file: `<unit id>.glb`.
+2. Put it in `public/models/final/`.
+3. Reload the game. The loader finds the file and uses it instead of the placeholder.
+
+The game scales each model to a standard footprint and sits it on the ground, so absolute size
+in the file does not matter, but proportions and orientation do.
+
+## Rules for every model
+
+| Property | Requirement |
+|---|---|
+| Format | glTF 2.0 binary (`.glb`), one file per unit, textures embedded |
+| Up axis | +Y up |
+| Facing | Front of the unit points toward +Z |
+| Origin | Centered on X and Z, lowest point at Y = 0 (aircraft: model them at flying height above Y = 0) |
+| Scale | Any. The game fits the longer of width or length to 1.5 map units |
+| Polygon budget | 5,000 triangles for land and air units, 8,000 for ships and structures |
+| Textures | PBR metallic-roughness, at most 1024 × 1024 |
+| Style | Detailed and semi-realistic. Must read clearly from a top-down camera at small size, so favor a strong silhouette and clear top surfaces |
+| Faction color | Earth forces: steel blue and gray. Elven: violet and dark purple with glowing teal accents |
+
+## States and animations
+
+The slice shows one static pose per unit. Name animation clips as below so they can be wired in
+later without re-export. Only `idle` is used today.
+
+| Clip | Use |
+|---|---|
+| `idle` | Standing in a territory |
+| `move` | Travelling between territories |
+| `attack` | In a battle |
+| `destroyed` | Removed from play |
+
+## Models needed
+
+### Earth forces
+
+| Unit id | Name | Description |
+|---|---|---|
+| `infantry` | Infantry | Squad of three modern soldiers |
+| `special_forces` | Special Forces | Squad of three, darker gear, night vision |
+| `armored_vehicle` | Armored Vehicle | Six-wheeled infantry fighting vehicle with a small turret |
+| `tank` | Main Battle Tank | Tracked heavy tank, long main gun |
+| `artillery` | Artillery | Towed or self-propelled howitzer, barrel raised |
+| `rocket_artillery` | Rocket Artillery | Truck with an angled multiple rocket launcher box |
+| `aa_battery` | Anti-Air Battery | Fixed twin-barrel gun emplacement |
+| `orbital_battery` | Orbital Missile Battery | Fixed heavy launcher with one large missile pointed skyward |
+| `fighter` | Fighter Jet | Modern swept-wing jet |
+| `helicopter` | Attack Helicopter | Gunship with stub wings and rotor |
+| `transport` | Transport Ship | Wide-hulled troop and vehicle carrier |
+| `destroyer` | Destroyer | Slim escort warship, one forward gun |
+| `cruiser` | Cruiser | Larger warship with fore and aft guns |
+
+### Elven
+
+The Elven are technologically ahead of Earth but have never fought a modern combined army.
+Their equipment should look elegant, ancient and advanced at once, not industrial.
+
+| Unit id | Name | Description |
+|---|---|---|
+| `warrior` | Warriors | Squad of three tall armored soldiers with glowing visors |
+| `skimmer` | Skimmer | Fast hovering wedge-shaped raider |
+| `walker` | Walker | Four-legged heavy assault machine with a faceted body |
+| `siege_caster` | Siege Caster | Low platform carrying a ringed energy projector |
+| `wyvern` | Wyvern | Aircraft with a narrow body and broad glowing wings |
+| `spire` | Spire | Tall crystalline landing beacon, about twice the height of other models |
+
+## Not yet needed
+
+Territory markers, mega city skylines, planets, and spacecraft are placeholders drawn in code.
+They will be added to this spec when those parts of the game are built.
