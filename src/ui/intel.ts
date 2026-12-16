@@ -57,6 +57,7 @@ export function intelHtml(s:GameState,expanded:string){
     ${Object.values(s.research).includes(null)?'<button class="link" data-a="tab" data-v="research">Research slot available →</button>':''}
     <h3>Auto production <small>${queues.length} queued</small></h3>
     <div class="policies">${(Object.keys(policies) as Policy[]).map(p=>`<button data-a="policy" data-v="${p}" aria-pressed="${policy===p}" class="${policy===p?'on':''}">${policies[p]}</button>`).join('')}</div>
+    <button data-a="auto-fort" aria-pressed="${s.autoFortify}">Automatic fortification · ${s.autoFortify?'On':'Off'}</button>
     ${policy==='manual'?'<p>No new automatic orders. Queued work continues.</p>':`
       <p class="human">${s.productionFocus||'Worldwide'} · Review in ${next}h</p>
       <p>${s.productionNote??'Up to four orders daily at idle cities. Open a region below to prioritize it.'}</p>

@@ -17,7 +17,7 @@ import { DOCTRINES, DOCTRINE_LIST, type DoctrineBranch } from '../data/doctrines
 import { EVENTS, EVENT_TIMEOUT } from '../data/events';
 import { HUMAN_UNITS, UNITS } from '../data/units';
 import {
-  destinations, CAPTURE_HOURS, STAGE_NAMES, buildBlock, defenseBonus, elvenStage, fortBlock, fortCap, fortCost,
+  fortStatus, destinations, CAPTURE_HOURS, STAGE_NAMES, buildBlock, defenseBonus, elvenStage, fortBlock, fortCap, fortCost,
   incomePerDay, landingDefense, regionalWarning, megaCount, nodeYield, researchBlock, unitsIn, visibleLandings,
 } from '../game/engine';
 import {
@@ -46,6 +46,7 @@ export interface Handlers {
   build(type: string): void;
   strike(type: string): void;
   cancel(index: number): void;
+  toggleFort(local:boolean):void;
   fortify(): void;
   research(id: string): void;
   info(type: string): void;
@@ -124,6 +125,7 @@ export class UI {
       case 'focus': this.h.focus(v);break;
       case 'summit':this.h.summit();break;
       case 'offer':this.h.summit(v);break;
+      case 'auto-fort': case 'exclude-fort':this.h.toggleFort(a==='exclude-fort');break;
       case 'policy': this.h.policy(v as Policy); break;
       case 'priority': this.h.priority(v);break;
       case 'theater': this.theater=this.theater===v?'':v;break;
@@ -217,7 +219,7 @@ export class UI {
     this.right.dataset.tab=this.ui.tab;
     if(s.phase==='won'||s.phase==='lost'){
       for(const button of document.querySelectorAll<HTMLButtonElement>('button[data-a]')){
-        if(['summit','offer','policy','priority','speed','build','strike','cancel','adopt','research','project','fort','order','halt','split','range','domain','minus','plus','all','none','cancel-doctrine','event'].includes(button.dataset.a!))button.disabled=true;
+        if(['summit','offer','auto-fort','exclude-fort','policy','priority','speed','build','strike','cancel','adopt','research','project','fort','order','halt','split','range','domain','minus','plus','all','none','cancel-doctrine','event'].includes(button.dataset.a!))button.disabled=true;
       }
     }
     this.right.querySelector('[data-a=expand]')?.setAttribute('aria-expanded',String(document.body.classList.contains('expanded')));
@@ -404,6 +406,8 @@ export class UI {
         const building = ns.fortHours > 0 ? ` (building, ${ns.fortHours}h)` : '';
         html += `<div class="row"><span class="grow">Fortification ${ns.fort}/${fortCap(s, id)}${building}</span>
           <button data-a="fort" ${block ? 'disabled' : ''} title="${esc(block ?? '')}">Fortify ${fc.credits}c · ${fc.materials} mat</button></div>`;
+        html+=`<div class="row"><small class="grow">${fortStatus(s,id)}</small>
+          <button data-a="exclude-fort">${ns.excludeFort?'Include':'Exclude'} auto fort</button></div>`;
         if (block && !building)html+=`<small class="dim">${esc(block)}</small>`;
         if(urban){
           html+=`<button class="facilities" data-a="buildings" aria-expanded="${this.buildings}">City buildings　${ns.facilities?.length??0} / ${n.kind==='mega'?3:2}　${this.buildings?'−':'+'}</button>`;

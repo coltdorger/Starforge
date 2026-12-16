@@ -79,6 +79,10 @@ export interface Unit {
 export interface NodeState {
   owner: Owner;
   fort: number;
+  autoFort?: boolean;
+  excludeFort?: boolean;
+  fallout?: number;
+  fortDamage?: number;
   facilities?: string[];
   project?: { id: string; left: number };
   /** Hours left on a fortification being built, 0 if none. */
@@ -139,6 +143,7 @@ export type Phase = 'prep' | 'invasion' | 'won' | 'lost';
 export type Policy = 'manual' | 'balanced' | 'ground' | 'air' | 'naval';
 export interface GameState {
   presidency?: { release?: 'open'|'joint'|'cautious'; firstWave?:number; influence:number; support:Record<string,number>; cooldown:Record<string,number> };
+  autoFortify: boolean;
   policy?: Policy;
   productionFocus?: string;
   productionNote?: string;

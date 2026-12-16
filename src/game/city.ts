@@ -14,6 +14,7 @@ export function projectBlock(s: GameState, node: string, id: string): string | n
   const n = NODES[node], ns = s.nodes[node];
   if (!Object.hasOwn(facilities,id) || !n || !['mega','city'].includes(n.kind) || ns.owner !== 'human') return 'Requires a friendly city.';
   if (s.phase === 'won' || s.phase === 'lost') return 'Campaign ended.';
+  if(ns.fallout)return 'Construction suspended during fallout.';
   if (id === 'dock' && !n.coastal) return 'Requires a coastal city.';
   if(!governs(s,node))return 'Requires a coalition agreement.';
   if (ns.project) return 'Construction underway.';

@@ -64,6 +64,12 @@ const ui = new UI(uiState, {
       uiState.picks[u.type]=(uiState.picks[u.type]??0)+1;
     }
   },
+  toggleFort:local=>{
+    if(local&&uiState.node){
+      const ns=state.nodes[uiState.node];
+      ns.excludeFort=!ns.excludeFort;
+    }else state.autoFortify=!state.autoFortify;
+  },
   policy: policy => { state.policy=policy;state.productionNote=undefined; },
   priority: name => { state.productionFocus=name;state.productionNote=undefined; },
   routes: () => ui.showModal(ui.routeHtml(state), true),

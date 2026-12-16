@@ -20,7 +20,7 @@ import type { Faction, GameState, Resources, Unit, UnitClass } from './types';
 
 export { addLog } from './core';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const PREP_HOURS = 120 * 24;
 export const WAVE_INTERVAL = 7 * 24;
 export const WAVE_NOTICE = 72 + 24 + 36; // Orbital tracking, doctrine and the best regional bonus
@@ -83,6 +83,7 @@ export function createUnifiedGame(seed=1){return createGame(seed,'unified')}
 
 export function createGame(seed = 1, mode:'president'|'unified'='president'): GameState {
   const s: GameState = {
+    autoFortify:true,
     version: SAVE_VERSION,
     rng: seed | 0,
     hour: 0,
@@ -159,7 +160,7 @@ export function nodeYield(n: MapNode): Resources {
 export function incomePerDay(s: GameState): Resources {
   const r: Resources = { credits: 0, manpower: 0, materials: 0, energy: 0, research: 0 };
   for (const n of LAND_NODES) {
-    if (s.nodes[n.id].owner !== 'human' || !governs(s,n.id)) continue;
+    if (s.nodes[n.id].fallout || s.nodes[n.id].owner !== 'human' || !governs(s,n.id)) continue;
     const y = nodeYield(n);
     r.credits += y.credits; r.manpower += y.manpower; r.materials += y.materials;
     r.energy += y.energy; r.research += y.research + (s.nodes[n.id].facilities?.includes('lab') ? 6 : 0);
@@ -236,6 +237,7 @@ export function startResearch(s: GameState, id: string): string | null {
 
 export function buildBlock(s: GameState, node: string, type: string): string | null {
   const n = NODES[node], ns = s.nodes[node], d = UNITS[type];
+  if (ns.fallout) return 'Construction suspended during fallout.';
   if (!d || d.faction !== 'human') return 'Unknown unit.';
   if (ns.owner !== 'human') return 'You do not control this territory.';
   if(!governs(s,node))return 'Requires a coalition agreement.';
@@ -285,6 +287,7 @@ export function fortBlock(s: GameState, node: string): string | null {
   if(!governs(s,node))return 'Requires a coalition agreement.';
   const ns = s.nodes[node];
   if (ns.owner !== 'human') return 'You do not control this territory.';
+  if(ns.fallout)return 'Construction suspended during fallout.';
   if (!hasTech(s, 'fortifications_1')) return 'Needs Fortifications I.';
   if (ns.fortHours > 0) return 'Already building.';
   if (ns.fort >= fortCap(s, node)) return 'At the maximum level for this terrain and tech.';
@@ -300,6 +303,7 @@ export function buildFort(s: GameState, node: string): string | null {
   const cost = fortCost(s);
   s.resources.credits -= cost.credits;
   s.resources.materials -= cost.materials;
+  s.nodes[node].autoFort = false;
   s.nodes[node].fortHours = cost.hours;
   return null;
 }
@@ -377,16 +381,66 @@ export function manageProduction(s:GameState):void {
   }
 }
 
+export const AUTO_FORT_LIMIT=2;
+const priorities=['landing expected','front line','mega city','industry','yield'];
+
+function fortPriority(s:GameState,n:MapNode,landings:Set<string>){
+  const ns=s.nodes[n.id];
+  if(landings.has(n.id))return 0;
+  if(s.battles.includes(n.id)||n.neighbors.some(id=>s.nodes[id].owner==='elven'))return 1;
+  if(n.kind==='mega')return 2;
+  if(ns.facilities?.length||ns.queue.length)return 3;
+  return 4;
+}
+
+function fortWait(s:GameState,id:string){
+  const ns=s.nodes[id],cost=fortCost(s);
+  if(!s.autoFortify)return 'Automatic fortification off';
+  if(ns.excludeFort)return 'Excluded';
+  if(ns.owner!=='human'||!governs(s,id))return 'Independent';
+  if(ns.fallout||ns.capture||ns.strike)return 'Waiting: '+(ns.fallout?'fallout':ns.capture?'capture':'strike');
+  if(ns.fortHours)return ns.autoFort?'Fortifying automatically':'Manual construction';
+  if(ns.fort>=TERRAIN[NODES[id].terrain].fortCap)return 'At terrain limit';
+  if(ns.fort>=fortCap(s,id))return 'At research limit';
+  if(s.resources.credits-cost.credits<autoReserve.credits||s.resources.materials-cost.materials<autoReserve.materials)return 'Waiting: reserve';
+  return '';
+}
+
+export function fortStatus(s:GameState,id:string){
+  return fortWait(s,id)||'Queued: '+priorities[fortPriority(s,NODES[id],new Set(visibleLandings(s).map(l=>l.node)))];
+}
+
+export function manageForts(s:GameState){
+  if(!s.autoFortify)return;
+  const landings=new Set(visibleLandings(s).map(l=>l.node));
+  const candidates=LAND_NODES.filter(n=>!fortWait(s,n.id)).map(n=>({
+    id:n.id, tier:fortPriority(s,n,landings), level:s.nodes[n.id].fort,
+    yield:Object.values(nodeYield(n)).reduce((a,b)=>a+b,0)
+  })).sort((a,b)=>a.tier-b.tier||a.level-b.level||b.yield-a.yield);
+  let slots=AUTO_FORT_LIMIT-Object.values(s.nodes).filter(ns=>ns.autoFort&&ns.fortHours).length;
+  const started:string[]=[];
+  for(const {id} of candidates){
+    if(slots<=0||fortWait(s,id))break;
+    if(buildFort(s,id))continue;
+    s.nodes[id].autoFort=true;
+    started.push(NODES[id].name);
+    slots--;
+  }
+  if(started.length)addLog(s,'Automatic fortification · '+started.join(', '),'info');
+}
+
 function production(s: GameState): void {
   const speed = 1 + getMods(s).buildSpeed;
   for (const n of LAND_NODES) {
     const ns = s.nodes[n.id];
-    if (ns.owner !== 'human') continue;
+    if (ns.owner !== 'human'||ns.fallout) continue;
     if (ns.strike > 0) { ns.strike--; continue; } // a general strike halts all work here
-    if (ns.fortHours > 0 && --ns.fortHours === 0) {
+    const paused=ns.autoFort && (!s.autoFortify||ns.excludeFort||ns.capture||!governs(s,n.id));
+    if (!paused && ns.fortHours > 0 && --ns.fortHours === 0) {
       ns.fort++;
-      addLog(s, `${n.name} fortified to level ${ns.fort}.`, 'good');
+      if(!ns.autoFort)addLog(s, `${n.name} fortified to level ${ns.fort}.`, 'good');
     }
+    if(!ns.fortHours)delete ns.autoFort;
     if (ns.project && --ns.project.left === 0) {
       const {id} = ns.project;
       (ns.facilities ??= []).push(id);
@@ -785,7 +839,7 @@ function invasion(s: GameState): void {
   if(s.presidency&&s.phase==='invasion'){
     for(const n of LAND_NODES){
       const ns=s.nodes[n.id];
-      if(ns.owner!=='elven'||s.battles.includes(n.id))continue;
+      if(ns.fallout||ns.owner!=='elven'||s.battles.includes(n.id))continue;
       ns.occupationHours=(ns.occupationHours??0)+1;
       if(ns.occupationHours<occupationTime)continue;
       ns.occupationHours=0;
@@ -796,6 +850,7 @@ function invasion(s: GameState): void {
     }
   }
   for (const sp of s.units.filter((u) => u.type === 'spire')) {
+    if(s.nodes[sp.node].fallout)continue;
     if ((s.hour + sp.id * 7) % SPIRE_SPAWN_HOURS !== 0) continue;
     if (unitsIn(s, sp.node, 'elven').length >= 12) continue;
     const roll = rand(s);
@@ -1095,7 +1150,7 @@ export function tick(s: GameState): void {
   if(s.presidency&&s.hour%24===0)s.presidency.influence=Math.min(100,s.presidency.influence+influencePerDay(s));
   societyTick(s, elvenStage(s));
   production(s);
-  if(s.hour%24===0)manageProduction(s);
+  if(s.hour%24===0){manageProduction(s);manageForts(s)}
   movement(s);
   invasion(s);
   combat(s);
