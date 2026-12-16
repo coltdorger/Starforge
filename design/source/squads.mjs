@@ -81,7 +81,7 @@ function figure(i,special,elf){
 }
 function trio(special,elf){
  const d=elf?1.019:special?.915:1.1
- place(()=>figure(0,special,elf),0,0,.64,0)
- for(const s of sides)place(()=>figure(s>0?1:2,special,elf),s*d,0,special?s*.42-.45:-.636,s*.37)
+ place(()=>figure(0,special,elf),0,0,.556,0)
+ for(const s of sides)place(()=>figure(s>0?1:2,special,elf),s*d,0,special?s*.335-.408:-.462,s*.37)
 }
 export const squads={infantry:()=>trio(false,false),special_forces:()=>trio(true,false),warrior:()=>trio(false,true)}

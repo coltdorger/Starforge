@@ -25,7 +25,7 @@ try{
     }
     object.updateMatrixWorld()
     const out=[]
-    for(const [w,h,dir] of [[960,670,[4.85,3.8,5.2]],[600,670,[0,6,.00001]]]){
+    for(const [w,h,dir] of [[960,670,['infantry','special_forces','warrior'].includes(id)?[.91,3.4,6.81]:[3.75,4.55,5.85]],[600,670,[0,6,.00001]]]){
      r.setSize(w,h)
      const c=new T.OrthographicCamera(-1,1,1,-1,.01,30)
      c.position.set(...dir);c.lookAt(0,0,0);c.updateMatrixWorld()

@@ -49,9 +49,18 @@ export function chine(m,rows){
 }
 export function blade(m,path,thickness){
  let pts=path.map(p=>V(...p))
- const normal=pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0]))
- if(normal.y<0)pts.reverse()
- loft(m,[pts,pts.map(p=>p.clone().add(V(0,thickness,0)))])
+ const signed=pts.reduce((s,p,i)=>s+p.z*pts[(i+1)%pts.length].x-p.x*pts[(i+1)%pts.length].z,0)
+ if(signed<0)pts.reverse()
+ const top=pts.map(p=>p.clone().add(V(0,thickness,0))),tri=[]
+ for(const [i,j,k] of T.ShapeUtils.triangulateShape(pts.map(p=>new T.Vector2(p.x,-p.z)),[])){
+  tri.push(pts[k],pts[j],pts[i],top[i],top[j],top[k])
+ }
+ for(let i=0;i<pts.length;i++){
+   const j=(i+1)%pts.length
+   tri.push(pts[i],pts[j],top[i],pts[j],top[j],top[i])
+ }
+ const g=new T.BufferGeometry().setFromPoints(tri)
+ g.computeVertexNormals()
+ part(m,g)
 }
 export function repeat(n,fn){for(let i=0;i<n;i++)fn(i,i*tau/n)}
-
