@@ -87,7 +87,11 @@ button.alert { background: #5a2a12; border-color: var(--warn); color: #fff; }
 #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #3a1512; border: 1px solid var(--bad); color: #fff; padding: 6px 14px; border-radius: 4px; opacity: 0; transition: opacity 0.25s; pointer-events: none; max-width: 60vw; }
 #toast.show { opacity: 1; }
 
-#modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(2, 6, 12, 0.7); }
+.categories { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.categories button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px; }
+.row.production { flex-wrap: wrap; margin: 5px 0; }
+.row.production .grow { flex: 1 1 100px; white-space: normal; text-align: left; }
+#modal { z-index: 5; position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(2, 6, 12, 0.7); }
 #modal.show { display: flex; }
 #modal .card { width: 460px; max-width: 92vw; max-height: 90vh; overflow-y: auto; background: #0a1626; border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; }
 #modal .card h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: 0.12em; color: #fff; }

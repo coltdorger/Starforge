@@ -18,7 +18,7 @@ export { addLog } from './core';
 export const SAVE_VERSION = 2;
 export const PREP_HOURS = 30 * 24;
 export const WAVE_INTERVAL = 7 * 24;
-export const WAVE_NOTICE = 72;
+export const WAVE_NOTICE = 72 + 24 + 36; // Orbital tracking, doctrine and the best regional bonus
 export const CAPTURE_HOURS = 6;
 export const QUEUE_LIMIT = 5;
 export const FORT_COST = { credits: 60, materials: 40 };
@@ -328,7 +328,7 @@ export function groupInfo(units: Unit[]): GroupInfo {
   const g: GroupInfo = { land: 0, cargo: 0, sea: false, fixed: false };
   for (const u of units) {
     const d = UNITS[u.type];
-    if (d.domain === 'land') g.land++;
+    if (d.domain === 'land' && u.type !== 'airborne') g.land++;
     if (d.domain === 'sea') g.sea = true;
     if (d.domain === 'static') g.fixed = true;
     g.cargo += d.cargo;
@@ -382,17 +382,20 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   const from = units[0].node;
   if (units.some((u) => u.node !== from)) return 'Units must start in the same territory.';
   if (from === dest) return null;
+  if (NODES[dest].kind === 'sea' && units.some(u => u.type === 'airborne')) return 'Airborne infantry must land on land.';
   const g = groupInfo(units);
   if (g.fixed) return 'Batteries and other structures cannot move.';
   const path = findPath(from, g, (id) => id === dest);
   if (!path) {
     if (g.sea && NODES[dest].kind !== 'sea' && !NODES[dest].coastal) return 'Ships cannot go inland. Send the land units separately.';
-    if (g.land > 0 && g.cargo < g.land) return 'No land route. Land units need transport ships (6 units each) to cross the sea.';
+    if (g.land > 0 && g.cargo < g.land) return 'No land route. Add transport ships (6 each) or airlifts (3 each) to cross the sea.';
     return 'No route to that territory.';
   }
   const armorSpeed = faction === 'human' ? 1 + getMods(s).armorSpeed : 1;
-  const speed = Math.min(...units.map((u) => UNITS[u.type].speed * (UNITS[u.type].class === 'armor' ? armorSpeed : 1)));
-  for (const u of units) u.move = { path: [...path], progress: 0, speed, rough: g.land > 0 };
+  const flying = !g.sea && g.land > 0 && g.cargo >= g.land;
+  const movers = flying ? units.filter(u => UNITS[u.type].domain !== 'land' || u.type === 'airborne') : units;
+  const speed = Math.min(...movers.map((u) => UNITS[u.type].speed * (UNITS[u.type].class === 'armor' ? armorSpeed : 1)));
+  for (const u of units) u.move = { path: [...path], progress: 0, speed, rough: g.land > 0 && !flying };
   return null;
 }
 
@@ -412,7 +415,7 @@ function movement(s: GameState): void {
       if (m.progress < leg) break;
       m.progress -= leg;
       u.node = m.path.shift()!;
-      if (s.units.some((o) => o.node === u.node && o.faction !== u.faction)) m.path.length = 0;
+      if (!(u.type === 'airborne' && NODES[u.node].kind === 'sea') && s.units.some((o) => o.node === u.node && o.faction !== u.faction)) m.path.length = 0;
     }
     if (!m.path.length) u.move = undefined;
   }
@@ -424,7 +427,7 @@ function movement(s: GameState): void {
     let excess = g.land - g.cargo;
     if (excess <= 0) continue;
     for (const u of here) {
-      if (excess > 0 && UNITS[u.type].domain === 'land') { u.hp = 0; excess--; }
+      if (excess > 0 && u.type !== 'airborne' && UNITS[u.type].domain === 'land') { u.hp = 0; excess--; }
     }
     s.units = s.units.filter((u) => u.hp > 0);
     addLog(s, `Troops were lost at sea in the ${n.name} when their transports sank.`, 'bad');
@@ -469,15 +472,31 @@ export function warningHours(s: GameState): number {
   return (hasTech(s, 'orbital_tracking') ? 72 : hasTech(s, 'early_warning') ? 24 : 6) + getMods(s).warning;
 }
 
+export function regionalWarning(s: GameState, node: string): number {
+  let bonus = 0;
+  for (const u of s.units) {
+    if (u.faction !== 'human') continue;
+    if (u.node !== node && !NODES[node].neighbors.includes(u.node)) continue;
+    if (u.type === 'radar_station') bonus = Math.max(bonus, 36);
+    if (u.type === 'awacs') bonus = Math.max(bonus, 24);
+    if (u.type === 'mobile_radar' && u.node === node) bonus = Math.max(bonus, 18);
+  }
+  return warningHours(s) + bonus;
+}
+
 export function visibleLandings(s: GameState) {
-  const lead = warningHours(s);
-  return s.landings.filter((l) => l.hour - s.hour <= lead);
+  return s.landings.filter(l => l.hour - s.hour <= regionalWarning(s, l.node));
 }
 
 /** Fraction of a landing force that batteries in a territory shoot down. */
 export function landingDefense(s: GameState, node: string): number {
   let total = 0;
-  for (const u of unitsIn(s, node, 'human')) total += UNITS[u.type].landingDefense ?? 0;
+  for (const u of s.units) {
+    if (u.faction !== 'human') continue;
+    if (u.type === 'theater_defense' && u.move) continue;
+    if (u.node === node) total += UNITS[u.type].landingDefense ?? 0;
+    else if (u.type === 'theater_defense' && NODES[node].neighbors.includes(u.node)) total += .08;
+  }
   if (hasTech(s, 'orbital_tracking')) total *= 1.4;
   return Math.min(0.75, total);
 }
@@ -616,6 +635,9 @@ function fire(
     } else if (stage >= 3) {
       dmg *= 1.15;
     }
+    if (a.type === 'marines' && n.coastal) dmg *= 1.4;
+    if (target.type === 'stealth_fighter' && target.hp > td.hp / 2) dmg *= .5;
+    if (target.type === 'submarine' && n.kind === 'sea') dmg *= .5;
     dmg *= 1 - td.armor;
     if (target.faction === s.nodes[node].owner && isHolder(target)) dmg *= 1 - cover;
     damage.set(target.id, (damage.get(target.id) ?? 0) + dmg);
@@ -668,13 +690,53 @@ function combat(s: GameState): void {
     if (u.hp > 0) continue;
     if (u.faction === 'human') humanDead++; else elvenDead++;
     if (u.type === 'spire') {
-      s.spiresDestroyed++;
-      addLog(s, `The Spire at ${NODES[u.node].name} has been destroyed.`, 'good');
-      onSpireDestroyed(s, u.node);
+      recordSpireLoss(s, u.node);
     }
   }
   if (humanDead || elvenDead) onLosses(s, humanDead, elvenDead);
   s.units = s.units.filter((u) => u.hp > 0);
+}
+
+function recordSpireLoss(s: GameState, node: string): void {
+  s.spiresDestroyed++;
+  addLog(s, `The Spire at ${NODES[node].name} has been destroyed.`, 'good');
+  onSpireDestroyed(s, node);
+}
+
+export function strikeSpire(s: GameState, node: string, type: string): string | null {
+  if (s.phase !== 'invasion') return 'No active invasion.';
+  if (type !== 'cruise_missile' && type !== 'nuclear_missile') return 'Invalid strike order.';
+  const missile = unitsIn(s, node, 'human').find(u => u.type === type && !u.move);
+  const spire = unitsIn(s, node, 'elven').find(u => u.type === 'spire');
+  if (!missile || !spire) return 'Requires a stationary missile and an Elven Spire here.';
+  const nuclear = type === 'nuclear_missile';
+  if (nuclear && s.morale <= 15) return 'Nuclear orders require more than 15 morale.';
+  if (nuclear) s.morale -= 15;
+  spire.hp = nuclear ? 0 : Math.max(0, spire.hp - 180);
+  s.units = s.units.filter(u => u !== missile && (u !== spire || spire.hp > 0));
+  addLog(s, `${UNITS[type].name} expended at ${NODES[node].name}. ${nuclear ? '−15 morale.' : 'Spire HP: ' + Math.ceil(spire.hp)}`, 'info');
+  if (!spire.hp) {
+    recordSpireLoss(s, node);
+    onLosses(s, 0, 1);
+  }
+  return null;
+}
+
+function resupply(s: GameState): void {
+  if (s.shortage) return;
+  const depots = new Set<string>(), decks = new Set<string>();
+  for (const u of s.units) {
+    if (u.move || u.faction !== 'human' || s.battles.includes(u.node)) continue;
+    if (u.type === 'supply_truck' && s.nodes[u.node].owner === 'human') depots.add(u.node);
+    if (u.type === 'carrier') decks.add(u.node);
+  }
+  for (const u of s.units) {
+    if (u.move || u.faction !== 'human') continue;
+    const d = UNITS[u.type];
+    if (u.hp >= d.hp) continue;
+    if (d.domain === 'land' && depots.has(u.node)) u.hp = Math.min(d.hp, u.hp + 2);
+    if (d.domain === 'air' && !u.type.endsWith('_missile') && decks.has(u.node)) u.hp = Math.min(d.hp, u.hp + 5);
+  }
 }
 
 function capture(s: GameState): void {
@@ -743,6 +805,7 @@ export function tick(s: GameState): void {
   movement(s);
   invasion(s);
   combat(s);
+  resupply(s);
   capture(s);
   if (s.hour % AI_HOURS === 0) elvenAI(s);
   checkEnd(s);

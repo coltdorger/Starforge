@@ -1,5 +1,5 @@
 import { NODES } from './data/map';
-import { buildFort, cancelBuild, createGame, orderMove, queueBuild, startResearch, tick } from './game/engine';
+import { buildFort, cancelBuild, createGame, orderMove, queueBuild, startResearch, strikeSpire, tick } from './game/engine';
 import { adoptDoctrine, cancelDoctrine, resolveEvent } from './game/society';
 import { clearSave, loadGame, saveGame } from './game/save';
 import type { GameState } from './game/types';
@@ -20,6 +20,15 @@ const ui = new UI(uiState, {
   save: () => { saveGame(state); ui.toast('Game saved in this browser.'); },
   newGame: () => showStart(true),
   build: (type) => report(uiState.node ? queueBuild(state, uiState.node, type) : null),
+  strike: type => {
+    const node = uiState.node;
+    if (!node) return;
+    const effect = type === 'nuclear_missile' ? 'Destroy one Spire and spend 15 morale' : 'Deal 180 damage to one Spire';
+    if (!window.confirm(`${effect} at ${NODES[node].name}? This consumes one missile.`)) return;
+    const error = strikeSpire(state, node, type);
+    if (!error) uiState.picks = {};
+    report(error);
+  },
   cancel: (i) => { if (uiState.node) cancelBuild(state, uiState.node, i); },
   fortify: () => report(uiState.node ? buildFort(state, uiState.node) : null),
   research: (id) => report(startResearch(state, id)),

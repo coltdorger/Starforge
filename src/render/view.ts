@@ -290,6 +290,8 @@ export class ModelPreview {
   show(id: string): void {
     if (this.model) this.scene.remove(this.model);
     this.model = getModel(id);
+    const center = new THREE.Box3().setFromObject(this.model).getCenter(new THREE.Vector3());
+    this.model.position.y = .7 - center.y;
     this.scene.add(this.model);
   }
 

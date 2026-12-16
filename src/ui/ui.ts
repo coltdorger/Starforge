@@ -9,7 +9,7 @@ import { EVENTS, EVENT_TIMEOUT } from '../data/events';
 import { HUMAN_UNITS, UNITS } from '../data/units';
 import {
   CAPTURE_HOURS, STAGE_NAMES, buildBlock, defenseBonus, elvenStage, fortBlock, fortCap, fortCost,
-  incomePerDay, landingDefense, megaCount, nodeYield, researchBlock, unitsIn, visibleLandings,
+  incomePerDay, landingDefense, regionalWarning, megaCount, nodeYield, researchBlock, unitsIn, visibleLandings,
 } from '../game/engine';
 import {
   PAPER_NAME, doctrineBlock, doctrineClosed, effectsText, moraleLabel, optionBlock, unityLabel,
@@ -31,6 +31,7 @@ export interface Handlers {
   save(): void;
   newGame(): void;
   build(type: string): void;
+  strike(type: string): void;
   cancel(index: number): void;
   fortify(): void;
   research(id: string): void;
@@ -68,16 +69,20 @@ export class UI {
   private toastEl = document.getElementById('toast')!;
   private modal = document.getElementById('modal')!;
   private toastTimer = 0;
+  private category = 'All';
   private last = { top: '', left: '', right: '' };
 
   constructor(private ui: UIState, private h: Handlers) {
     // Panels are re-rendered several times a second, so act on pointerdown: a click can be
     // lost if the element is replaced between press and release.
-    document.body.addEventListener('pointerdown', (e) => {
+    const activate = (e: MouseEvent) => {
+      if (e.button !== 0) return;
       const el = (e.target as HTMLElement).closest<HTMLElement>('[data-a]');
       if (!el || (el as HTMLButtonElement).disabled) return;
       this.act(el.dataset.a!, el.dataset.v ?? '');
-    });
+    };
+    document.body.addEventListener('pointerdown', activate);
+    document.body.addEventListener('click', e => { if (e.detail === 0) activate(e); });
   }
 
   private act(a: string, v: string): void {
@@ -86,6 +91,8 @@ export class UI {
       case 'speed': this.h.speed(Number(v)); break;
       case 'save': this.h.save(); break;
       case 'new': this.h.newGame(); break;
+      case 'strike': this.h.strike(v); break;
+      case 'category': this.category = v; break;
       case 'build': this.h.build(v); break;
       case 'cancel': this.h.cancel(Number(v)); break;
       case 'fort': this.h.fortify(); break;
@@ -185,7 +192,8 @@ export class UI {
         <p>Left-click a territory to select it. Drag to pan, scroll to zoom.</p>
         <p>Build units in your cities and start research on the right. Both trees can research at once.</p>
         <p>To move, choose units in a territory with + and All, then right-click the destination.</p>
-        <p>Land units need transport ships to cross a sea zone. Artillery and cruisers fire into the next territory.</p>
+        <p>Cross seas with transports, airlifts or airborne infantry. Select a unit name to inspect its abilities.</p>
+        <p>Radar gives earlier landing alerts. Supply trucks repair troops and carriers repair aircraft outside battle. Move a missile to a Spire to unlock a single-use order.</p>
         <p>Hold the six mega cities. Destroy every Spire and Elven unit to win. The longer the war lasts, the better the Elven get at fighting you.</p>`;
     }
     const n = NODES[id], ns = s.nodes[id], terrain = TERRAIN[n.terrain];
@@ -196,8 +204,9 @@ export class UI {
       const owner = ns.owner === 'human' ? '<b class="human">Earth forces</b>' : '<b class="elven">Elven</b>';
       html += `<p>Held by ${owner} · Defense bonus <b>${pct(defenseBonus(s, id))}</b></p>`;
       if (ns.capture > 0) html += `<p class="bad">Being captured: ${ns.capture}/${CAPTURE_HOURS}h</p>`;
+      html += `<p>Landing warning <b>${regionalWarning(s, id)}h</b> · Landing defense <b>${pct(landingDefense(s, id))}</b></p>`;
       const landing = visibleLandings(s).find((l) => l.node === id);
-      if (landing) html += `<p class="bad">Elven landing in ${landing.hour - s.hour}h (${landing.units.length} units). Batteries here will shoot down ${pct(landingDefense(s, id))}.</p>`;
+      if (landing) html += `<p class="bad">Elven landing in ${landing.hour - s.hour}h (${landing.units.length} units).</p>`;
       if (ns.owner === 'human') {
         const y = nodeYield(n);
         html += `<p class="dim">Yields per day: ${y.credits}c · ${y.manpower} mp · ${y.materials} mat · ${y.energy} en · ${y.research} res</p>`;
@@ -235,6 +244,14 @@ export class UI {
       html += `<div class="row"><button data-a="all" class="${all ? 'on' : ''}">All</button><button data-a="none">None</button>
         <small>then right-click a destination</small></div>`;
     }
+    if (foes.some(u => u.type === 'spire') && s.phase === 'invasion') {
+      for (const type of ['cruise_missile', 'nuclear_missile']) {
+        if (!mine.some(u => u.type === type && !u.move)) continue;
+        const nuclear = type === 'nuclear_missile';
+        html += `<p><button data-a="strike" data-v="${type}" ${nuclear && s.morale <= 15 ? 'disabled' : ''}>${nuclear ? 'Nuclear strike · −15 morale' : 'Cruise strike · −180 Spire HP'}</button></p>`;
+        if (nuclear && s.morale <= 15) html += '<small>Requires more than 15 morale.</small>';
+      }
+    }
     if (foes.length) {
       html += `<h3>Elven forces</h3>`;
       for (const [type, e] of count(foes)) {
@@ -249,15 +266,21 @@ export class UI {
         html += `<div class="row"><span class="grow">${UNITS[q.type].name}</span><small>${i === 0 ? duration(Math.ceil(q.remaining / (n.kind === 'mega' ? 2 : 1))) : 'queued'}</small>
           <button data-a="cancel" data-v="${i}">✕</button></div>`;
       });
-      for (const d of HUMAN_UNITS) {
+      const group = (d: UnitDef) => d.id.endsWith('_missile') ? 'Strategic'
+        : d.domain === 'air' ? 'Air' : d.domain === 'sea' ? 'Sea' : 'Land';
+      const categories = ['All', 'Land', 'Air', ...(n.coastal ? ['Sea'] : []), 'Strategic'];
+      const selected = categories.includes(this.category) ? this.category : 'All';
+      html += `<div class="categories" role="group" aria-label="Production filter">${categories.map(c =>
+        `<button data-a="category" data-v="${c}" aria-pressed="${selected === c}" class="${selected === c ? 'on' : ''}">${c}</button>`).join('')}</div>`;
+      const options = HUMAN_UNITS.filter(d => (selected === 'All' || group(d) === selected) && (n.coastal || d.domain !== 'sea'));
+      for (const d of options) {
         if (d.requires && !s.techs[d.requires]) continue;
-        if (d.domain === 'sea' && !n.coastal) continue;
         const block = buildBlock(s, id, d.id);
-        html += `<div class="row"><button class="link grow" data-a="info" data-v="${d.id}">${d.name}</button>
+        html += `<div class="row production"><button class="link grow" data-a="info" data-v="${d.id}">${d.name}</button>
           <button data-a="build" data-v="${d.id}" ${block ? 'disabled' : ''} title="${esc(block ?? '')}">${costText(d)}</button></div>`;
       }
-      const locked = HUMAN_UNITS.filter((d) => d.requires && !s.techs[d.requires]);
-      if (locked.length) html += `<p class="dim">Locked by research: ${locked.map((d) => d.name).join(', ')}.</p>`;
+      const locked = options.filter((d) => d.requires && !s.techs[d.requires]);
+      if (locked.length) html += `<p class="dim">Locked by research: ${locked.map(d => `<button class="link" data-a="info" data-v="${d.id}">${d.name}</button>`).join(', ')}.</p>`;
     }
     return html;
   }

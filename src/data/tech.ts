@@ -15,7 +15,7 @@ export const TECH_LIST: TechDef[] = [
   tech('civil_mobilization', 'technology', 1, 'Civil Mobilization', [], '+25% manpower.'),
   tech('industrial_surge', 'technology', 1, 'Industrial Surge', [], '+25% materials.'),
   tech('fortifications_1', 'technology', 1, 'Fortifications I', [], 'Build fortifications up to level 2.'),
-  tech('early_warning', 'technology', 1, 'Early Warning Radar', [], 'Landing sites are revealed 24 hours ahead instead of 6.'),
+  tech('early_warning', 'technology', 1, 'Early Warning Radar', [], 'Landing sites are revealed 24 hours ahead instead of 6. Unlocks Radar Stations.'),
   tech('research_network', 'technology', 1, 'Research Network', [], '+25% research.'),
   tech('fortifications_2', 'technology', 2, 'Fortifications II', ['fortifications_1'], 'Fortify up to the terrain limit (mountains 4, urban 3).'),
   tech('grid_hardening', 'technology', 2, 'Grid Hardening', ['industrial_surge'], '+25% energy and +15% credits.'),
@@ -25,17 +25,17 @@ export const TECH_LIST: TechDef[] = [
 
   // Military tree
   tech('mil_infantry', 'military', 1, 'Infantry Doctrine', [], 'Unlocks Infantry.', true),
-  tech('mil_armored', 'military', 1, 'Mechanized Doctrine', [], 'Unlocks Armored Vehicles.', true),
+  tech('mil_armored', 'military', 1, 'Mechanized Doctrine', [], 'Unlocks Armored Vehicles, Mechanized Infantry and Supply Trucks.', true),
   tech('mil_artillery', 'military', 1, 'Field Artillery', [], 'Unlocks Artillery.'),
-  tech('mil_aa', 'military', 1, 'Air Defense', [], 'Unlocks Anti-Air Batteries.'),
-  tech('mil_fighter', 'military', 1, 'Air Wings', [], 'Unlocks Fighter Jets.'),
-  tech('mil_naval', 'military', 1, 'Naval Yards', [], 'Unlocks Transport Ships and Destroyers at coastal cities.'),
-  tech('mil_special_forces', 'military', 2, 'Special Operations', ['mil_infantry'], 'Unlocks Special Forces.'),
+  tech('mil_aa', 'military', 1, 'Air Defense', [], 'Unlocks Anti-Air Batteries and Mobile Radar.'),
+  tech('mil_fighter', 'military', 1, 'Air Wings', [], 'Unlocks Fighter Jets, AWACS and Airlifts.'),
+  tech('mil_naval', 'military', 1, 'Naval Yards', [], 'Unlocks Marines, plus Transport Ships, Submarines and Destroyers at coastal cities.'),
+  tech('mil_special_forces', 'military', 2, 'Special Operations', ['mil_infantry'], 'Unlocks Special Forces and Airborne Infantry.'),
   tech('mil_tank', 'military', 2, 'Heavy Armor', ['mil_armored'], 'Unlocks Main Battle Tanks.'),
-  tech('mil_rocket_artillery', 'military', 2, 'Rocket Artillery', ['mil_artillery'], 'Unlocks Rocket Artillery.'),
-  tech('mil_orbital_battery', 'military', 2, 'Orbital Defense', ['mil_aa'], 'Unlocks Orbital Missile Batteries.'),
-  tech('mil_helicopter', 'military', 2, 'Rotary Wings', ['mil_fighter'], 'Unlocks Attack Helicopters.'),
-  tech('mil_cruiser', 'military', 2, 'Capital Ships', ['mil_naval'], 'Unlocks Cruisers.'),
+  tech('mil_rocket_artillery', 'military', 2, 'Rocket Artillery', ['mil_artillery'], 'Unlocks Rocket Artillery, Heavy Bombers and Cruise Missiles.'),
+  tech('mil_orbital_battery', 'military', 2, 'Orbital Defense', ['mil_aa'], 'Unlocks Orbital Missile Batteries, Theater Defense and Nuclear Missiles.'),
+  tech('mil_helicopter', 'military', 2, 'Advanced Aviation', ['mil_fighter'], 'Unlocks Attack Helicopters and Stealth Fighters.'),
+  tech('mil_cruiser', 'military', 2, 'Capital Ships', ['mil_naval'], 'Unlocks Cruisers and Aircraft Carriers.'),
 ];
 
 export const TECHS: Record<string, TechDef> = Object.fromEntries(TECH_LIST.map((t) => [t.id, t]));
