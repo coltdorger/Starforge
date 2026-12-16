@@ -1,8 +1,9 @@
+import { orderStrike } from '../src/game/strikes';
 import { describe, expect, it } from 'vitest';
 import { NODES, NODE_LIST } from '../src/data/map';
 import { TECHS } from '../src/data/tech';
 import { HUMAN_UNITS, UNITS } from '../src/data/units';
-import { buildBlock, createUnifiedGame as createGame, landingDefense, orderMove, regionalWarning, spawn, strikeSpire, tick, visibleLandings } from '../src/game/engine';
+import { buildBlock, createUnifiedGame as createGame, landingDefense, orderMove, regionalWarning, spawn, tick, visibleLandings } from '../src/game/engine';
 
 const port = 'na_ny';
 const adjacent = NODES[port].neighbors.find(id => NODES[id].kind !== 'sea')!;
@@ -97,19 +98,21 @@ describe('Earth reinforcements', () => {
     const s = empty();
     s.phase = 'invasion';
     const spire = spawn(s, 'spire', port);
-    spawn(s, 'cruise_missile', port);
-    spawn(s, 'nuclear_missile', port);
-    expect(strikeSpire(s, port, 'fighter')).toBeTruthy();
-    expect(strikeSpire(s, port, 'cruise_missile')).toBeNull();
-    expect(spire.hp).toBe(UNITS.spire.hp - 180);
-    expect(strikeSpire(s, port, 'cruise_missile')).toBeTruthy();
-    s.morale = 15;
-    expect(strikeSpire(s, port, 'nuclear_missile')).toBeTruthy();
-    s.morale = 60;
-    expect(strikeSpire(s, port, 'nuclear_missile')).toBeNull();
+    const cruise=spawn(s,'cruise_missile',port);
+    const nuclear=spawn(s,'nuclear_missile',port);
+    expect(orderStrike(s,[cruise.id],port,spire.id)).toBeNull();
+    expect(orderStrike(s,[cruise.id],port,spire.id)).toBeTruthy();
+    tick(s);
+    expect(spire.hp).toBe(UNITS.spire.hp-180);
+    s.morale=15;
+    expect(orderStrike(s,[nuclear.id],port,'nuclear')).toBeTruthy();
+    s.morale=60;
+    expect(orderStrike(s,[nuclear.id],port,'nuclear')).toBeNull();
+    tick(s);
     expect(s.units).toHaveLength(0);
-    expect(s.morale).toBeCloseTo(49.04);
+    expect(s.morale).toBeCloseTo(24.04+1/24);
     expect(s.spiresDestroyed).toBe(1);
     expect(s.week.spires).toBe(1);
   });
 });
+

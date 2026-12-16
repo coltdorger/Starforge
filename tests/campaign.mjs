@@ -3,7 +3,8 @@ import {createServer} from 'vite'
 import {writeFileSync} from 'node:fs'
 const server=await createServer({cacheDir:"node_modules/.campaign",server:{middlewareMode:true,hmr:false,watch:null},appType:'custom'})
 try{
-const {createGame,tick,queueBuild,buildFort,orderMove,visibleLandings,startResearch,strikeSpire,megaCount}=await server.ssrLoadModule('/src/game/engine.ts')
+const {orderStrike}=await server.ssrLoadModule('/src/game/strikes.ts')
+const {createGame,tick,queueBuild,buildFort,orderMove,visibleLandings,startResearch,megaCount}=await server.ssrLoadModule('/src/game/engine.ts')
 const {resolveEvent,adoptDoctrine}=await server.ssrLoadModule('/src/game/society.ts')
 const {DOCTRINE_LIST}=await server.ssrLoadModule('/src/data/doctrines.ts')
 const {NODES,MEGA_CITIES,distKm,LAND_NODES}=await server.ssrLoadModule('/src/data/map.ts')
@@ -83,7 +84,7 @@ function play(seed,plan){
    const here=Object.groupBy(s.units.filter(u=>commandsUnit(s,u)&&!u.move),u=>u.node)
    for(const [node,army] of Object.entries(here)){
     if(foes.some(u=>u.node===node)){
-     for(const u of army)if(!process.env.NO_STRIKES && u.type.endsWith('_missile')&&!strikeSpire(s,node,u.type))spent++
+     for(const u of army)if(!process.env.NO_STRIKES && u.type.endsWith('_missile')&&!orderStrike(s,[u.id],node,u.type==='nuclear_missile'?'nuclear':s.units.find(t=>t.node===node&&t.type==='spire')?.id))spent++
      continue
     }
     if(!threats.length||threats.includes(node))continue

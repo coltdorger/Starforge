@@ -72,6 +72,7 @@ export interface Point { lon:number; lat:number }
 export interface AirMission {
   order:AirOrder;
   target?:Target;
+  cost?:{morale:number;unity:number;support:number;label:string};
   origin:Point;
   distance:number;
   airborneStart:boolean;

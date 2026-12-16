@@ -4,6 +4,7 @@
 
 import { efficiency,travelSpeed,flightRange } from './formations';
 import { advanceAir, airBlock, base, checkBases, inTransit, launch, missile, reachError } from './air';
+import { falloutTick, resolveStrikes, present } from './strikes';
 import { contactTick } from './contact';
 import { blocs, commandsUnit, entitled, governs, influencePerDay, inaugurate } from './presidency';
 import { opening, commandRegions } from '../data/forces';
@@ -75,7 +76,7 @@ function isGround(u: Unit): boolean {
 /** How adapted the Elven are to human warfare. Rises with time since the invasion began. */
 export function stageAt(s: GameState, hour: number): number {
   if (hour < s.invasionHour) return 0;
-  const days = (hour - s.invasionHour) / 24 / (1 + getMods(s).adaptSlow);
+  const days = ((hour - s.invasionHour) / 24 + (s.escalation??0)) / (1 + getMods(s).adaptSlow);
   return days < 10 ? 0 : days < 25 ? 1 : days < 45 ? 2 : 3;
 }
 
@@ -1021,6 +1022,10 @@ function combat(s: GameState): void {
   }
   s.battles = battles;
 
+  applyDamage(s,damage);
+}
+
+function applyDamage(s:GameState,damage:Map<number,number>){
   if (!damage.size) return;
   let humanDead = 0, elvenDead = 0;
   for (const u of s.units) {
@@ -1051,25 +1056,6 @@ function recordSpireLoss(s: GameState, node: string): void {
   onSpireDestroyed(s, node);
 }
 
-export function strikeSpire(s: GameState, node: string, type: string): string | null {
-  if (s.phase !== 'invasion') return 'No active invasion.';
-  if (type !== 'cruise_missile' && type !== 'nuclear_missile') return 'Invalid strike order.';
-  const missile = unitsIn(s, node, 'human').find(u => u.type === type && !u.move && commandsUnit(s,u));
-  const spire = unitsIn(s, node, 'elven').find(u => u.type === 'spire');
-  if (!missile || !spire) return 'Requires a stationary missile and an Elven Spire here.';
-  const nuclear = type === 'nuclear_missile';
-  if (nuclear && s.morale <= 15) return 'Nuclear orders require more than 15 morale.';
-  if (nuclear) s.morale -= 15;
-  spire.hp = nuclear ? 0 : Math.max(0, spire.hp - 180);
-  s.units = s.units.filter(u => u !== missile && (u !== spire || spire.hp > 0));
-  addLog(s, `${UNITS[type].name} expended at ${NODES[node].name}. ${nuclear ? '−15 morale.' : 'Spire HP: ' + Math.ceil(spire.hp)}`, 'info');
-  if (!spire.hp) {
-    recordSpireLoss(s, node);
-    onLosses(s, 0, 1);
-  }
-  return null;
-}
-
 function resupply(s: GameState): void {
   if (s.shortage) return;
   const depots = new Set<string>(), decks = new Set<string>();
@@ -1079,7 +1065,7 @@ function resupply(s: GameState): void {
     if (u.type === 'carrier') decks.add(u.node);
   }
   for (const u of s.units) {
-    if (u.move || u.faction !== 'human' || s.engagements?.[u.node]?.hour === s.hour) continue;
+    if (u.move || u.mission || u.faction !== 'human' || s.engagements?.[u.node]?.hour === s.hour) continue;
     const d = UNITS[u.type];
     if (u.hp >= d.hp) continue;
     const ns = s.nodes[u.node];
@@ -1116,6 +1102,7 @@ function capture(s: GameState): void {
     ns.queue = [];
     delete ns.project;
     ns.fortHours = 0;
+    ns.fortDamage=0;
     ns.fort = Math.floor(ns.fort / 2);
     onCapture(s, n.id, invader);
     if (invader === 'human') addLog(s, `${n.name} has been liberated.`, 'good');
@@ -1160,9 +1147,18 @@ export function tick(s: GameState): void {
   if(s.presidency&&s.hour%24===0)s.presidency.influence=Math.min(100,s.presidency.influence+influencePerDay(s));
   societyTick(s, elvenStage(s));
   checkBases(s);
-  advanceAir(s);
+  s.effects=[];
+  const arrivals=advanceAir(s);
   production(s);
   if(s.hour%24===0){manageProduction(s);manageForts(s)}
+  const damage=new Map<number,number>();
+  falloutTick(s,damage);
+  const stage=elvenStage(s);
+  for(const [id,raid] of resolveStrikes(s,arrivals,stage,damage)){
+    const defenders=present(s,id).filter(u=>u.faction==='elven');
+    fire(s,defenders,raid,id,efficiency(defenders),stage,damage);
+  }
+  applyDamage(s,damage);
   movement(s);
   invasion(s);
   combat(s);

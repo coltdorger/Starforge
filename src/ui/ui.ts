@@ -44,7 +44,6 @@ export interface Handlers {
   focus(node:string):void;
   order(node:string):void;
   build(type: string): void;
-  strike(type: string): void;
   cancel(index: number): void;
   toggleFort(local:boolean):void;
   fortify(): void;
@@ -118,7 +117,6 @@ export class UI {
       case 'speed': this.h.speed(Number(v)); break;
       case 'save': this.h.save(); break;
       case 'new': this.h.newGame(); break;
-      case 'strike': this.h.strike(v); break;
       case 'buildings': this.buildings=!this.buildings;break;
       case 'district': this.h.district(v);break;
       case 'project': this.h.project(v);break;
@@ -484,14 +482,6 @@ export class UI {
         html += routes.size ? `<div class="orders"><button data-a="routes">All destinations (${routes.size})</button>
           ${n.neighbors.filter(nb=>routes.has(nb)).map(nb=>`<button data-a="order" data-v="${nb}">${NODES[nb].name}</button>`).join(' ')}</div>`
           : '<p class="warn">No routes available. Try a smaller group or add transports.</p>';
-      }
-    }
-    if (foes.some(u => u.type === 'spire') && s.phase === 'invasion') {
-      for (const type of ['cruise_missile', 'nuclear_missile']) {
-        if (!mine.some(u => u.type === type && !u.move)) continue;
-        const nuclear = type === 'nuclear_missile';
-        html += `<p><button data-a="strike" data-v="${type}" ${nuclear && s.morale <= 15 ? 'disabled' : ''}>${nuclear ? 'Nuclear strike · −15 morale' : 'Cruise strike · −180 Spire HP'}</button></p>`;
-        if (nuclear && s.morale <= 15) html += '<small>Requires more than 15 morale.</small>';
       }
     }
     if (foes.length) {
