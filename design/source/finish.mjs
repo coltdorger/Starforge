@@ -129,10 +129,12 @@ function noise(x,y,z){
  const n=h=>mix(mix(hash(i,j,h),hash(i+1,j,h),x),mix(hash(i,j+1,h),hash(i+1,j+1,h),x),y)
  return mix(n(k),n(k+1),z)
 }
-export function finish(model){
+export function finish(model,unit){
  const earth=model.name==='tank'
  const faces=facesOf(model),points=bakeCoordinates(faces)
- const ao=visibility(faces,points,earth?13:8)
+ const elven=unit.faction==='elven'
+ const extent=faces.reduce((m,f)=>Math.max(m,f.a.p.length(),f.b.p.length(),f.c.p.length()),0)*2.08
+ const ao=visibility(faces,points,earth?13:model.name==='walker'?8:extent)
  const canvas=createCanvas(size,size),ctx=canvas.getContext('2d')
  const im=ctx.createImageData(size,size),pix=im.data
  seed=8458
@@ -212,6 +214,34 @@ export function finish(model){
          b=mix(b,.8,dirt)+age
          if(grain>.473&&n(17)>.09){r+=.24;g+=.24;b+=.24}
        }
+     }else if(!elven){
+       const dry=['land','static'].includes(unit.domain)
+       const person=unit.class==='infantry'
+       const haze=n(20)*.085+n(7)*.06+grain*.082+n(12,.07)*.09
+       r=g=b=.923+haze
+       if(camo||name==='Night cloth'){
+         const k=person?5:1
+         const cam=n(k,.8)+n(k*2.7)*.42+n(k*7)*.17
+         const tone=cam>.155?[.47,.49,.52]:cam<-.135?[.97,.78,.72]:[.81,.91,.83]
+         ;[r,g,b]=tone.map(v=>v+haze)
+       }
+       if(name==='Airframe'){
+         const patch=n(1.26)+n(4)*.24
+         if(patch<-.13)r*=.84,g*=.85,b*=.87
+         if(Math.abs(Z*2-Math.round(Z*2))<.017)r*=.76,g*=.78,b*=.8
+       }
+       if(name==='Weather deck'){
+         if(Math.abs(Z*3-Math.round(Z*3))<.022)r*=.76,g*=.78,b*=.8
+       }
+       if(name==='Marine steel'&&Y<.45){
+         const salt=clamp(.51-Y+n(8,.15)*.4)
+         r+=.19*salt;b-=.27*salt
+       }
+       if(dry&&!glow){
+         const dust=clamp(.87-Y*(person?3.5:1.1)+n(6)*.34)
+         r+=dust*.21;g+=dust*.04;b-=dust*.12
+       }
+       if(glow)r=g=b=1
      }else{
        const wave=Math.sin(24*Y+16*n(1.4)+n(8)*1.25+X*13)
        const bloom=n(4)*.15+n(15)*.07+grain*.06

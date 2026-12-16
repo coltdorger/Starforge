@@ -8,45 +8,9 @@ import fs from 'node:fs'
 globalThis.FileReader=class {
   async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend()}
 }
-const PI=Math.PI, V=(...v)=>new T.Vector3(...v)
-const parts=new Map()
-function coat(name,color,metalness=.35,roughness=.54,emissive=0){
-  return new T.MeshStandardMaterial({name,color,metalness,roughness,emissive})
-}
-function part(mat,g,x=0,y=0,z=0){
-  if(g.index) g=g.toNonIndexed()
-  g.deleteAttribute('uv')
-  g.translate(x,y,z)
-  if(!parts.has(mat))parts.set(mat,[])
-  parts.get(mat).push(g)
-}
-function box(m,x,y,z,w,h,d,a=0){part(m,new T.BoxGeometry(w,h,d).rotateY(a),x,y,z)}
-function drum(m,x,y,z,r,h,axis='y',n=12,r2=r){
-  const g=new T.CylinderGeometry(r2,r,h,n)
-  if(axis==='x')g.rotateZ(-PI/2)
-  if(axis==='z')g.rotateX(PI/2)
-  // Omit internal end caps on nested wheel rings.
-  if(axis==='x'&&(y===.467||y===.777)){
-    const ix=Array.from(g.index.array),start=6*n
-    g.setIndex(ix.slice(0,start).concat(x>0?ix.slice(start,start+n*3):ix.slice(start+n*3)))
-  }
-  part(m,g,x,y,z)
-}
-// Faceted loft, counterclockwise rings seen along the longitudinal axis.
-function loft(m,rings){
-  const p=[],n=rings[0].length
-  for(let i=1;i<rings.length;i++)for(let k=0;k<n;k++){
-    const a=rings[i-1],b=rings[i],j=(k+1)%n
-    p.push(a[k],a[j],b[k],a[j],b[j],b[k])
-  }
-  for(let j=2;j<n;j++)p.push(rings[0][0],rings[0][j],rings[0][j-1],rings.at(-1)[0],rings.at(-1)[j-1],rings.at(-1)[j])
-  let g=new T.BufferGeometry().setFromPoints(p)
-  g.computeVertexNormals()
-  part(m,g)
-}
-function plate(m,x,y,z,w,h,d,c=.18,t=.86){
-  loft(m,[1,t].map((s,k)=>[[-1+c,1],[1-c,1],[1,1-c],[1,-1+c],[1-c,-1],[-1+c,-1],[-1,-1+c],[-1,1-c]].map(([u,v])=>V(x+u*s*w/2,y+(k-.5)*h,z+v*s*d/2))))
-}
+import {PI,V,parts,coat,part,box,drum,loft,plate,petal} from './forms.mjs'
+import {UNITS} from '../../src/data/units.ts'
+import {catalog} from './catalog.mjs'
 function tank(){
   const iron=coat('Charcoal steel',0x535549,.41,.69),rubber=coat('Track rubber',0x393937,.05,.91),steel=coat('Olive drab',0x9d9e7a,.23,.71),cap=coat('Field enamel',0xa6a889,.28,.65),edge=coat('Brushed edge',0xaaa796,.41,.66),white=coat('Recognition paint',0x9dcced,.08,.84),glass=coat('Optical glass',0x263e4d,.59,.18,0x082134),amber=coat('Lamp',0xf4cb82,.18,.31,0x694414)
   // Chamfered cross sections of the miniature, from back to front
@@ -153,15 +117,6 @@ function tank(){
   sweep(iron,[[1.453,.394,1.575,2.114],[2.09,.328,1.652,2.028]])
   for(const [z,r,h,m] of [[2.178,.184,.399,steel],[4.51,.098,4.473,cap],[3.614,.149,.744,steel],[2.946,.113,.656,steel],[4.049,.111,.079,iron],[5.211,.104,.065,iron],[6.62,.117,.289,steel],[6.768,.085,.014,rubber]])drum(m,0,1.851,z,r,h,'z',8)
 }
-// A petal is a variable elliptical section swept along a spine.
-function petal(m,points,n=8){
-  const centers=points.map(p=>V(...p.slice(0,3)))
-  loft(m,centers.map((center,i)=>{
-    const axis=centers[Math.min(i+1,points.length-1)].clone().sub(centers[Math.max(0,i-1)]).normalize()
-    const u=V(0,1,0).cross(axis).normalize(),v=axis.clone().cross(u)
-    return Array.from({length:n},(_,j)=>center.clone().addScaledVector(u,points[i][3]*Math.cos(j*2*PI/n)).addScaledVector(v,(points[i][4]??points[i][3])*Math.sin(j*2*PI/n)))
-  }))
-}
 function walker(){
   const dusk=coat('Black plum',0x352943),purple=coat('Amethyst',0x67488d,.39,.46),lilac=coat('Iris',0xa38cc3,.43,.38),rim=coat('Pearl',0xcdb69d,.49,.39),aqua=coat('Luminous sap',0x4ad8bf,.21,.29,0x0fb397)
   for(const s of [-1,1]){
@@ -198,11 +153,15 @@ function walker(){
   petal(purple,[[0,2.362,-1.654,.01],[0,2.298,-.569,.351,.141],[0,2.169,.001,.406,.138],[0,1.869,.791,.196,.077],[0,1.531,1.51,.013]])
   petal(aqua,[[0,2.44,-.968,.01],[0,2.411,-.336,.212,.111],[0,2.328,.014,.134,.081],[0,1.982,.646,.008]])
 }
-for(const build of [tank,walker]){
+const all={tank,walker,...catalog}
+const selected=process.argv.slice(2)
+for(const id of selected.length?selected:Object.keys(UNITS)){
+  const build=all[id]
+  const unit=UNITS[id],limit=['ship','structure'].includes(unit.class)?8000:5000
   parts.clear()
   build()
   const group=new T.Group()
-  group.name=build.name
+  group.name=id
   let count=0
   for(const [material,list] of parts){
     const g=mergeGeometries(list)
@@ -211,10 +170,20 @@ for(const build of [tank,walker]){
   }
   const bounds=new T.Box3().setFromObject(group),c=bounds.getCenter(V())
   group.children.forEach(o=>o.geometry.translate(-c.x,-bounds.min.y,-c.z))
-  const atlas=finish(group)
+  if(count>limit||process.env.PREFLIGHT){
+    console.log(id,count,'/',limit)
+    if(count>limit)process.exitCode=1
+    continue
+  }
+  const atlas=finish(group,unit)
+  const raise=unit.domain==='air'?.48:id==='skimmer'?.09:0
+  if(raise){
+    const size=bounds.getSize(V())
+    group.children.forEach(o=>o.geometry.translate(0,raise*Math.max(size.x,size.z),0))
+  }
   const data=embed(await new GLTFExporter().parseAsync(group,{binary:true}),atlas)
   const report=await validator.validateBytes(data)
-  console.log(build.name,count,report.issues.numErrors,report.issues.numWarnings,new T.Box3().setFromObject(group))
-  if(report.issues.numErrors||report.issues.numWarnings||count>5000)throw Error(JSON.stringify(report.issues.messages.slice(0,2)))
-  fs.writeFileSync('../../public/models/final/'+build.name+'.glb',data)
+  console.log(id,count,report.issues.numErrors,report.issues.numWarnings,"warnings")
+  if(report.issues.numErrors||report.issues.numWarnings||count>limit)throw Error(JSON.stringify(report.issues.messages.slice(0,2)))
+  fs.writeFileSync('../../public/models/final/'+id+'.glb',data)
 }
