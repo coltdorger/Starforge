@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { NODES,distKm } from '../src/data/map';
 import { UNITS } from '../src/data/units';
 import { combatRadius, recall, SERVICE, RESERVE } from '../src/game/air';
-import { incomePerDay, autoReserve, buildBlock, buildFort, createGame, createUnifiedGame, fortCost, manageForts, orderMove, remainingHours, spawn, tick } from '../src/game/engine';
+import { incomePerDay, autoReserve, buildBlock, buildFort, createGame, createUnifiedGame, fortCost, fortStatus, manageForts, orderMove, remainingHours, spawn, tick } from '../src/game/engine';
 import { FALLOUT_HOURS, interception, nuclearCost, orderStrike, targets } from '../src/game/strikes';
 import type { GameState } from '../src/game/types';
 
@@ -295,4 +295,22 @@ it('warns before seeded retaliation, halves output, and allows battery intercept
   const reduced=incomePerDay(s);
   ns.recovery=0;
   expect(incomePerDay(s).credits).toBeGreaterThan(reduced.credits);
+});
+
+it('pauses recovering automatic sites without tying up construction slots',()=>{
+  const s=game();
+  s.techs.fortifications_1=true;
+  s.landings=[{node:away,hour:3,units:[]}];
+  s.resources.credits=s.resources.materials=5000;
+  manageForts(s);
+  const ns=s.nodes[away],hours=ns.fortHours;
+  expect(hours).toBeGreaterThan(0);
+  ns.recovery=6;
+  s.nodes[home].recovery=6;
+  manageForts(s);
+  expect(fortStatus(s,away)).toContain('recovery');
+  expect(Object.values(s.nodes).filter(n=>n.autoFort&&!n.recovery)).toHaveLength(2);
+  tick(s);
+  expect(ns.fortHours).toBe(hours);
+  expect(s.nodes[home].autoFort).toBeFalsy();
 });

@@ -410,6 +410,7 @@ function fortWait(s:GameState,id:string){
   if(!s.autoFortify)return 'Automatic fortification off';
   if(ns.excludeFort)return 'Excluded';
   if(ns.owner!=='human'||!governs(s,id))return 'Independent';
+  if(ns.recovery)return 'Waiting: asteroid recovery';
   if(ns.fallout||ns.capture||ns.strike)return 'Waiting: '+(ns.fallout?'fallout':ns.capture?'capture':'strike');
   if(ns.fortHours)return ns.autoFort?'Fortifying automatically':'Manual construction';
   if(ns.fort>=TERRAIN[NODES[id].terrain].fortCap)return 'At terrain limit';
@@ -431,7 +432,7 @@ export function manageForts(s:GameState){
   })).sort((a,b)=>a.tier-b.tier||a.level-b.level||b.yield-a.yield);
   let slots=AUTO_FORT_LIMIT-LAND_NODES.filter(n=>{
     const ns=s.nodes[n.id];
-    return ns.autoFort&&ns.fortHours&&!ns.excludeFort&&!ns.strike&&!ns.capture&&!ns.fallout&&governs(s,n.id);
+    return ns.autoFort&&ns.fortHours&&!ns.excludeFort&&!ns.strike&&!ns.capture&&!ns.fallout&&!ns.recovery&&governs(s,n.id);
   }).length;
   const started:string[]=[];
   for(const {id} of candidates){
@@ -451,7 +452,7 @@ function production(s: GameState): void {
     const ns = s.nodes[n.id];
     if (ns.owner !== 'human'||ns.fallout) continue;
     if (ns.strike > 0) { ns.strike--; continue; } // a general strike halts all work here
-    const paused=ns.autoFort && (!s.autoFortify||ns.excludeFort||ns.capture||!governs(s,n.id)||activeForts>=AUTO_FORT_LIMIT);
+    const paused=ns.autoFort && (ns.recovery||!s.autoFortify||ns.excludeFort||ns.capture||!governs(s,n.id)||activeForts>=AUTO_FORT_LIMIT);
     if(ns.autoFort&&!paused)activeForts++;
     if (!paused && ns.fortHours > 0 && --ns.fortHours === 0) {
       ns.fort++;
