@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { NODES,distKm } from '../src/data/map';
 import { UNITS } from '../src/data/units';
 import { combatRadius, recall, SERVICE, RESERVE } from '../src/game/air';
-import { autoReserve, buildBlock, createUnifiedGame, fortCost, manageForts, orderMove, remainingHours, spawn, tick } from '../src/game/engine';
+import { autoReserve, buildBlock, buildFort, createGame, createUnifiedGame, fortCost, manageForts, orderMove, remainingHours, spawn, tick } from '../src/game/engine';
 import { FALLOUT_HOURS, interception, nuclearCost, orderStrike, targets } from '../src/game/strikes';
 import type { GameState } from '../src/game/types';
 
@@ -179,4 +179,52 @@ it('uses the production reserve, priority, exclusions, research cap and global o
   expect(s.nodes[home].fortHours).toBe(0);
   expect(s.nodes.eu_lon.fortHours).toBe(0);
   expect(Object.values(s.nodes).filter(n=>n.fortHours).length).toBeLessThanOrEqual(2);
+});
+
+it('keeps passengers attached across a JSON round trip and midflight recall',()=>{
+  const s=game(),plane=spawn(s,'airlift',home),tank=spawn(s,'tank',home);
+  expect(orderMove(s,[plane.id,tank.id],away)).toBeNull();
+  run(s,2);
+  const loaded:GameState=JSON.parse(JSON.stringify(s));
+  for(const state of [s,loaded]){
+    expect(recall(state,[plane.id])).toBeNull();
+    run(state,4);
+    expect(state.units.every(u=>u.node===home&&!u.carriedBy&&!u.move)).toBe(true);
+  }
+  expect(JSON.stringify(loaded)).toBe(JSON.stringify(s));
+});
+
+it('keeps empty tanks off the road network and prevents premature relaunch',()=>{
+  const s=game(),u=spawn(s,'fighter',home);
+  u.fuel=0;
+  expect(orderMove(s,[u.id],away)).toMatch(/0 km.*Refuelling/);
+  expect(u.move).toBeUndefined();
+});
+
+it('does not charge a second time when manual work takes over a paused automatic fort',()=>{
+  const s=game();
+  s.techs.fortifications_1=true;
+  s.landings=[{node:away,units:[],hour:5}];
+  manageForts(s);
+  s.autoFortify=false;
+  const before={...s.resources};
+  expect(buildFort(s,away)).toBeNull();
+  expect(s.resources).toEqual(before);
+  run(s,24);
+  expect(s.nodes[away].fort).toBe(1);
+});
+
+it('applies the larger mega-city costs to coalition support and limits forts to controlled territory',()=>{
+  const s=createGame(12);
+  s.units=[];s.policy='manual';
+  s.landings=[{node:away,units:[],hour:10}];
+  manageForts(s);
+  expect(s.nodes[away].fortHours).toBe(0);
+  const u=spawn(s,'nuclear_missile','na_ny');
+  tick(s); // first-contact diplomacy resolves before measuring the cost
+  const support=s.presidency!.support.Europe;
+  expect(orderStrike(s,[u.id],'eu_lon','nuclear')).toBeNull();
+  run(s,remainingHours(s,u));
+  expect(s.presidency!.support.Europe).toBe(support-25);
+  expect(s.news.at(-1)?.headline).toMatch(/MEGA CITY/);
 });

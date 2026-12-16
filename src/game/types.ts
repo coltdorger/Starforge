@@ -78,6 +78,7 @@ export interface AirMission {
   airborneStart:boolean;
 }
 export interface Unit {
+  carriedBy?:number;
   home?:string;
   fuel?:number;
   ordnance?:number;

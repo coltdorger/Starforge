@@ -8,12 +8,12 @@ import type { AirOrder, Faction, GameState, Point, Target, Unit } from './types'
 export const RESERVE=200, HOLD=100, SERVICE=6;
 export const combatRadius=(fuel:number)=>Math.max(0,(fuel-RESERVE)/2);
 export const missile=(u:Unit)=>UNITS[u.type].missileRangeKm;
-export const inTransit=(u:Unit)=>!!u.mission&&!!u.move;
+export const inTransit=(u:Unit)=>!!u.carriedBy||!!u.mission&&!!u.move;
 
 export function base(s:GameState,id:string,side:Faction){
   const kind=NODES[id].kind;
-  // Occupation production creates Sun Weavers in desert hatcheries.
-  if(side==='elven'&&s.nodes[id].owner===side&&NODES[id].terrain==='desert')return true;
+  // Occupation production creates Sun Weavers in desert and coastal hatcheries.
+  if(side==='elven'&&s.nodes[id].owner===side&&(NODES[id].terrain==='desert'||NODES[id].coastal))return true;
   if(side==='elven'&&s.units.some(u=>u.node===id&&u.type==='spire'&&u.hp>0))return true;
   if(kind==='sea')return s.units.some(u=>u.faction===side&&u.node===id&&u.type==='carrier'&&!u.move&&u.hp>0);
   return kind!=='region'&&s.nodes[id].owner===side;
@@ -67,6 +67,7 @@ export function recall(s:GameState,ids:number[]){
   if(!units.length||units.some(u=>!commandsUnit(s,u)||!u.home||!u.mission||u.mission.order==='return'))return 'Select airborne aircraft.';
   if(units.some(u=>distanceBetween(airPosition(u),NODES[u.home!])>u.fuel!))return 'Insufficient fuel to turn back.';
   for(const u of units)launch(u,u.home!,'return');
+  syncCargo(s);
   return null;
 }
 
@@ -90,6 +91,20 @@ function divert(s:GameState,u:Unit){
   addLog(s,UNITS[u.type].name+' diverted to '+NODES[u.home].name+'.','info');
 }
 
+// Keep cargo attached through recalls and diversions without sharing mutable
+// order references. A JSON save/restore must behave exactly like live play.
+export function syncCargo(s:GameState,units=s.units){
+  for(const u of units){
+    if(!u.carriedBy)continue;
+    const transport=s.units.find(t=>t.id===u.carriedBy&&t.hp>0);
+    if(!transport){u.hp=0;continue}
+    u.node=transport.node;
+    const move=transport.move;
+    if(move)u.move={...move,path:[...move.path]};
+    else{delete u.move;delete u.carriedBy}
+  }
+}
+
 export function checkBases(s:GameState){
   for(const u of s.units){
     if(!u.home||!u.hp)continue;
@@ -98,6 +113,7 @@ export function checkBases(s:GameState){
       else lose(s,u,'home base lost');
     }else if(u.mission?.order==='rebase'&&!base(s,u.move!.path[0],u.faction))divert(s,u);
   }
+  syncCargo(s);
   s.units=s.units.filter(u=>u.hp>0);
 }
 
@@ -143,6 +159,7 @@ export function advanceAir(s:GameState){
       delete u.mission;
     }
   }
+  syncCargo(s);
   s.units=s.units.filter(u=>u.hp>0);
   return arrivals;
 }

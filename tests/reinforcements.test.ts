@@ -115,4 +115,3 @@ describe('Earth reinforcements', () => {
     expect(s.week.spires).toBe(1);
   });
 });
-

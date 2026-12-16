@@ -371,7 +371,7 @@ export class UI {
         <p>Build units in your cities and start research on the right. Both trees can research at once.</p>
         <p>To move, choose units in a territory with + and All, then right-click the destination.</p>
         <p>Cross seas with transports, airlifts or airborne infantry. Select a unit name to inspect its abilities.</p>
-        <p>Radar gives earlier landing alerts. Supply trucks repair troops and carriers repair aircraft outside battle. Move a missile to a Spire to unlock a single-use order.</p>
+        <p>Radar gives earlier landing alerts. Supply trucks repair troops and carriers repair aircraft outside battle. Use Attack at the launch site for a single-use missile strike.</p>
         <p>Hold the six mega cities. Destroy every Spire and Elven unit to win. The longer the war lasts, the better the Elven get at fighting you.</p>`;
     }
     const n = NODES[id], ns = s.nodes[id], terrain = TERRAIN[n.terrain];
@@ -409,7 +409,7 @@ export class UI {
         const fc = fortCost(s);
         const building = ns.fortHours > 0 ? ` (building, ${ns.fortHours}h)` : '';
         html += `<div class="row"><span class="grow">Fortification ${ns.fort}/${fortCap(s, id)}${building}</span>
-          <button data-a="fort" ${block ? 'disabled' : ''} title="${esc(block ?? '')}">Fortify ${fc.credits}c · ${fc.materials} mat</button></div>`;
+          <button data-a="fort" ${block ? 'disabled' : ''} title="${esc(block ?? '')}">${ns.autoFort?'Take over':'Fortify '+fc.credits+'c · '+fc.materials+' mat'}</button></div>`;
         html+=`<div class="row"><small class="grow">${fortStatus(s,id)}</small>
           <button data-a="exclude-fort">${ns.excludeFort?'Include':'Exclude'} auto fort</button></div>`;
         if (block && !building)html+=`<small class="dim">${esc(block)}</small>`;

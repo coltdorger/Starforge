@@ -3,7 +3,7 @@
 // advances one in-game hour per tick().
 
 import { efficiency,travelSpeed,flightRange } from './formations';
-import { advanceAir, airBlock, base, checkBases, inTransit, launch, missile, reachError } from './air';
+import { advanceAir, airBlock, base, checkBases, inTransit, launch, missile, reachError, syncCargo } from './air';
 import { falloutTick, resolveStrikes, present } from './strikes';
 import { contactTick } from './contact';
 import { blocs, commandsUnit, entitled, governs, influencePerDay, inaugurate } from './presidency';
@@ -296,6 +296,7 @@ export function fortBlock(s: GameState, node: string): string | null {
   if (ns.owner !== 'human') return 'You do not control this territory.';
   if(ns.fallout)return 'Construction suspended during fallout.';
   if (!hasTech(s, 'fortifications_1')) return 'Needs Fortifications I.';
+  if (ns.fortHours && ns.autoFort)return null; // manual takeover of paid work
   if (ns.fortHours > 0) return 'Already building.';
   if (ns.fort >= fortCap(s, node)) return 'At the maximum level for this terrain and tech.';
   const cost = fortCost(s);
@@ -307,6 +308,10 @@ export function fortBlock(s: GameState, node: string): string | null {
 export function buildFort(s: GameState, node: string): string | null {
   const block = fortBlock(s, node);
   if (block) return block;
+  if(s.nodes[node].autoFort&&s.nodes[node].fortHours){
+    delete s.nodes[node].autoFort;
+    return null;
+  }
   const cost = fortCost(s);
   s.resources.credits -= cost.credits;
   s.resources.materials -= cost.materials;
@@ -510,8 +515,7 @@ function legCost(rough: boolean, a: string, b: string): number {
   return rough && nb.kind !== 'sea' ? d * TERRAIN[nb.terrain].move : d;
 }
 
-// An airlift carries a full load directly. Other surface units and missiles
-// retain their link orders, even when issued alongside aircraft.
+// Airlifts carry up to their capacity between bases. Other surface units use links.
 function splitMovement(units:Unit[]) {
   const aircraft=units.filter(u=>UNITS[u.type].flightRangeKm);
   const capacity=groupInfo(aircraft).cargo;
@@ -524,10 +528,10 @@ function splitMovement(units:Unit[]) {
 /** Collect all possible endpoints in one pass. Airborne groups may transit water. */
 export function destinations(units: Unit[],s?:GameState): Set<string> {
   const reached = new Set<string>();
-  if (!units.length||units.some(missile)) return reached;
+  if (!units.length||units.some(u=>missile(u)||u.carriedBy)) return reached;
   const from = units[0].node;
   const radius=flightRange(units);
-  if(radius){
+  if(radius!==undefined){
     const {linked,aircraft,carried}=splitMovement(units);
     const targets=linked.length ? destinations(linked,s) : new Set(NODE_LIST.map(n=>n.id));
     for(const id of targets){
@@ -581,10 +585,11 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   if(faction==='human'&&units.some(u=>!commandsUnit(s,u)))return 'Independent command. Negotiate an agreement first.';
   const from = units[0].node;
   if (units.some((u) => u.node !== from)) return 'Units must start in the same territory.';
+  if(units.some(u=>u.carriedBy))return "Recall the airlift carrying these troops.";
   if(units.some(missile))return 'Missiles require an Attack order.';
   if (from === dest) return null;
   const radius=flightRange(units);
-  if(radius){
+  if(radius!==undefined){
     const {aircraft,carried,linked}=splitMovement(units);
     const order=base(s,dest,faction)?'rebase':'patrol';
     if(carried.length&&order!=='rebase')return 'Airlift transport requires a friendly base.';
@@ -597,7 +602,9 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
       if(error)return error;
     }
     for(const u of aircraft)launch(u,dest,order);
-    for(const u of carried)u.move={path:[dest],progress:0,speed:UNITS.airlift.speed,rough:false};
+    const seats=aircraft.flatMap(u=>Array<number>(UNITS[u.type].cargo).fill(u.id));
+    carried.forEach((u,i)=>{u.carriedBy=seats[i]});
+    syncCargo(s,carried);
     return null;
   }
   if (NODES[dest].kind === 'sea' && units.some(u => u.type === 'airborne')) return 'Airborne infantry must land on land.';
@@ -610,9 +617,8 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
     return 'No route to that territory.';
   }
   const armorSpeed = faction === 'human' ? 1 + getMods(s).armorSpeed : 1;
-  const flying = !g.sea && g.land > 0 && g.cargo >= g.land;
   const speed = travelSpeed(units,armorSpeed-1);
-  for (const u of units) u.move = { path: [...path], progress: 0, speed, rough: g.land > 0 && !flying };
+  for (const u of units) u.move = { path: [...path], progress: 0, speed, rough: g.land > 0 };
   return null;
 }
 
@@ -650,7 +656,7 @@ export function moveFraction(u: Unit): number {
 function movement(s: GameState): void {
   for (const u of s.units) {
     const m = u.move;
-    if (!m||u.mission) continue;
+    if (!m||u.mission||u.carriedBy) continue;
     // Friendly roads accelerate redeployment without changing cross-border combat speed.
     const road = u.faction === 'human' && m.rough && s.nodes[u.node].owner === 'human'
       && s.nodes[m.path[0]].owner === 'human' && !s.battles.includes(u.node);
@@ -660,7 +666,7 @@ function movement(s: GameState): void {
       if (m.progress < leg) break;
       m.progress -= leg;
       u.node = m.path.shift()!;
-      if (!(u.type === 'airborne' && NODES[u.node].kind === 'sea') && s.units.some((o) => o.node === u.node && o.faction !== u.faction)) m.path.length = 0;
+      if (!(u.type === 'airborne' && NODES[u.node].kind === 'sea') && s.units.some((o) => o.node === u.node && !inTransit(o) && o.faction !== u.faction)) m.path.length = 0;
     }
     if (!m.path.length) u.move = undefined;
   }
@@ -1082,7 +1088,7 @@ function resupply(s: GameState): void {
 function capture(s: GameState): void {
   const holders = new Map<string, { human: number; elven: number; humanGround: number; elvenGround: number }>();
   for (const u of s.units) {
-    if (!isHolder(u)) continue;
+    if (!isHolder(u)||u.carriedBy) continue;
     if (!holders.has(u.node)) holders.set(u.node, { human: 0, elven: 0, humanGround: 0, elvenGround: 0 });
     const h = holders.get(u.node)!;
     h[u.faction]++;
@@ -1102,6 +1108,7 @@ function capture(s: GameState): void {
     ns.queue = [];
     delete ns.project;
     ns.fortHours = 0;
+    delete ns.autoFort;
     ns.fortDamage=0;
     ns.fort = Math.floor(ns.fort / 2);
     onCapture(s, n.id, invader);
