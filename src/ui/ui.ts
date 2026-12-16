@@ -348,8 +348,8 @@ export class UI {
       <h3>01　Prepare for the invasion</h3>
       <p>As US President, open the Coalition summit from Intel to seek leadership. Offer talks, aid or a summit. Each delegation joins at 100% support. Allied formations then accept movement orders. Intel shows regional strengths and manages recruitment. Choose a priority region or let the manager allocate worldwide. Manual stops new contracts. Existing orders can be canceled for a refund. Research licenses new production of advanced units already deployed. Choose a city on the map or use Find territory. Pick a unit name for details and its cost to start production. Build facilities to specialize each city. Research and military projects share research income.</p>
       <h3>02　Deploy your forces</h3>
-      <p>Click a stack to select its mobile units. Split stack lets you choose individual formations. Units merge automatically when they arrive together. Above 10 land, 5 sea or 5 air formations, larger groups lose speed and combat efficiency. Solid orange borders show combat reach. Dashed cyan borders show 12 hours of aircraft travel along known routes.</p>
-      <p>Drag a stack or its 3D model to move the group. Drag one unit name to move it separately. Pick + or All to drag a group together. You can also right-click a destination or open All destinations. Underlined locations are reachable. Units move at the slowest member’s speed. Friendly roads give ground groups 80% extra speed. Ships carry six land units per transport, airlifts carry three. Airborne squads cross independently.</p>
+      <p>Click a stack to select its mobile units. Split stack lets you choose individual formations. Units merge automatically when they arrive together. Above 10 land, 5 sea or 5 air formations, larger groups lose combat efficiency and surface groups also lose speed. Solid orange borders show combat reach. The turquoise line shows the shortest selected flight range. Cyan rings mark valid destinations. Aircraft fly directly at their own speeds.</p>
+      <p>Drag a stack or its 3D model to move the group. Drag one unit name to move it separately. Pick + or All to drag a group together. You can also right-click a destination or open All destinations. Underlined locations are reachable. Surface groups move at the slowest member’s speed. Friendly roads give ground groups 80% extra speed. Ships carry six land units per transport, airlifts carry three. Airborne squads cross independently.</p>
       <h3>03　Hold the line</h3>
       <p>Combat resolves hourly. Pair infantry with direct-fire armor for 15% more ground damage. Ranged units support the next territory but fight at half strength up close. Keep support trucks behind the front. Shortages suspend repairs.</p>
       <p>Capture takes ${CAPTURE_HOURS} hours without defenders. Destroy all Spires to stop later waves. Reinforcements already within 72 hours will still arrive. Eliminate every invader and reclaim all territory to win. Losing all six mega cities or all morale ends the campaign.</p>
@@ -454,7 +454,7 @@ export class UI {
         html+=`<div class="group-info"><span>${Math.ceil(hp)} HP · ${Math.round(travelSpeed(group,getMods(s).armorSpeed))} km/h · ${pct(efficiency(group))} efficiency</span>
           <button data-a="split">Split stack</button></div>`;
         if(selected)html+=`<div class="legend">${envelope.support.size?'<b>Combat</b> '+(envelope.support.size>1?'local + adjacent':'local'):'Support only'}
-          ${envelope.air.size?' · <em>Flight</em> 12h':''}
+          ${envelope.radius?' · <em>Flight</em> '+envelope.radius+' km':''}
           ${group.some(u=>u.move)?'<button data-a="halt">Halt at next stop</button>':''}</div>`;
       }
       const all = !!this.ui.picks['*'];
@@ -655,6 +655,7 @@ export class UI {
       ['Combat reach', Object.values(d.attack).some(v=>v>0)?(d.range ? 'Local and adjacent' : 'Local'):'No direct attack'],
       ['Speed', d.speed ? `${d.speed} km/h` : 'Fixed'],
     ];
+    if (d.flightRangeKm) rows.push(['Flight range',d.flightRangeKm+' km']);
     if (d.cargo) rows.push(['Cargo', `${d.cargo} land units`]);
     if (d.landingDefense) rows.push(['Landing defense', `${pct(d.landingDefense)} shot down`]);
     if (d.faction === 'human') {

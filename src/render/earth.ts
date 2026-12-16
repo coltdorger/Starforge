@@ -1,10 +1,38 @@
 import type { Reach } from '../game/formations';
 import * as T from 'three';
-import { NODE_LIST } from '../data/map';
+import { NODE_LIST, NODES, EARTH_RADIUS_KM } from '../data/map';
 import type { GameState } from '../game/types';
 
 type Boundaries = {features: {id:string;geometry:{coordinates:number[][][][]}}[]};
 const w=4096, h=2048;
+// Spherical destination formula, using the same sphere as distKm. Unwrap
+// each segment locally and let the texture clip its copy at the other edge.
+function flightBoundary(c:CanvasRenderingContext2D,node:string,km:number){
+  const rad=Math.PI/180, a=km/EARTH_RADIUS_KM;
+  const {lon,lat}=NODES[node], phi=lat*rad;
+  c.save();
+  c.beginPath();
+  let prev=0,previousY=0;
+  for(let i=0;i<=1440;i++){
+    const bearing=i*Math.PI/720;
+    const y=Math.asin(T.MathUtils.clamp(Math.sin(phi)*Math.cos(a)+Math.cos(phi)*Math.sin(a)*Math.cos(bearing),-1,1));
+    const x=lon+Math.atan2(Math.sin(bearing)*Math.sin(a)*Math.cos(phi),Math.cos(a)-Math.sin(phi)*Math.sin(y))/rad;
+    const px=(x+540)%360*w/360, py=(90-y/rad)*h/180;
+    if(!i)c.moveTo(px,py);
+    else if(Math.abs(px-prev)>w/2){
+      const shift=px>prev?-w:w;
+      c.lineTo(px+shift,py);
+      c.moveTo(prev-shift,previousY);
+      c.lineTo(px,py);
+    }else c.lineTo(px,py);
+    prev=px;
+    previousY=py;
+  }
+  c.strokeStyle='#042a38';c.lineWidth=15;c.stroke();
+  c.strokeStyle='#65fff3';c.lineWidth=9;c.stroke();
+  c.restore();
+}
+
 export class Earth {
   private areas = new Map<string, Path2D>();
   private paint = document.createElement('canvas');
@@ -50,7 +78,7 @@ export class Earth {
   private refresh(){
     const s=this.state;
     if(!s||!this.image.naturalWidth)return;
-    const signature=(this.selected??'')+[...this.reach?.support??[]].join()+':'+[...this.reach?.air??[]].join()+NODE_LIST.map(n=>s.nodes[n.id].owner[0]).join('');
+    const signature=[this.selected,this.reach?.node,this.reach?.radius].join('/')+[...this.reach?.support??[]].join()+':'+[...this.reach?.air??[]].join()+NODE_LIST.map(n=>s.nodes[n.id].owner[0]).join('');
     if(signature===this.previous)return;
     this.previous=signature;
     const c=this.ctx;
@@ -79,6 +107,15 @@ export class Earth {
     }
     if(this.selected && this.areas.has(this.selected)){
       c.strokeStyle='#ffe095ce';c.lineWidth=1.5;c.stroke(this.areas.get(this.selected)!);
+    }
+    if(this.reach?.radius){
+      flightBoundary(c,this.reach.node,this.reach.radius);
+      for(const id of this.reach.air){
+        const {lon,lat}=NODES[id];
+        c.beginPath();
+        c.arc((180+lon)*w/360,(90-lat)*h/180,3.25*w/360,0,Math.PI*2);
+        c.strokeStyle='#65fff3';c.lineWidth=6;c.stroke();
+      }
     }
     this.tex.needsUpdate=true;
     this.invalidate();

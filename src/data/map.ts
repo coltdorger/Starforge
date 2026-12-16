@@ -254,6 +254,7 @@ for (const n of NODE_LIST) {
 export const MEGA_CITIES = NODE_LIST.filter((n) => n.kind === 'mega');
 export const LAND_NODES = NODE_LIST.filter((n) => n.kind !== 'sea');
 
+export const EARTH_RADIUS_KM = 6371;
 const distCache = new Map<string, number>();
 
 /** Great-circle distance in km between two territories. */
@@ -265,7 +266,7 @@ export function distKm(a: string, b: string): number {
     const rad = Math.PI / 180;
     const dLat = (B.lat - A.lat) * rad, dLon = (B.lon - A.lon) * rad;
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(A.lat * rad) * Math.cos(B.lat * rad) * Math.sin(dLon / 2) ** 2;
-    d = 6371 * 2 * Math.asin(Math.sqrt(h));
+    d = EARTH_RADIUS_KM * 2 * Math.asin(Math.sqrt(h));
     distCache.set(key, d);
   }
   return d;

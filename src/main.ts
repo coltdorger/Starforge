@@ -296,7 +296,10 @@ function frame(now: number): void {
     if (uiState.node && !NODES[uiState.node]) uiState.node = null;
     const selected=new Set(ui.selectedIds(state));
     const selection=state.units.filter(u=>selected.has(u.id));
-    view.sync(state, uiState.node, ui.availableRoutes(state),reach(state,selection));
+    const routes=ui.availableRoutes(state);
+    const envelope=reach(state,selection);
+    if(envelope.radius)envelope.air=routes;
+    view.sync(state, uiState.node, routes,envelope);
     ui.render(state);
     dirty = false;
     lastDraw = now;
