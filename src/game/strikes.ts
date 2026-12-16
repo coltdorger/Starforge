@@ -31,7 +31,7 @@ export function strikeDamage(u:Unit,target:Unit|'fort'){
   const d=UNITS[u.type];
   if(target==='fort')return d.attack.structure;
   const enemy=UNITS[target.type];
-  const protection=target.type==='spire'&&u.type!=='heavy_bomber'?.5:1;
+  const protection=target.type==='spire'&&u.type!=='heavy_bomber' ? .5 : 1;
   return d.attack[enemy.class]*(1-enemy.armor)*protection;
 }
 

@@ -11,7 +11,7 @@ import { district } from './district';
 import { UNITS } from '../data/units';
 import { CAPTURE_HOURS, moveFraction, visibleLandings } from '../game/engine';
 import type { GameState } from '../game/types';
-import { clipPose, flightPose, type Pose } from './flight';
+import { clipPose, flightPose, impact, type Pose } from './flight';
 import { getModel } from './models';
 
 const OWNER_COLOR = { human: 0x3fa7ff, elven: 0xc04cff, none: 0x335577 };
@@ -55,6 +55,11 @@ export class MapView {
   private dirty = true;
   private animated = false;
   private poses:Pose[]=[];
+  private impacts:ReturnType<typeof impact>[]=[];
+  showImpacts(s:GameState){
+    for(const event of s.effects??[])this.impacts.push(impact(this.scene,event,performance.now()));
+    this.dirty=true;
+  }
   private departures=new WeakMap<object,number>();
   private lastFrame = 0;
   private reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -397,7 +402,8 @@ export class MapView {
       for(const dest of u.move.path){
         const key=from+'/'+dest;
         if(!drawn.has(key)){
-          const a=pos(NODES[from]),b=pos(NODES[dest]);
+          const origin=u.mission?.origin;
+          const a=origin?new THREE.Vector3(origin.lon,0,-origin.lat):pos(NODES[from]),b=pos(NODES[dest]);
           if(Math.abs(a.x-b.x)<=180)lines.push(a.x,.52,a.z,b.x,.52,b.z);
           else{
             const edge=Math.sign(a.x)*180;
@@ -431,7 +437,7 @@ export class MapView {
       const first=group[0], node=first.node, next=first.move?.path[0];
       const owned=commandsUnit(s,first);
       const mobile=group.filter(u=>UNITS[u.type].domain!=='static');
-      const aircraft=next && group.find(u=>UNITS[u.type].flightRangeKm);
+      const aircraft=group.find(u=>u.mission);
       const lead=aircraft || (mobile.length?mobile:group).reduce((a,b)=>UNITS[a.type].hp>=UNITS[b.type].hp?a:b);
       const side=first.faction==='human'?1:-1;
       const key=node+side;
@@ -481,7 +487,7 @@ export class MapView {
       this.unitLayer.add(near);
       this.stacks.add(far);
       if(aircraft){
-        const order=aircraft.move!;
+        const order=aircraft.move??aircraft.mission!;
         const departure=this.departures.get(order) ?? s.hour;
         this.poses.push(flightPose(this.flightLayer,model,near,far,aircraft,s.hour,departure));
       }else{
@@ -493,10 +499,11 @@ export class MapView {
 
   frame(clock:number): void {
     const now=performance.now();
-    if(!this.dirty && ((!this.animated && !this.poses.length) || this.reduceMotion.matches || now-this.lastFrame<25))return;
+    if(!this.dirty && !this.impacts.length && ((!this.animated && !this.poses.length) || this.reduceMotion.matches || now-this.lastFrame<25))return;
     this.lastFrame=now;
     this.dirty=false;
     const t = this.reduceMotion.matches?0:now/1000;
+    this.impacts=this.impacts.filter(update=>update(now));
     for(const pose of this.poses)pose(clock,t);
     this.routes.material.scale=1+Math.sin(t*1.5)*.04;
     const pulse = 1 + 0.12 * Math.sin(t * 5);

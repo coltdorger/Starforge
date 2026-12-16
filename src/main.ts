@@ -294,25 +294,36 @@ function showEnd(): void {
 let last = performance.now();
 let acc = 0;
 let lastDraw = 0;
+let holdUntil=0;
+function step(){
+  tick(state);
+  if(state.effects?.length){
+    view.showImpacts(state);
+    if(state.effects.some(e=>e.kind==='nuclear'))holdUntil=performance.now()+3200;
+  }
+}
 function frame(now: number): void {
   const dt = Math.min(0.25, (now - last) / 1000);
   last = now;
-  if (!air.mode && uiState.speed > 0 && !dragging() && !ui.modalOpen && !endShown) {
+  if (now>=holdUntil && !air.mode && uiState.speed > 0 && !dragging() && !ui.modalOpen && !endShown) {
     acc += dt * uiState.speed;
     while (acc >= 1) {
       acc -= 1;
       const previous=state.battles;
-      tick(state);
+      step();
       if(state.phase==='invasion'&&uiState.speed===24){uiState.speed=1;acc=0}
       dirty = true;
       const battle=state.battles.find(id=>!previous.includes(id));
       if(battle)ui.toast('Battle · '+NODES[battle].name);
       if (state.hour % 24 === 0 && !saveGame(state)) ui.toast("Autosave failed. Check browser storage.");
+      if(holdUntil>now){acc=0;break}
       if(state.phase==='won'||state.phase==='lost'||(state.event && state.event.id+'@'+state.event.hour!==eventShown))break;
     }
   }
-  if ((state.phase === 'won' || state.phase === 'lost') && !endShown) showEnd();
-  else if (!endShown) showArrivals();
+  if(now>=holdUntil&&!air.mode&&!endShown){
+    if(state.phase==='won'||state.phase==='lost')showEnd();
+    else showArrivals();
+  }
   if (dirty && now - lastDraw > 120) {
     if (uiState.node && !NODES[uiState.node]) uiState.node = null;
     const selected=new Set(ui.selectedIds(state));
@@ -334,7 +345,7 @@ function frame(now: number): void {
 }
 
 // Exposed for debugging and automated checks in the browser console.
-Object.assign(window, { starforge: { get state() { return state; }, tick: (n = 1) => { for (let i = 0; i < n; i++) tick(state); dirty = true; } } });
+Object.assign(window, { starforge: { get state() { return state; }, tick: (n = 1) => { for (let i = 0; i < n; i++) step(); dirty = true; } } });
 
 loadFinalModels().then((found) => {
   if (found.length) console.info(`Starforge: loaded final models for ${found.join(', ')}`);
