@@ -2,7 +2,7 @@ import { NODES, NODE_LIST } from '../data/map';
 import { UNITS } from '../data/units';
 import { airBlock, base, missile, recall, SERVICE, serviceRate } from '../game/air';
 import { elvenStage, orderMove } from '../game/engine';
-import { canTarget, interception, nuclearCapable, nuclearCost, orderStrike, present, targets } from '../game/strikes';
+import { CRUISE_DAMAGE, canTarget, interception, nuclearCapable, nuclearCost, orderStrike, present, targets } from '../game/strikes';
 import type { GameState, Target, Unit } from '../game/types';
 import type { UI } from './ui';
 
@@ -85,13 +85,16 @@ export class AirSelection {
     this.dest=id;
     if(this.mode==='rebase'){this.confirm(s);return}
     const title=NODES[id].name;
-    const chance=Math.round(interception(s,id,elvenStage(s))*100);
+    const probability=interception(s,id,elvenStage(s));
+    const chance=Math.round(probability*100);
+    const missileDamage=this.force.filter(missile).length*CRUISE_DAMAGE;
+    const expected=(damage:number)=>Math.max(0,damage-probability*missileDamage).toFixed(1);
     const rows=this.mode==='nuclear'?
       '<button data-a="target" data-v="nuclear">Whole territory · Review consequences</button>':
       targets(s,id,this.force).map(r=>`<button data-a="target" data-v="${r.target}" ${r.damage?'':'disabled'}>
-      ${r.name} ×${r.count} · ${Math.ceil(r.hp)} HP · ${+r.damage.toFixed(1)} damage</button>`).join('');
+      ${r.name} ×${r.count} · ${Math.ceil(r.hp)} HP · ${expected(r.damage)} expected damage</button>`).join('');
     this.ui.showModal(`<h2>Attack · ${title}</h2>
-      <p>${this.mode==='nuclear'?'Area effect applies to both sides.':'One target per strike. HP shows the weakest member. Excess damage is lost.'}</p>
+      <p>${this.mode==='nuclear'?'Area effect applies to both sides.':'One target per strike. HP shows the weakest member. Damage includes interception risk. Excess damage is lost.'}</p>
       ${this.force.some(missile)?'<p>Interception chance per missile · '+chance+'% before impact</p>':''}
       <div class="flight-targets">${rows}</div><button data-a="abort">Cancel</button>`);
   }

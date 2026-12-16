@@ -241,3 +241,14 @@ it('anchors shrinking fuel circles at home and combat support at the patrol',()=
   expect(overlay.support).toEqual(new Set([away]));
   expect(overlay.air.size).toBe(0);
 });
+
+it('does not retarget a strike after the selected defender leaves',()=>{
+  const s=game(),jet=spawn(s,'fighter',home);
+  const picked=spawn(s,'walker',away),other=spawn(s,'walker',away);
+  expect(orderStrike(s,[jet.id],away,picked.id)).toBeNull();
+  picked.node='na_chi';
+  run(s,remainingHours(s,jet));
+  expect(other.hp).toBe(UNITS.walker.hp);
+  expect(picked.hp).toBe(UNITS.walker.hp);
+  expect(jet.mission?.order).toBe('return');
+});

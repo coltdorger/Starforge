@@ -6,6 +6,7 @@ import { commandsUnit, US } from './presidency';
 import { changeUnity, publish } from './society';
 import type { GameState, Target, Unit } from './types';
 
+export const CRUISE_DAMAGE=180;
 export const FALLOUT_HOURS=72, FORT_HP=100, ESCALATION_DAYS=10;
 export function nuclearCost(s:GameState,id:string){
   const kind=NODES[id].kind;
@@ -27,7 +28,7 @@ export function canTarget(s:GameState,force:Unit[],id:string,nuclear=false){
 }
 
 export function strikeDamage(u:Unit,target:Unit|'fort'){
-  if(missile(u))return 180;
+  if(missile(u))return CRUISE_DAMAGE;
   const d=UNITS[u.type];
   if(target==='fort')return d.attack.structure;
   const enemy=UNITS[target.type];
