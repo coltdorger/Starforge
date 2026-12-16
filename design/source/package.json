@@ -1,9 +1,12 @@
 {
   "name": "starforge-art-source",
   "version": "1.0.0",
-  "description": "",
-  "scripts": {},
-  "keywords": [],
+  "scripts": {
+    "bake": "node models.mjs",
+    "proofs": "node proof.mjs && node studio.mjs",
+    "plates": "node atlas.mjs && node command.mjs && node doctrine.mjs && node guide.mjs",
+    "verify": "node verify.mjs"
+  },
   "type": "commonjs",
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",
@@ -13,10 +16,9 @@
     "d3-geo": "^3.1.2",
     "gltf-validator": "^2.0.0-dev.3.10",
     "playwright": "^1.66.0",
-    "sharp": "^0.35.6",
     "three": "^0.187.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
   },
-  "private": "true"
+  "private": true
 }

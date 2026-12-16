@@ -1,0 +1,33 @@
+# Rebuilding the approval samples
+
+The generators in this directory are editable art sources. The game never imports them. They use Three.js for mesh construction and proof lighting, CPU atlas baking for surface finish, and Canvas for the drawn geography and UI plates. The London header uses the original generated illustration in `london-dawn.png`.
+
+## Local build
+
+Tested on Windows with Node 24, PowerShell 7 and Chrome. Start the game from the repository root using `npm ci` and `npm run dev -- --port 5173 --strictPort`. Leave that server running. In a second PowerShell session from the repository root run the following.
+
+```powershell
+Set-Location design/source
+npm ci
+./terrain.ps1
+npm run bake
+npm run proofs
+npm run plates
+npm run verify
+```
+
+The terrain step fetches elevation data from Mapzen on AWS and physical vectors from Natural Earth. See [map credits](../maps/earth/README.md). Inputs and intermediate proofs are cached under the ignored local node_modules directory. Re-run the terrain and proof steps after a clean install. Model edits do not need new terrain. Proof lighting is browser-rendered and small pixel differences may occur across drivers.
+
+| Source | Role |
+|---|---|
+| models.mjs | Mesh masters, materials, orientation and verified GLB export |
+| finish.mjs | UV packing, visibility bake, surface pigments and texture embedding |
+| proof.mjs and studio.mjs | Load the real game models in an isolated Chrome session and render study views |
+| atlas.mjs and symbols.mjs | Reproject heights, shade terrain, draw boundaries, cities and routes |
+| ink.mjs and header.mjs | Typography, marks, controls and shared top bar |
+| command.mjs | London screenshot compositions at two sizes |
+| doctrine.mjs and insignia.mjs | Layout from doctrine data and custom insignia paths |
+| guide.mjs | One-page guide and multi-angle model sheets |
+| verify.mjs | GLB, atlas, contrast, doctrine coverage, game loader, gallery and image-size checks |
+
+To recheck committed outputs only, install this directory's dependencies, run the root development server and use `npm run verify`. The check does not require the terrain downloads. The review gallery itself runs with just the root project dependencies.
