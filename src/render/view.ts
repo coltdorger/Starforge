@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { LINK_LIST, NODES, NODE_LIST, type MapNode } from '../data/map';
-import { TERRAIN } from '../data/terrain';
+import { Earth } from './earth';
+import { district } from './district';
 import { UNITS } from '../data/units';
-import { moveFraction, visibleLandings } from '../game/engine';
+import { CAPTURE_HOURS, moveFraction, visibleLandings } from '../game/engine';
 import type { GameState } from '../game/types';
 import { getModel } from './models';
 
@@ -34,10 +35,25 @@ export class MapView {
   private rings = new Map<string, THREE.Mesh>();
   private alerts = new Map<string, THREE.Mesh>();
   private unitLayer = new THREE.Group();
+  private stacks = new THREE.Group();
+  private routes = new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineDashedMaterial({
+    color:0xffe18c, dashSize:.58, gapSize:.32, transparent:true, opacity:.96, depthTest:false
+  }));
+  private earth!: Earth;
+  private names = new Map<string,CSS2DObject>();
+  private cities = new Map<string,ReturnType<typeof district>>();
+  private built = new Map<string,string>();
+  private selected: string|null = null;
+  private overview = document.querySelector<HTMLCanvasElement>('#overview canvas')!;
+  private lastLayout = '';
+  private occupied = new Set<string>();
   private selection: THREE.Mesh;
-  private clock = new THREE.Clock();
+  private dirty = true;
+  private animated = false;
+  private lastFrame = 0;
+  private reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  constructor(private host: HTMLElement, onPick: (node: string | null, button: number) => void) {
+  constructor(private host: HTMLElement, private onPick: (node: string | null, button: number) => void) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);
@@ -50,6 +66,7 @@ export class MapView {
     this.camera.position.set(10, 330, 110);
     this.controls = new MapControls(this.camera, this.renderer.domElement);
     this.controls.target.set(10, 0, -15);
+    this.controls.addEventListener('change',()=>{this.dirty=true});
     this.controls.enableRotate = false;
     this.controls.minDistance = 25;
     this.controls.maxDistance = 420;
@@ -62,7 +79,8 @@ export class MapView {
     this.scene.add(sun);
 
     this.buildMap();
-    this.scene.add(this.unitLayer);
+    this.routes.renderOrder=4;
+    this.scene.add(this.unitLayer,this.stacks,this.routes);
 
     this.selection = new THREE.Mesh(
       new THREE.TorusGeometry(NODE_R + 0.9, 0.16, 8, 40).rotateX(Math.PI / 2),
@@ -83,16 +101,16 @@ export class MapView {
 
     new ResizeObserver(() => this.resize()).observe(host);
     this.resize();
+    this.europe();
+    this.overview.onclick=e=>{
+      const x=e.offsetX/this.overview.clientWidth*360-180,y=90-e.offsetY/this.overview.clientHeight*180;
+      const nearest=NODE_LIST.reduce((best,n)=>Math.hypot(n.lon-x,n.lat-y)<Math.hypot(best.lon-x,best.lat-y)?n:best);
+      this.onPick(nearest.id,0);this.focus(nearest.id);
+    };
   }
 
   private buildMap(): void {
-    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(420, 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0b2238, roughness: 0.9 }));
-    ocean.position.set(0, -0.3, -10);
-    this.scene.add(ocean);
-
-    // Soft land shapes under each territory so the continents read at a glance.
-    const landGeo = new THREE.CircleGeometry(7.5, 24).rotateX(-Math.PI / 2);
-    const landMat = new THREE.MeshStandardMaterial({ color: 0x1d3b33, roughness: 1 });
+    this.earth = new Earth(this.scene,()=>{this.dirty=true});
     const discGeo = new THREE.CylinderGeometry(NODE_R, NODE_R, 0.3, 28);
     const seaGeo = new THREE.CylinderGeometry(2.6, 2.6, 0.1, 28);
     const ringGeo = new THREE.TorusGeometry(NODE_R + 0.3, 0.14, 8, 36).rotateX(Math.PI / 2);
@@ -102,26 +120,32 @@ export class MapView {
     for (const n of NODE_LIST) {
       const p = pos(n);
       const sea = n.kind === 'sea';
-      if (!sea) {
-        const land = new THREE.Mesh(landGeo, landMat);
-        land.position.set(p.x, -0.2 + Math.random() * 0.01, p.z);
-        this.scene.add(land);
-      }
       const disc = new THREE.Mesh(sea ? seaGeo : discGeo, new THREE.MeshStandardMaterial({
-        color: TERRAIN[n.terrain].color, roughness: 0.8, transparent: sea, opacity: sea ? 0.55 : 1,
+        color: sea?0x163c51:0x132333, roughness: 0.8, transparent: sea, opacity: sea ? 0.55 : 1,
       }));
       disc.position.copy(p);
       disc.userData.node = n.id;
       this.scene.add(disc);
       this.pickables.push(disc);
 
+      if(sea||n.kind==='region'){
+        const icon=new THREE.Group();
+        const mat=new THREE.MeshBasicMaterial({color:sea?0x9ed4ed:0xf4dfb1});
+        if(sea){
+          for(const z of [-.32,.32]){
+            const pts=Array.from({length:16},(_,i)=>new THREE.Vector3(i*.15-1.125,0,z+Math.sin(i*.42)*.23));
+            icon.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,.08,4),mat));
+          }
+        }else icon.add(new THREE.Mesh(new THREE.TorusGeometry(.81,.13,4,4).rotateX(Math.PI/2),mat));
+        icon.position.set(p.x,.28,p.z);this.scene.add(icon);
+      }
       if (!sea) {
         const ring = new THREE.Mesh(n.kind === 'mega' ? megaRingGeo : ringGeo, new THREE.MeshBasicMaterial({ color: OWNER_COLOR.human }));
         ring.position.set(p.x, 0.2, p.z);
         this.scene.add(ring);
         this.rings.set(n.id, ring);
       }
-      if (n.kind === 'mega') this.scene.add(this.skyline(p));
+
 
       const alert = new THREE.Mesh(alertGeo, new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
       alert.position.set(p.x, 0.3, p.z);
@@ -130,37 +154,115 @@ export class MapView {
       this.alerts.set(n.id, alert);
 
       const text = label(n.name, `node-label ${n.kind}`);
-      text.position.set(p.x, 0, p.z + (sea ? 0 : NODE_R + 1.1));
+      text.position.set(p.x,0,p.z);
+      text.center.set(.5,0);
+      text.element.dataset.node=n.id;
+      text.element.innerHTML='<span>'+n.name+'</span>';
+      text.element.addEventListener('click',()=>this.onPick(n.id,0));
+      text.element.addEventListener('contextmenu',e=>{e.preventDefault();this.onPick(n.id,2)});
+      this.names.set(n.id,text);
       this.scene.add(text);
     }
 
     const land: number[] = [], sea: number[] = [];
     for (const [a, b] of LINK_LIST) {
       const A = pos(NODES[a]), B = pos(NODES[b]);
-      if (Math.abs(A.x - B.x) > 180) continue; // links that wrap around the map edge are not drawn
+      if (Math.abs(A.x - B.x) > 180) {
+        const edge=A.x>0?180:-180;
+        const z=A.z+(B.z-A.z)*(edge-A.x)/(B.x+2*edge-A.x);
+        sea.push(A.x,.05,A.z,edge,.05,z,-edge,.05,z,B.x,.05,B.z);
+        continue;
+      }
       const list = NODES[a].kind === 'sea' || NODES[b].kind === 'sea' ? sea : land;
       list.push(A.x, 0.05, A.z, B.x, 0.05, B.z);
     }
     const line = (pts: number[], color: number, opacity: number) => {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      this.scene.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity })));
+      const opts={ color, transparent:true, opacity };
+      const routes=new THREE.LineSegments(geo,pts===sea?new THREE.LineDashedMaterial({...opts,dashSize:.44,gapSize:.4}):new THREE.LineBasicMaterial(opts));
+      routes.computeLineDistances();
+      this.scene.add(routes);
     };
-    line(land, 0xb8a77a, 0.55);
-    line(sea, 0x4f86b8, 0.3);
+    line(land, 0xf6e5b9, 0.66);
+    line(sea, 0x91d4f9, 0.76);
   }
 
-  private skyline(p: THREE.Vector3): THREE.Group {
-    const g = new THREE.Group();
-    const m = new THREE.MeshStandardMaterial({ color: 0xaab6c8, roughness: 0.4, metalness: 0.5, emissive: 0x223344 });
-    const spots: [number, number, number][] = [[0, 0, 1.6], [0.6, 0.3, 1.1], [-0.6, 0.2, 1.3], [0.2, -0.6, 0.9], [-0.4, -0.5, 1.0]];
-    for (const [x, z, h] of spots) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, h, 0.4), m);
-      b.position.set(x, h / 2 + 0.15, z);
-      g.add(b);
+  europe(){
+    this.controls.target.set(10,0,-45);
+    this.camera.position.set(10,70,-20);
+    this.controls.update();
+  }
+
+  focus(id: string|null, scale?:number) {
+    const target=id?pos(NODES[id]):new THREE.Vector3(0,0,7);
+    // The tilted camera brings the south edge closer. Fit its corners at
+    // their own depth, with a small margin for the territory markers.
+    const halfFov=Math.tan(THREE.MathUtils.degToRad(this.camera.fov/2));
+    const world=83*.33+Math.max(86*.944,186/this.camera.aspect)/halfFov;
+    const distance=scale??(id?51:world);
+    this.controls.maxDistance=Math.max(world,420);
+    this.controls.target.copy(target);
+    this.camera.position.copy(target).add(new THREE.Vector3(0,.944,.33).multiplyScalar(distance));
+    this.controls.update();
+  }
+
+  isOverview(){return this.controls.getDistance()>=190}
+
+  zoom(factor:number){
+    const at=this.controls.target;
+    this.camera.position.sub(at).multiplyScalar(factor).add(at);
+    this.controls.update();
+  }
+
+  private layout() {
+    const w=this.host.clientWidth,h=this.host.clientHeight;
+    const d=this.controls.getDistance();
+    const signature=[w,h,d,this.controls.target.x,this.controls.target.z,this.selected].join('/');
+    if(signature===this.lastLayout)return;
+    this.lastLayout=signature;
+    this.camera.updateMatrixWorld();
+    const ctx=this.overview.getContext('2d')!;
+    ctx.clearRect(0,0,440,220);
+    for(const n of NODE_LIST){
+      const hostile=this.names.get(n.id)?.element.classList.contains('hostile');
+      const alarm=this.alerts.get(n.id)?.visible;
+      const size=alarm?9:n.kind==='mega'?7:3;
+      ctx.fillStyle=alarm?'#ff875e':hostile?'#e8acff':n.kind==='mega'?'#ffe4a3':'#ace0ff';
+      ctx.fillRect((180+n.lon)*440/360-size/2,(90-n.lat)*220/180-size/2,size,size);
     }
-    g.position.copy(p);
-    return g;
+    const ww=d*.73*w/h*440/360,hh=d*.77*220/180;
+    ctx.strokeStyle='#fff';ctx.lineWidth=2;
+    ctx.strokeRect((180+this.controls.target.x)*440/360-ww/2,(90+this.controls.target.z)*220/180-hh/2,ww,hh);
+    const boxes:number[][]=[];
+    const rank=(id:string)=>id===this.selected?0:this.alerts.get(id)?.visible?1:NODES[id].kind==='mega'?2:this.occupied.has(id)?3:4;
+    const nodes=[...this.names].sort(([a],[b])=>rank(a)-rank(b));
+    for(const [id,obj] of nodes){
+      const priority=rank(id);
+      const n=NODES[id];
+      const p=pos(n).project(this.camera);
+      const x=(p.x+1)*w/2,y=(1-p.y)*h/2;
+      const detail=d<150;
+      const px=h/d/.73;
+      const r=Math.max(6,px*(n.kind==='mega'?2.85:2.15));
+      const el=obj.element;
+      el.classList.toggle('compact',!detail);
+      const width=Math.max(36,n.name.length*(n.kind==='mega'?8.3:7.2)+28+(detail ? (el.querySelector("span")?.dataset.status?.length ?? 0)*7 : 0));
+      const box=[x-width/2,y+r+1,x+width/2,y+r+27];
+      const overlap=boxes.some(([l,t,r,b])=>l<box[2]&&box[0]<r&&t<box[3]&&box[1]<b);
+      const show=x>0&&y>0&&x<w&&y<h&&(!overlap||priority===0)&&(detail||priority<=3||d<250);
+      if(show)boxes.push(box);
+      el.classList.toggle('pin-only',!show);
+      el.style.setProperty('--offset',Math.round(r+2)+'px');
+      el.style.setProperty('--pin',d>155?'9px':'0px');
+      obj.visible=x>-20&&y>-20&&x<w+20&&y<h+20;
+      const city=this.cities.get(id);
+      if(city)city.visible=d<195;
+    }
+    this.unitLayer.visible=d<55;
+    this.stacks.visible=d>=55&&d<190;
+    this.host.classList.toggle("near",d<54);
+    this.host.classList.toggle('overview',d>=190);
   }
 
   private pick(e: PointerEvent): string | null {
@@ -176,12 +278,13 @@ export class MapView {
       const d = Math.hypot(m.position.x - hit.x, m.position.z - hit.z);
       if (d < bestD) { bestD = d; best = m.userData.node as string; }
     }
-    return best;
+    return best && bestD < 2.9 ? best : this.earth.pick(hit.x,hit.z) ?? best;
   }
 
   private resize(): void {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
+    this.dirty=true;
     this.renderer.setSize(w, h);
     this.labels.setSize(w, h);
     this.camera.aspect = w / h;
@@ -189,7 +292,35 @@ export class MapView {
   }
 
   /** Rebuilds everything that depends on game state. Called a few times a second. */
-  sync(s: GameState, selected: string | null): void {
+  sync(s: GameState, selected: string | null, routes: Set<string>): void {
+    this.dirty=true;
+    this.earth.sync(s,selected);
+    this.selected=selected;
+    this.lastLayout='';
+    this.occupied.clear();
+    const counts = new Map<string,number>();
+    for(const u of s.units){
+      counts.set(u.node,(counts.get(u.node)??0)+1);
+      this.occupied.add(u.node);
+    }
+    for(const [id,obj] of this.names){
+      const n=NODES[id],ns=s.nodes[id],el=obj.element;
+      el.classList.toggle('selected',id===selected);
+      el.classList.toggle('reachable',routes.has(id));
+      const status = ns.capture ? 'Capture '+ns.capture+'/'+CAPTURE_HOURS+'h'
+        : ns.strike ? 'Strike '+ns.strike+'h' : ns.fort ? 'Fort '+ns.fort : '';
+      el.querySelector('span')!.dataset.status = status;
+      el.classList.toggle('hostile',ns.owner==='elven');
+      el.classList.toggle('engaged',s.battles.includes(id));
+      el.dataset.count=String(counts.get(id)??'');
+      if(!['city','mega'].includes(n.kind))continue;
+      const signature=ns.fort+'/'+(ns.facilities??[]).join();
+      if(this.built.get(id)===signature)continue;
+      const old=this.cities.get(id);
+      if(old){this.scene.remove(old);old.geometry.dispose();old.material.dispose()}
+      const city=district(id,ns);
+      this.cities.set(id,city);this.built.set(id,signature);this.scene.add(city);
+    }
     for (const [id, ring] of this.rings) {
       (ring.material as THREE.MeshBasicMaterial).color.setHex(OWNER_COLOR[s.nodes[id].owner]);
     }
@@ -203,10 +334,36 @@ export class MapView {
     if (selected) this.selection.position.copy(pos(NODES[selected])).setY(0.35);
 
     this.unitLayer.clear();
+    this.stacks.clear();
+    const lines:number[]=[];
+    const drawn=new Set<string>();
+    for(const u of s.units){
+      if(!u.move||u.node!==selected||u.faction!=='human')continue;
+      let from=u.node;
+      for(const dest of u.move.path){
+        const key=from+'/'+dest;
+        if(!drawn.has(key)){
+          const a=pos(NODES[from]),b=pos(NODES[dest]);
+          if(Math.abs(a.x-b.x)<180)lines.push(a.x,.52,a.z,b.x,.52,b.z);
+          drawn.add(key);
+        }
+        from=dest;
+      }
+    }
+    const geometry=this.routes.geometry;
+    geometry.dispose();
+    this.routes.geometry=new THREE.BufferGeometry();
+    this.routes.geometry.setAttribute('position',new THREE.Float32BufferAttribute(lines,3));
+    this.animated=lines.length>0||warned.size>0||s.battles.length>0;
+    this.routes.visible=lines.length>0;
+    if(lines.length)this.routes.computeLineDistances();
     for (const [node, hours] of warned) {
       const t = label(`Landing in ${hours}h`, 'unit-label warn');
       t.position.copy(pos(NODES[node])).setY(3);
       this.unitLayer.add(t);
+      const marker=label('Landing · '+hours+'h','unit-label warn');
+      marker.position.copy(pos(NODES[node])).add(new THREE.Vector3(0,.8,-3.9));
+      this.stacks.add(marker);
     }
 
     // One model per unit type per place, with a count.
@@ -219,6 +376,7 @@ export class MapView {
       else groups.set(key, { type: u.type, node: u.node, next, frac: moveFraction(u), n: 1 });
     }
     const slots = new Map<string, number>();
+    const tokens = new Map<string,{obj:CSS2DObject;count:number;extra:number}>();
     for (const g of groups.values()) {
       const d = UNITS[g.type];
       const side = d.faction === 'human' ? 1 : -1;
@@ -228,9 +386,12 @@ export class MapView {
       slots.set(slotKey, slot + 1);
       const col = slot % 4, row = Math.floor(slot / 4);
       const p = new THREE.Vector3(A.x + (col - 1.5) * 2.5, 0.2, A.z + side * (NODE_R + 1.8 + row * 2.6) + (side > 0 ? 1.4 : 0));
-      if (d.domain === 'static') p.set(A.x + (slot % 2 ? 1 : -1) * 0.8, 0.3, A.z - side * 0.2);
+      if(!g.next){
+        const bank=Math.floor(slot/4),j=slot%4;
+        p.set(A.x+side*(3.65+bank*1.92),.32,A.z+(j-1.5)*1.71);
+      }
       const model = getModel(g.type);
-      model.scale.setScalar(1.5);
+      model.scale.setScalar(g.next?1.04:1);
       if (g.next) {
         const B = pos(NODES[g.next]);
         let dx = B.x - A.x;
@@ -246,6 +407,22 @@ export class MapView {
       } else {
         model.rotation.y = Math.PI;
       }
+      let token=tokens.get(slotKey);
+      if(!token){
+        const obj=label('','stack '+d.faction);
+        obj.position.copy(p);
+        obj.position.x-=side*9.7;
+        obj.position.z+=1.5;
+        obj.element.onclick=()=>this.onPick(g.node,0);
+        obj.element.oncontextmenu=e=>{e.preventDefault();this.onPick(g.node,2)};
+        this.stacks.add(obj);
+        token={obj,count:0,extra:0};
+        tokens.set(slotKey,token);
+      }
+      if(slot<3){
+        token.obj.element.insertAdjacentHTML('beforeend',`<span title="${d.name}"><img src="/units/${g.type}.webp" alt="${d.name}">${g.next?'›':'×'}${g.n}</span>`);
+      }else token.extra+=g.n;
+      token.count+=g.n;
       model.position.copy(p);
       this.unitLayer.add(model);
       if (g.n > 1) {
@@ -254,16 +431,26 @@ export class MapView {
         this.unitLayer.add(t);
       }
     }
+    for(const {obj,extra} of tokens.values()){
+      if(extra)obj.element.insertAdjacentHTML('beforeend','<small>+'+extra+' more</small>');
+    }
   }
 
   frame(): void {
-    const t = this.clock.getElapsedTime();
+    const now=performance.now();
+    if(!this.dirty && (!this.animated || this.reduceMotion.matches || now-this.lastFrame<40))return;
+    this.lastFrame=now;
+    this.dirty=false;
+    const t = this.reduceMotion.matches?0:now/1000;
+    this.routes.material.scale=1+Math.sin(t*1.5)*.04;
     const pulse = 1 + 0.12 * Math.sin(t * 5);
     for (const a of this.alerts.values()) if (a.visible) a.scale.set(pulse, 1, pulse);
     const tg = this.controls.target;
-    tg.x = THREE.MathUtils.clamp(tg.x, -185, 185);
-    tg.z = THREE.MathUtils.clamp(tg.z, -80, 60);
+    const clampX=THREE.MathUtils.clamp(tg.x,-180,180),clampZ=THREE.MathUtils.clamp(tg.z,-77,65);
+    this.camera.position.x+=clampX-tg.x;this.camera.position.z+=clampZ-tg.z;
+    tg.x=clampX;tg.z=clampZ;
     this.controls.update();
+    this.layout();
     this.renderer.render(this.scene, this.camera);
     this.labels.render(this.scene, this.camera);
   }
@@ -287,6 +474,14 @@ export class ModelPreview {
     this.camera.lookAt(0, 0.7, 0);
   }
 
+  showDistrict(id:string,state:GameState){
+    this.model=district(id,state.nodes[id],true);
+    this.model.position.set(0,.05,0);
+    this.camera.position.set(4,3.7,5);
+    this.camera.lookAt(0,1,0);
+    this.scene.add(this.model);
+  }
+
   show(id: string): void {
     if (this.model) this.scene.remove(this.model);
     this.model = getModel(id);
@@ -297,11 +492,15 @@ export class ModelPreview {
 
   frame(): void {
     if (!this.model) return;
-    this.model.rotation.y += 0.01;
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.model.rotation.y=performance.now()*.00048;
     this.renderer.render(this.scene, this.camera);
   }
 
   dispose(): void {
+    if(this.model instanceof THREE.Mesh){
+      this.model.geometry.dispose();this.model.material.dispose();
+    }
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }

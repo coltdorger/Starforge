@@ -1,6 +1,6 @@
 # Starforge · Chapter 1 art review
 
-**All 34 Chapter 1 unit models are ready for integration.** Earth reads as a present-day military force. The tank wears dusty olive, clay and charcoal paint, with steel blue reserved for recognition markings. The Walker carries its weight on four curved limbs. A violet shell and teal seams define the Elven silhouette from above.
+**All 34 Chapter 1 unit models are integrated.** Earth reads as a present-day military force. The tank wears dusty olive, clay and charcoal paint, with steel blue reserved for recognition markings. The Walker carries its weight on four curved limbs. A violet shell and teal seams define the Elven silhouette from above.
 
 Run `npm ci` and `npm run dev` at the repository root. Open [the review gallery](http://localhost:5173/design/review/) on the port Vite prints. The gallery belongs to the design workspace and runs separately from the playable build. Choose a unit from the faction menu or step through with the previous and next buttons. Drag to orbit, use the wheel to zoom, or focus the canvas and use the arrow and plus/minus keys. Home returns to the default view. **Game map** reproduces the map's light setup. The study sheets use studio lighting and ground shadows.
 
@@ -17,7 +17,7 @@ Run `npm ci` and `npm run dev` at the repository root. Open [the review gallery]
 
 The existing loader picks up all 28 Earth and 6 Elven static models from public/models/final. Each file uses +Y up, +Z forward, a centered footprint and an embedded 1024 × 1024 color atlas with metallic-roughness materials. Ground and naval units sit at Y = 0. Aircraft and the Wyvern fly above the map. The Skimmer has a smaller hover gap. The game preserves these offsets and centers the rotating previews. The tank has 4,920 triangles and the Walker 4,112. The materials use a baked visibility pass to keep recesses readable without real-time shadows.
 
-The interface and regional map are **design samples**. The game uses the original map and an updated production panel with unit filters. The final interface, full world map, GeoJSON and later chapter concepts are separate milestones.
+The regional samples document the original direction. See the [playable world map assets](../public/earth/), [city profiles](../src/data/cities.ts) and [Chapter 1 screens and test results](../docs/CHAPTER_ONE_QA.md) for the integrated game.
 
 ## Reading the mockups
 

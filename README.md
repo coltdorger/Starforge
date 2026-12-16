@@ -2,7 +2,7 @@
 
 An original real-time grand strategy game set in space, played in the browser.
 
-This build is the first playable slice: **Chapter 1, Defense of Earth**. You have 30 days to
+Play **Chapter 1, Defense of Earth**. You have 30 days to
 prepare for an Elven invasion, then you fight to hold six mega cities and take the planet back.
 The Elven are stronger unit for unit but have never fought a modern combined army, and they get
 better the longer the war lasts.
@@ -26,6 +26,8 @@ Then open the address it prints (usually http://localhost:5173).
 
 ## How to play
 
+- Open **3D city** to inspect a district. Use **City buildings** to commission projects. Ordinary cities have two slots and mega cities have three. Naval yards require a coast.
+- Click morale or unity to open the Home Front. Check Operations for live battles and select a battle to see losses.
 - Left-click a territory to select it. Drag to pan, scroll to zoom.
 - Build units in your cities from the left panel. Start research on the right; the technology
   and military trees each research one project at a time.
@@ -45,6 +47,8 @@ Then open the address it prints (usually http://localhost:5173).
   cities fall, or if morale collapses to zero.
 
 The game saves in your browser once per in-game day and when you press Save.
+
+See [Chapter 1 screenshots, campaign tests and balance results](docs/CHAPTER_ONE_QA.md).
 
 ## How the code is organized
 

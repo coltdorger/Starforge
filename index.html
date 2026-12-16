@@ -6,14 +6,22 @@
     <title>Starforge</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/ui/style.css" />
+    <link rel="stylesheet" href="/src/ui/command.css" />
   </head>
   <body>
-    <div id="map"></div>
+    <div id="map" aria-label="Earth campaign map"></div>
+    <nav id="chart" aria-label="Map controls">
+      <button id="world">World</button><select id="jump" aria-label="Find territory"></select>
+      <button id="closer" aria-label="Zoom in">+</button><button id="farther" aria-label="Zoom out">−</button>
+      <button id="brief">Guide</button>
+    </nav>
+    <div id="compass" aria-hidden="true">N<br>▲</div>
+    <div id="overview"><canvas width="440" height="220" aria-label="World overview"></canvas></div>
     <header id="topbar"></header>
     <aside id="left" class="panel"></aside>
     <aside id="right" class="panel"></aside>
-    <div id="toast"></div>
-    <div id="modal"></div>
+    <div id="toast" role="status"></div>
+    <div id="modal" role="dialog" aria-modal="true"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -4,7 +4,7 @@ import { UNITS } from '../src/data/units';
 import { profiles } from '../src/data/cities';
 import { monument } from '../src/data/architecture';
 import { commission, factoryRate, projectBlock } from '../src/game/city';
-import { createGame, incomePerDay, spawn, tick, orderMove, queueBuild, CAPTURE_HOURS, landingDefense } from '../src/game/engine';
+import { destinations, createGame, incomePerDay, spawn, tick, orderMove, queueBuild, CAPTURE_HOURS, landingDefense } from '../src/game/engine';
 
 function arena(){
   const s=createGame(20);
@@ -159,4 +159,37 @@ describe('cities',()=>{
     expect(NODES[port].coastal).toBe(true);
     expect(MEGA_CITIES.length).toBe(6);
   });
+});
+
+it('keeps the Spire damage reduction specific to regular aircraft',()=>{
+  function hit(type:string){
+    const s=arena();
+    spawn(s,type,port);
+    const spire=spawn(s,'spire',port);
+    tick(s);
+    return (UNITS.spire.hp-spire.hp)/UNITS[type].attack.structure;
+  }
+  // Bombers fire at half strength in close combat, ordinary aircraft are resisted.
+  expect(hit('stealth_fighter')).toBeCloseTo(hit('heavy_bomber'));
+  expect(hit('fighter')).toBeCloseTo(hit('heavy_bomber'));
+  const s=arena();
+  spawn(s,'heavy_bomber',city);
+  const spire=spawn(s,'spire',port);
+  tick(s);
+  expect((UNITS.spire.hp-spire.hp)/UNITS.heavy_bomber.attack.structure).toBeCloseTo(hit('heavy_bomber')*2);
+});
+
+it('offers exactly the destinations accepted by movement orders', () => {
+  for (const group of [['infantry'], ['airborne'], ['carrier'], ['radar_station'],
+    ['airborne','carrier'], ['tank','transport'], ['mechanized','airlift'], ['fighter']]) {
+    const s = arena();
+    const units = group.map(type => spawn(s,type,port));
+    const targets = destinations(units);
+    expect(targets.has(port)).toBe(false);
+    for (const n of NODE_LIST) {
+      if (n.id === port) continue;
+      const error = orderMove(s,units.map(u => u.id),n.id);
+      expect(targets.has(n.id),group.join('+')+' to '+n.id).toBe(error === null);
+    }
+  }
 });

@@ -39,3 +39,18 @@ The terrain step fetches elevation data from Mapzen on AWS and physical vectors 
 To regenerate just one file, use `node models.mjs fighter` with the desired unit ID. Rebuild the roster after changing a model. Model-only work does not require the cartography downloads.
 
 To recheck committed outputs only, install this directory's dependencies, run the root development server and use `npm run verify`. The check does not require the terrain downloads. The review gallery itself runs with just the root project dependencies.
+
+## Playable map and portraits
+
+Use PowerShell 7 in this directory with the dependencies above installed. The first two commands download elevation and water data to the local cache. Run the roster task before generating the unit portraits so its rendered views are available.
+
+```powershell
+./terrain.ps1
+./globe.ps1
+node world.mjs
+node districts.mjs
+npm run roster
+node badges.mjs
+```
+
+These files ship in `public/earth` and `public/units`. The 3D districts use the same city profiles and landmark geometry as the panoramas. See the [QA report](../../docs/CHAPTER_ONE_QA.md) for browser tests.

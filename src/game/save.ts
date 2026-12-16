@@ -3,11 +3,12 @@ import type { GameState } from './types';
 
 const KEY = 'starforge.save.v1';
 
-export function saveGame(s: GameState): void {
+export function saveGame(s: GameState): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
+    return true;
   } catch {
-    // Storage can be full or disabled; the game keeps running without saves.
+    return false;
   }
 }
 

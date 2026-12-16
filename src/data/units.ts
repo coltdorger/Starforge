@@ -67,9 +67,9 @@ const LIST: UnitDef[] = [
     { requires: 'mil_cruiser', range: 1 }),
 
   unit('stealth_fighter', 'Stealth Fighter', 'human', 'air', 'air', 'Takes 30% less damage while above half health.',
-    125, .05, [5, 10, 23, 9, 7], 460, [340, 5, 165, 45], 58, 13, { requires: 'mil_helicopter' }),
+    125, .05, [5, 8, 23, 9, 4], 460, [340, 5, 165, 45], 64, 14, { requires: 'mil_helicopter' }),
   unit('heavy_bomber', 'Heavy Bomber', 'human', 'air', 'air', 'Long-range support against Spires and Walkers.',
-    185, .08, [12, 19, 0, 8, 32], 260, [350, 10, 140, 42], 60, 13, { requires: 'mil_rocket_artillery', range: 1 }),
+    185, .08, [12, 19, 0, 8, 32], 260, [330, 10, 125, 40], 54, 12, { requires: 'mil_rocket_artillery', range: 1 }),
   unit('awacs', 'Early Warning Aircraft (AWACS)', 'human', 'air', 'air', 'Adds 24 hours of landing warning here and in neighboring regions.',
     95, 0, [0, 0, 0, 0, 0], 300, [190, 10, 85, 30], 38, 6, { requires: 'mil_fighter' }),
   unit('airlift', 'Airlift', 'human', 'air', 'air', 'Move with up to three land units to fly them across sea zones at airlift speed.',
@@ -87,7 +87,7 @@ const LIST: UnitDef[] = [
   unit('supply_truck', 'Supply Truck', 'human', 'armor', 'land', 'Restores 3 HP per hour to stationary land units in peaceful friendly regions. Does not stack.',
     85, 0, [0, 0, 0, 0, 0], 47, [95, 5, 35, 5], 18, 3, { requires: 'mil_armored' }),
   unit('airborne', 'Airborne Infantry', 'human', 'infantry', 'land', 'Crosses sea zones independently. Must end movement on land.',
-    85, 0, [12, 6, 1, 0, 8], 150, [145, 18, 25, 15], 26, 5, { requires: 'mil_special_forces' }),
+    85, 0, [12, 7, 1, 0, 9], 150, [125, 18, 24, 12], 24, 5, { requires: 'mil_special_forces' }),
   unit('mechanized', 'Mechanized Infantry', 'human', 'infantry', 'land', 'Protected infantry that can keep pace with armored columns.',
     165, .16, [14, 9, 2, 0, 7], 48, [135, 18, 52, 5], 28, 5, { requires: 'mil_armored' }),
   unit('marines', 'Marine Infantry', 'human', 'infantry', 'land', 'Deals 40% extra damage on coasts and another 20% with friendly ships.',
@@ -108,7 +108,7 @@ const LIST: UnitDef[] = [
     200, 0.1, [22, 18, 0, 12, 25], 20, [0, 0, 0, 0], 0, 0, { minStage: 1, range: 1 }),
   unit('wyvern', 'Wyvern', 'elven', 'air', 'air', 'Elven aircraft. Appears late.',
     180, 0.1, [12, 12, 12, 12, 6], 300, [0, 0, 0, 0], 0, 0, { minStage: 2 }),
-  unit('spire', 'Spire', 'elven', 'structure', 'static', 'Landing beacon. Spawns reinforcements and guides new waves until destroyed.',
+  unit('spire', 'Spire', 'elven', 'structure', 'static', 'Spawns reinforcements. Takes half damage from aircraft except heavy bombers.',
     800, 0.3, [6, 6, 4, 0, 0], 0, [0, 0, 0, 0], 0, 0, { minStage: 0 }),
 ];
 

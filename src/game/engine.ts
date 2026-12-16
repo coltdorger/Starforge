@@ -359,6 +359,25 @@ function legCost(rough: boolean, a: string, b: string): number {
   return rough && nb.kind !== 'sea' ? d * TERRAIN[nb.terrain].move : d;
 }
 
+/** Collect all possible endpoints in one pass. Airborne groups may transit water. */
+export function destinations(units: Unit[]): Set<string> {
+  const reached = new Set<string>();
+  if (!units.length) return reached;
+  const group = groupInfo(units);
+  const from = units[0].node;
+  reached.add(from);
+  for (const id of reached) {
+    for (const next of NODES[id].neighbors) {
+      if (edgeOk(group, id, next)) reached.add(next);
+    }
+  }
+  reached.delete(from);
+  if (units.some(u => u.type === 'airborne')) {
+    for (const id of reached) if (NODES[id].kind === 'sea') reached.delete(id);
+  }
+  return reached;
+}
+
 /** Shortest legal route from a territory to the nearest one matching goal. Excludes the start. */
 export function findPath(from: string, g: GroupInfo, goal: (id: string) => boolean): string[] | null {
   const dist = new Map<string, number>([[from, 0]]);
@@ -669,6 +688,9 @@ function fire(
     } else if (stage >= 3) {
       dmg *= 1.15;
     }
+    // Early aircraft operate unopposed, but ordinary fighters still need help
+    // breaking a beacon. Heavy bombers keep their dedicated structure role.
+    if (target.type === 'spire' && ad.class === 'air' && a.type !== 'heavy_bomber') dmg *= .5;
     if (a.type === 'marines' && n.coastal) dmg *= 1.4;
     if (a.type === 'marines' && s.units.some(u => u.node === a.node && UNITS[u.type].domain === 'sea' && u.faction === a.faction)) dmg *= 1.2;
     if (target.type === 'stealth_fighter' && target.hp > td.hp / 2) dmg *= .7;
