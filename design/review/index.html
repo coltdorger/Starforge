@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Starforge • Chapter 1 design review</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--accent:#93d4ff;--sub:#b0c2cf;--line:#354b5e;--panel:#101f2c}
+body{background:#08131e;color:#f2f6f6;font:16px/1.45 system-ui,sans-serif;margin:0}
+main{max-width:2150px;margin:auto}
+header,nav,footer,.tools,.views,.mark{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,nav,footer{padding:0 3vw}
+header{height:78px;justify-content:space-between;border-bottom:1px solid var(--line)}
+.mark{font-size:21px;letter-spacing:.19em;font-weight:800}
+.eyebrow,small,dt{font:600 13px/1.45 'Consolas',monospace;color:var(--sub);letter-spacing:.1em;text-transform:uppercase}
+nav{gap:4px;background:var(--panel);border-bottom:1px solid var(--line)}
+a{color:var(--accent);text-underline-offset:4px}
+nav a,button{color:inherit;font:600 15px/1.4 system-ui,sans-serif;background:transparent;cursor:pointer;padding:12px 18px;border:1px solid transparent;text-decoration:none}
+nav a{padding:16px 19px;border-bottom:3px solid transparent}
+button{padding:9px 12px;border-color:#496074;background:#1c3447}
+nav a:hover,button:hover{background:#294a61;color:white}
+nav a[aria-current=page]{color:var(--accent);background:#21384a;border-bottom-color:var(--accent)}
+button[aria-pressed=true]{background:var(--accent);color:#08131e}
+:focus-visible{outline:3px solid #ffe58a;outline-offset:3px}
+#model{display:grid;grid-template-columns:minmax(0,1fr) 344px;margin:26px 3vw 0;border:1px solid var(--line)}
+#stage{height:clamp(520px,calc(100vh - 237px),980px);position:relative;background:radial-gradient(ellipse at 45% 50%,#344755,#1b2b37 68%,#13212c);overflow:hidden}
+canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+#stage .eyebrow{position:absolute;top:21px;left:25px;pointer-events:none;color:#d2e0eb}
+#stage .corner{position:absolute;bottom:17px;left:24px;font-size:14px;background:#091420cc;padding:6px 10px;pointer-events:none}
+aside{padding:26px 24px;background:var(--panel);border-left:1px solid var(--line)}
+#faction{color:var(--accent)}
+h1{font-size:32px;line-height:1.16;margin:5px 0 14px;font-weight:660;letter-spacing:-.035em}
+p{margin:0 0 16px;color:#c7d4dc}
+dl{border-block:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:1fr 1fr;row-gap:6px;align-items:center}
+dd{margin:0;text-align:right;font:15px Consolas,monospace}
+.views{gap:7px;margin:8px 0 16px}
+.views button{flex:1;white-space:nowrap}
+.links{display:flex;justify-content:space-between;margin:20px 0 0}
+#plate{margin:16px 3vw 0}
+#frame{overflow:auto;max-height:calc(100vh - 230px);text-align:center}
+#frame img{max-width:100%;max-height:calc(100vh - 237px);vertical-align:top}
+#frame.full img{max-width:none;max-height:none}
+.tools{margin-bottom:12px;justify-content:space-between}
+.tools button{padding:5px 15px}
+#plateName{font-size:18px;margin:0}
+footer{justify-content:space-between;margin:16px 0 22px;color:var(--sub);font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:980px){#model{grid-template-columns:1fr}header{height:auto;padding:14px}nav a{font-size:14px;padding:11px 8px}#stage{height:56vh;min-height:330px}.mark{font-size:18px}.eyebrow{font-size:12px}#stage .corner{font-size:12px;left:8px;bottom:6px}aside{border:none}#plate{margin:14px 0}#frame{max-height:80vh}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="mark"><svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0L14 9L23 12L14 14L12 24L10 14L1 12L10 9Z" fill="currentColor"/><path d="M3 9L9 3M15 3L21 9M3 15L9 21M15 21L21 15" stroke="var(--accent)" stroke-width="1.6"/></svg> STARFORGE</div><div class="eyebrow">Chapter 01 &nbsp; / &nbsp; Defense of Earth &nbsp; / &nbsp; Art review</div></header>
+<nav aria-label="Review sheets">
+<a href="#tank">Main Battle Tank</a>
+<a href="#walker">Walker</a>
+<a href="#guide">Style guide</a>
+<a href="#command">London</a>
+<a href="#compact">London · 1366</a>
+<a href="#doctrine">Doctrine</a>
+<a href="#map">Regional map</a>
+</nav>
+<section id="model" aria-label="Model inspection">
+<div id="stage">
+<div class="eyebrow" id="status" aria-live="polite">Loading 3D model</div>
+<div class="corner" id="help">Drag to orbit · Scroll to zoom · Arrow keys to rotate · Home to reset</div>
+</div>
+<aside>
+<div class="eyebrow" id="faction"></div>
+<h1 id="modelName"></h1>
+<p id="summary"></p>
+<dl><dt>Triangles</dt><dd id="tris"></dd><dt>Texture</dt><dd>1,024 × 1,024</dd><dt>Format</dt><dd>GLB 2.0</dd></dl>
+<small>Camera</small>
+<div class="views" id="angles">
+<button data-angle="studio">Three-quarter</button><button data-angle="top">Top</button><button data-angle="side">Side</button>
+</div>
+<small>Lighting</small>
+<div class="views" id="lights"><button data-light="studio">Studio</button><button data-light="game">Game map</button></div>
+<div class="links"><a id="study">View study sheet</a><a id="download" download>Get GLB</a></div>
+</aside>
+</section>
+<section id="plate" hidden>
+<div class="tools"><h1 id="plateName"></h1><button id="scale">Actual size</button></div>
+<div id="frame" tabindex="0" aria-label="Scrollable design sheet"><img id="image" alt=""></div>
+</section>
+<footer><span>Chapter 1 direction samples · The screens and map are static designs.</span><a href="/" target="_blank" rel="noopener">Open playable build ↗</a></footer>
+<noscript><a href="tank.png">Tank</a> · <a href="walker.png">Walker</a> · <a href="../ui/style-guide.png">Style guide</a></noscript>
+</main>
+<script type="module" src="./inspect.mjs"></script>
+</body></html>
