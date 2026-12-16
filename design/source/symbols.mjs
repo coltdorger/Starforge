@@ -2,7 +2,7 @@ import {white,blue,yellow,bg,icon} from './ink.mjs'
 import {NODE_LIST,LINK_LIST,NODES} from '../../src/data/map.ts'
 export const px=32,W=66*px,H=48*px,X=l=>(l+21)*px,Y=l=>(68-l)*px
 export const nodes=NODE_LIST.filter(n=>X(n.lon)>0&&X(n.lon)<W&&Y(n.lat)>0&&Y(n.lat)<H)
-export function symbols(a,scale=1,ox=0,oy=0,size=1,selected=false){
+export function symbols(a,scale=1,ox=0,oy=0,size=1,selected=false,limit=Infinity){
  const {c,circle,line,rect,text,width}=a
  const pos=n=>[(X(n.lon)*scale+ox)/size,(Y(n.lat)*scale+oy)/size]
  c.save();c.scale(size,size)
@@ -15,6 +15,7 @@ export function symbols(a,scale=1,ox=0,oy=0,size=1,selected=false){
  }
  for(let n of nodes){
   const [x,y]=pos(n),mega=n.kind==='mega',sea=n.kind==='sea',region=n.kind==='region'
+  if(x>limit)continue
   const col=mega&&selected?yellow:blue
   let r=mega?30:sea?12:region?9:11
   if(mega){
@@ -36,11 +37,12 @@ export function symbols(a,scale=1,ox=0,oy=0,size=1,selected=false){
   else rect(x-4,y-4,8,8,blue)
   const label=mega?'L O N D O N':n.name,f=mega?'H':sea?'S':'B',fs=mega?24:18
   const lw=width(label,fs,f)+22,ly=y+(mega?63:32)
-  rect(x-lw/2,ly-15,lw,30,'#06131ef2',mega?col:undefined)
-  text(label,x,ly,fs,mega?col:sea?'#a8d8f6':white,f,'center')
+  const cx=Math.min(x,limit-lw/2-24)
+  rect(cx-lw/2,ly-15,lw,30,'#06131ef2',mega?col:undefined)
+  text(label,cx,ly,fs,mega?col:sea?'#a8d8f6':white,f,'center')
   if(!sea){
    const m={plains:'M2 9H22M5 15H19',mountains:'M1 18L9 5L17 18ZM12 10L16 6L23 18H17',forest:'M12 2L4 13H8L3 19H21L16 13H20ZM12 19V23',urban:null,desert:'M1 17Q10 6 17 17M10 11Q15 6 22 16'}[n.terrain]
-   const tx=x+lw/2+11
+   const tx=cx+lw/2+11
    rect(tx-12,ly-15,25,30,'#06131ef2')
    if(m)a.path(m,tx,ly,18,'#e5dbb6',2)
    else icon(a,7,tx,ly,18,'#e5dbb6')
