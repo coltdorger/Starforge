@@ -114,7 +114,17 @@ different. A few links wrap around the map edge (Pacific) and are not drawn at a
 
 Units stand beside their territory, Earth forces on one side and Elven on the other, one model
 per unit type with a count badge (×3). Fixed structures (batteries, Spires) sit on the
-territory itself. Moving units travel along the link toward their destination.
+territory itself. Ground and naval units follow links. Aircraft fly straight across the
+map, wrapping at the Pacific edge. At close and regional zoom, moving aircraft
+bank into their heading, climb, cruise and descend above a ground shadow.
+The renderer interpolates between hourly updates.
+
+Selecting aircraft displays the shortest selected flight range in kilometers.
+A solid turquoise boundary follows the projected spherical circle, including
+at world zoom and near the poles. Cyan rings mark legal land and sea centers.
+Orange indicates combat reach. Mixed selections only mark destinations legal
+for the entire order. Clearing the selection removes the flight overlay.
+A refused flight reports both distance and maximum range in kilometers.
 
 At world zoom the models are specks. Design a **zoomed-out representation**: compact stack
 markers showing faction, rough strength, and whether the stack is moving or fighting.
@@ -124,8 +134,8 @@ markers showing faction, rough strength, and whether the stack is moving or figh
 | State | Trigger |
 |---|---|
 | Selected territory | Left-click |
-| Valid move target | Units are selected and the pointer is over a reachable territory (not implemented yet; design it) |
-| Planned route | After a move order (not implemented yet; design it) |
+| Valid move target | Reachable labels are underlined. Cyan rings indicate flight destinations |
+| Planned route | Dashed gold lines show ordered legs from the selected origin |
 | Landing warning | Revealed 6 to 96 hours ahead depending on research and doctrine |
 | Battle | Both factions present |
 | Capture progress | 0 to 6 hours, shown as a filling ring or similar |

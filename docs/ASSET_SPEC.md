@@ -29,8 +29,19 @@ in the file does not matter, but proportions and orientation do.
 
 ## States and animations
 
-The slice shows one static pose per unit. Name animation clips as below so they can be wired in
-later without re-export. Only `idle` is used today.
+Use the clip names below. The map plays looping `idle` and `move` clips when
+available. A model without a clip keeps its authored pose. Reserve `attack`
+and `destroyed` for combat and removal.
+
+Keep free-flight clips in place with +Z forward. The renderer handles the
+straight route, heading, banking, climb and descent, ground shadow and fighter
+trail. The range circle is a map overlay and never part of the model.
+
+- Fighter and Stealth Fighter `move` animate control surfaces and pulsing
+  emissive exhaust. Hide the exhaust in the parked pose.
+- Helicopter `idle` turns the rotors slowly. The `move` loop spins them faster.
+  The renderer pitches the fuselage nose-down in flight.
+- Wyvern and Sun Weaver `move` beat the wings without an engine trail.
 
 | Clip | Use |
 |---|---|

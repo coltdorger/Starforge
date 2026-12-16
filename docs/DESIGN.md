@@ -55,10 +55,39 @@ least one Spire stands, so destroying Spires early ends the war early.
 
 Each fortification level adds 10% defense. Mega cities add another 10%. The cap is 70%.
 
+### Free flight
+
+Aircraft fly one direct leg to any land or sea center within the selected group's
+shortest flight range. Measure center to center with the great-circle distance on
+a 6,371 km sphere, including across the Pacific seam. The flight lasts distance
+divided by the aircraft's own speed. Arrival resolves on the first hourly tick at
+or after that time. Overflown territories never become stops or trigger combat.
+
+| Aircraft | Flight range (km) |
+|---|---:|
+| Attack Helicopter | 1,800 |
+| Fighter Jet | 5,000 |
+| Stealth Fighter | 6,000 |
+| Heavy Bomber | 8,000 |
+| AWACS | 5,500 |
+| Airlift | 6,500 |
+| Wyvern | 3,600 |
+| Sun Weaver | 2,400 |
+
+The Elven AI sends its winged units to an in-range human mega city first,
+then considers other human holdings. Cruise and nuclear missiles retain link
+movement and local strikes. Flight range is independent of combat reach.
+
+A mixed order must be legal for every unit. Each airlift carries up to three
+ordinary land units at airlift speed. Remaining units follow their own links,
+including ship capacity checks and the existing airborne infantry exception.
+Groups can arrive at different times. The original move record stores the
+destination as a one-element path. Existing saves keep orders already in progress.
+
 ### Navy
 
 - Ships are built in coastal cities and move through sea zones and coastal ports.
-- Transport ships carry 6 land units each. Without them, land units cannot cross a sea zone.
+- Transport ships carry 6 land units each. Ordinary land units need transport ships or airlifts to cross water.
 - Cruisers bombard adjacent coastal territories from the sea.
 - Destroyers protect fleets from aircraft.
 - The Elven have no navy. Their Wyverns and Siege Casters can attack ships once they appear.
