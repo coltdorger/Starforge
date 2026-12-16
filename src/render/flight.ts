@@ -52,7 +52,7 @@ export function flightPose(layer:THREE.Group, model:THREE.Object3D, near:THREE.O
     const rise=smooth(f,0,.2);
     const landing=!mission||mission.order==='rebase'||mission.order==='return';
     const run=smooth(f,.68,1);
-    const lift=(mission?.airborneStart?1:rise)*(landing?smooth(1-f,0,.2):1);
+    const lift=(station||mission?.airborneStart?1:rise)*(landing?smooth(1-f,0,.2):1);
     let roll=-.48*Math.sin(Math.PI*rise)*Math.tanh(turn);
     let yaw=parked+turn*rise;
     let x=(from.lon+dx*f+540)%360-180, z=-from.lat+dz*f;
@@ -92,11 +92,12 @@ const sparkGeometry=new THREE.SphereGeometry(1,16,12);
 const sparkMaterial=new THREE.MeshBasicMaterial({color:0xffdd85});
 const ringGeometry=new THREE.RingGeometry(.95,1,96).rotateX(-Math.PI/2);
 
-export function impact(scene:THREE.Scene,event:NonNullable<GameState['effects']>[number],now:number){
+export function impact(scene:THREE.Scene,event:NonNullable<GameState['effects']>[number],now:number,overview:boolean){
   const group=new THREE.Group(),n=NODES[event.node],large=event.kind==='nuclear';
   const short=event.kind==='intercept' ? .1 : 0;
   group.position.set(n.lon+longitudeDelta(n.lon,event.from.lon)*short,short?4:.6,
     -n.lat+(n.lat-event.from.lat)*short);
+  if(large&&overview)group.scale.setScalar(2.3);
   scene.add(group);
   function part(color:number,geo:THREE.BufferGeometry){
     const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,depthWrite:false,depthTest:false}));
@@ -104,15 +105,18 @@ export function impact(scene:THREE.Scene,event:NonNullable<GameState['effects']>
     group.add(m);
     return m;
   }
-  const flash=part(0xfff2b1,sparkGeometry),ring=part(0xffb644,ringGeometry);
+  const flash=part(0xfff2b1,sparkGeometry),ring=part(0xffcf62,ringGeometry);
+  const core=part(0xff792b,sparkGeometry);
   const cloud=Array.from({length:large?14:0},(_,i)=>part(i%2?0xb37655:0xffab57,sparkGeometry));
   return (time:number)=>{
     const f=Math.min(1,(time-now)/(large?3200:800));
     const radius=large?29:4;
     flash.scale.setScalar(radius*(.2+.55*Math.sin(Math.PI*f)));
-    flash.material.opacity=Math.max(0,1-f*3);
+    flash.material.opacity=Math.max(0,1-f*2);
+    core.scale.setScalar(radius*(.22+.35*Math.sin(Math.PI*f)));
+    core.material.opacity=.72*(1-f);
     ring.scale.setScalar(radius*Math.sqrt(f));
-    ring.material.opacity=1-f;
+    ring.material.opacity=1-f*f;
     cloud.forEach((p,i)=>{
       const r=i<4?0:radius*.23*f,angle=i*2.4;
       p.position.set(r*Math.cos(angle),f*(i<4?i*4:18),r*Math.sin(angle));
@@ -121,7 +125,7 @@ export function impact(scene:THREE.Scene,event:NonNullable<GameState['effects']>
     });
     if(f<1)return true;
     scene.remove(group);
-    for(const mesh of [flash,ring,...cloud])mesh.material.dispose();
+    for(const mesh of [flash,core,ring,...cloud])mesh.material.dispose();
     return false;
   };
 }

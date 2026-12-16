@@ -255,6 +255,7 @@ function showStart(confirmNew = false): void {
 }
 
 function begin(): void {
+  air.cancel();
   const start=state.battles[0]??(state.presidency?'na_ny':'eu_lon');
   toasted=0;
   focusNode(start);

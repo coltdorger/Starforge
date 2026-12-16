@@ -55,9 +55,18 @@ export class MapView {
   private dirty = true;
   private animated = false;
   private poses:Pose[]=[];
+  private flashUntil=0;
   private impacts:ReturnType<typeof impact>[]=[];
   showImpacts(s:GameState){
-    for(const event of s.effects??[])this.impacts.push(impact(this.scene,event,performance.now()));
+    const now=performance.now();
+    for(const event of s.effects??[]){
+      if(event.kind==='nuclear'){
+        this.flashUntil=now+3200;
+        const p=pos(NODES[event.node]).project(this.camera);
+        if(Math.abs(p.x)>.87||Math.abs(p.y)>.87)this.focus(event.node,85);
+      }
+      this.impacts.push(impact(this.scene,event,now,this.isOverview()));
+    }
     this.dirty=true;
   }
   private departures=new WeakMap<object,number>();
@@ -504,6 +513,7 @@ export class MapView {
     this.dirty=false;
     const t = this.reduceMotion.matches?0:now/1000;
     this.impacts=this.impacts.filter(update=>update(now));
+    this.labels.domElement.style.opacity=now<this.flashUntil?'.18':'1';
     for(const pose of this.poses)pose(clock,t);
     this.routes.material.scale=1+Math.sin(t*1.5)*.04;
     const pulse = 1 + 0.12 * Math.sin(t * 5);

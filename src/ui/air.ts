@@ -46,11 +46,16 @@ export class AirSelection {
     const ids=mode!=='nuclear'&&picked.includes(id)?picked:[id];
     const force=s.units.filter(u=>ids.includes(u.id)&&UNITS[u.type].domain==='air');
     if(mode==='recall'){
-      const error=recall(s,ids);
+      const error=recall(s,force.map(u=>u.id));
       if(!error)this.depart(force);
       this.ui.toast(error??'Returning to base');
       return;
     }
+    if(mode==='attack'&&force.some(u=>u.type==='nuclear_missile')){
+      this.ui.toast('Select nuclear payloads separately.');
+      return;
+    }
+    this.target=undefined;
     this.mode=mode;
     this.force=force;
     this.ui.chooseIds(force.map(u=>u.id));
@@ -93,7 +98,7 @@ export class AirSelection {
     const list=present(s,id).filter(u=>!this.force.includes(u)).map(u=>
       `<li>${u.faction==='human'?'Earth':'Elven'} · ${UNITS[u.type].name} #${u.id} · ${Math.ceil(u.hp)} HP</li>`).join('');
     this.ui.showModal(`<h2>${nuclear?'Nuclear strike':'Confirm attack'} · ${n.name}</h2>
-      ${nuclear?`<p class="bad">${cost.label} · ${ns.owner==='human'?'Friendly':ns.owner==='elven'?'Occupied':'Neutral'}</p>
+      ${nuclear?`<p class="bad">${cost.label}${n.kind==='mega'?(ns.owner==='human'?' · Friendly':' · Occupied'):''}</p>
         <p>All units here at impact take 350 damage, structures and Spires 1,000.
         Fort ${ns.fort}, ${ns.queue.length} queued orders, ${ns.facilities?.length??0} facilities and all construction will be lost.</p>
         <ul>${list||'<li>No units currently present</li>'}</ul>
@@ -108,6 +113,7 @@ export class AirSelection {
   }
 
   confirm(s:GameState){
+    if(this.target==='nuclear'&&this.mode==='nuclear'&&document.querySelector<HTMLInputElement>('#authorize')?.value!=='CONFIRM')return;
     const ids=this.force.map(u=>u.id);
     const error=this.mode==='rebase'?orderMove(s,ids,this.dest):orderStrike(s,ids,this.dest,this.target!);
     if(!error)this.depart(this.force);
