@@ -19,8 +19,10 @@ assert(contrast(blue,bg)>4.5)
 assert.deepEqual(Object.keys(badges).sort(),DOCTRINE_LIST.map(o=>o.id).sort())
 assert.deepEqual([...new Set(nodes.map(n=>n.terrain))].sort(),Object.keys(glyphs).sort())
 console.log(nodes.map(n=>n.id).join(' '), '• all 6 terrain classes')
+import {UNIT_LIST,UNITS} from '../../src/data/units.ts'
 const totals={}
-for(const id of ['tank','walker']){
+assert.deepEqual(fs.readdirSync('../../public/models/final').filter(n=>n.endsWith('.glb')).sort(),UNIT_LIST.map(u=>u.id+'.glb').sort())
+for(const {id} of UNIT_LIST){
  const file=fs.readFileSync('../../public/models/final/'+id+'.glb')
  const v=await validator.validateBytes(new Uint8Array(file))
  assert.equal(v.issues.numErrors+v.issues.numWarnings,0)
@@ -30,10 +32,12 @@ for(const id of ['tank','walker']){
  const positions=prim.map(p=>doc.accessors[p.attributes.POSITION])
  const n=positions.reduce((sum,p)=>sum+p.count,0)/3
  totals[id]=n
- assert(n<=5000)
+ assert(n>0&&n<=(['ship','structure'].includes(UNITS[id].class)?8000:5000))
+ const tall=UNITS[id].domain==='air'?.48:id==='skimmer'?.09:0
+ const span=Math.max(...[0,2].map(k=>Math.max(...positions.map(p=>p.max[k]))-Math.min(...positions.map(p=>p.min[k]))))
  for(let axis=0;axis<3;axis++){
    const lo=Math.min(...positions.map(p=>p.min[axis])),hi=Math.max(...positions.map(p=>p.max[axis]))
-   assert(Math.abs(axis===1?lo:hi+lo)<.0001)
+   assert(Math.abs(axis===1?lo-span*tall:hi+lo)<.0001)
  }
  assert.equal(doc.images.length,1)
  assert.equal(doc.images[0].mimeType,'image/png')
@@ -41,24 +45,25 @@ for(const id of ['tank','walker']){
  assert.equal(file.readUInt32BE(start+16),1024)
  assert.equal(file.readUInt32BE(start+20),1024)
  assert(doc.materials.every(m=>m.pbrMetallicRoughness.baseColorTexture.index===0))
- console.log(id,n,'triangles, centered and grounded, one embedded 1024² map, zero validator warnings or errors')
+ console.log(id,n,'triangles, origin verified, one embedded 1024² map, zero validator warnings or errors')
 }
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
  const tab=await browser.newPage({viewport:{width:1366,height:768}})
  const errors=[]
  tab.on('pageerror',e=>errors.push(e.message))
- tab.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('.glb')&&!r.url().endsWith('favicon.ico'))errors.push(r.url())})
+ tab.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.url())})
  const loaded=tab.waitForEvent('console',{predicate:m=>m.text().includes('Starforge: loaded final models')})
  await tab.goto('http://localhost:5173/')
  const message=(await loaded).text()
- for(const id in totals)assert(message.includes(id))
+ for(const id in totals)assert(message.split('for ')[1].split(', ').includes(id))
  console.log(message)
  await tab.goto('http://localhost:5173/design/review/')
- const sheets={guide:[1920,1350],command:[1920,1080],compact:[1366,768],doctrine:[1920,1080],map:[2112,1536]}
+ const sheets={roster:[2222,2758],guide:[1920,1350],command:[1920,1080],compact:[1366,768],doctrine:[1920,1080],map:[2112,1536]}
  for(const id of [...Object.keys(totals),...Object.keys(sheets)]){
    const link='[href="#'+id+'"]'
-   await tab.locator('nav a'+link).click()
+   if(id in totals)await tab.locator('#unit').selectOption(id)
+   else await tab.locator('nav a'+link).click()
    await tab.locator('nav a[aria-current=page]'+link).waitFor()
    if(id in totals){
     await tab.getByText('3D / '+id+'.glb').waitFor()

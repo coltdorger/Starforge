@@ -4,9 +4,10 @@ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swi
 try{
 const p=await browser.newPage({viewport:{width:1366,height:768}})
 p.on('console',m=>{if(m.text().includes('Starforge:'))console.log(m.text())})
+const loaded=p.waitForEvent('console',{predicate:m=>m.text().includes('Starforge: loaded final models')})
 await p.goto('http://localhost:5173/')
 await p.waitForFunction(()=>document.querySelector('#modal button'))
-await p.waitForTimeout(1200)
+await loaded
 for(const id of ['tank','walker']) for(const top of ['hero','top','profile','front','low','rear']){
  const png=await p.evaluate(async({id,top})=>{
   const T=await import('/node_modules/three/build/three.module.js')

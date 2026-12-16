@@ -5,7 +5,8 @@
     "bake": "node models.mjs",
     "proofs": "node proof.mjs && node studio.mjs",
     "plates": "node atlas.mjs && node command.mjs && node doctrine.mjs && node guide.mjs",
-    "verify": "node verify.mjs"
+    "verify": "node verify.mjs",
+    "roster": "node roster.mjs"
   },
   "type": "commonjs",
   "dependencies": {

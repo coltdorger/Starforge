@@ -30,8 +30,12 @@ canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
 canvas:active{cursor:grabbing}
 #stage .eyebrow{position:absolute;top:21px;left:25px;pointer-events:none;color:#d2e0eb}
 #stage .corner{position:absolute;bottom:17px;left:24px;font-size:14px;background:#091420cc;padding:6px 10px;pointer-events:none}
-aside{padding:26px 24px;background:var(--panel);border-left:1px solid var(--line)}
+aside{padding:18px 20px;background:var(--panel);border-left:1px solid var(--line)}
 #faction{color:var(--accent)}
+.pick{display:flex;gap:5px;margin-bottom:15px}
+.pick button{padding:4px 9px;font-size:19px}
+select{background:#172c3e;border:1px solid #587890;color:white;flex:1;min-width:0;padding:6px;font:600 14px system-ui}
+@media(min-width:981px) and (max-height:850px){h1#modelName{font-size:25px}#summary{font-size:15px}aside dl{margin:10px 0;padding:10px 0}aside .views{margin:6px 0 10px}aside .links{margin-top:14px}}
 h1{font-size:32px;line-height:1.16;margin:5px 0 14px;font-weight:660;letter-spacing:-.035em}
 p{margin:0 0 16px;color:#c7d4dc}
 dl{border-block:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:1fr 1fr;row-gap:6px;align-items:center}
@@ -55,8 +59,8 @@ footer{justify-content:space-between;margin:16px 0 22px;color:var(--sub);font-si
 <main>
 <header><div class="mark"><svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0L14 9L23 12L14 14L12 24L10 14L1 12L10 9Z" fill="currentColor"/><path d="M3 9L9 3M15 3L21 9M3 15L9 21M15 21L21 15" stroke="var(--accent)" stroke-width="1.6"/></svg> STARFORGE</div><div class="eyebrow">Chapter 01 &nbsp; / &nbsp; Defense of Earth &nbsp; / &nbsp; Art review</div></header>
 <nav aria-label="Review sheets">
-<a href="#tank">Main Battle Tank</a>
-<a href="#walker">Walker</a>
+<a href="#tank" id="returnModel">3D models</a>
+<a href="#roster">All 19 units</a>
 <a href="#guide">Style guide</a>
 <a href="#command">London</a>
 <a href="#compact">London · 1366</a>
@@ -69,6 +73,7 @@ footer{justify-content:space-between;margin:16px 0 22px;color:var(--sub);font-si
 <div class="corner" id="help">Drag to orbit · Scroll to zoom · Arrow keys to rotate · Home to reset</div>
 </div>
 <aside>
+<div class="pick"><button aria-label="Previous unit" id="previous">‹</button><select id="unit" aria-label="Inspect a unit"></select><button aria-label="Next unit" id="next">›</button></div>
 <div class="eyebrow" id="faction"></div>
 <h1 id="modelName"></h1>
 <p id="summary"></p>
@@ -86,7 +91,7 @@ footer{justify-content:space-between;margin:16px 0 22px;color:var(--sub);font-si
 <div class="tools"><h1 id="plateName"></h1><button id="scale">Actual size</button></div>
 <div id="frame" tabindex="0" aria-label="Scrollable design sheet"><img id="image" alt=""></div>
 </section>
-<footer><span>Chapter 1 direction samples · The screens and map are static designs.</span><a href="/" target="_blank" rel="noopener">Open playable build ↗</a></footer>
+<footer><span>Chapter 1 · 19 static models · The screens and map are static designs.</span><a href="/" target="_blank" rel="noopener">Open playable build ↗</a></footer>
 <noscript><a href="tank.png">Tank</a> · <a href="walker.png">Walker</a> · <a href="../ui/style-guide.png">Style guide</a></noscript>
 </main>
 <script type="module" src="./inspect.mjs"></script>
