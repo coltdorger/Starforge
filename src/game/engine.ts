@@ -6,6 +6,7 @@ import { LAND_NODES, MEGA_CITIES, NODES, NODE_LIST, distKm, type MapNode } from 
 import { FORT_DEFENSE_PER_LEVEL, MAX_DEFENSE, MEGA_DEFENSE, TERRAIN } from '../data/terrain';
 import { TECHS, TECH_LIST } from '../data/tech';
 import { UNITS } from '../data/units';
+import { facilities, factoryRate } from './city';
 import { addLog, pick, rand } from './core';
 import {
   START_MORALE, START_UNITY, getMods, moraleCombat, moraleEconomy, newWeek, onCapture, onEnd, onGameStart,
@@ -151,7 +152,7 @@ export function incomePerDay(s: GameState): Resources {
     if (s.nodes[n.id].owner !== 'human') continue;
     const y = nodeYield(n);
     r.credits += y.credits; r.manpower += y.manpower; r.materials += y.materials;
-    r.energy += y.energy; r.research += y.research;
+    r.energy += y.energy; r.research += y.research + (s.nodes[n.id].facilities?.includes('lab') ? 6 : 0);
   }
   if (hasTech(s, 'civil_mobilization')) r.manpower *= 1.25;
   if (hasTech(s, 'industrial_surge')) r.materials *= 1.25;
@@ -296,9 +297,15 @@ function production(s: GameState): void {
       ns.fort++;
       addLog(s, `${n.name} fortified to level ${ns.fort}.`, 'good');
     }
+    if (ns.project && --ns.project.left === 0) {
+      const {id} = ns.project;
+      (ns.facilities ??= []).push(id);
+      delete ns.project;
+      addLog(s, `${facilities[id].name} opened in ${n.name}.`, 'good');
+    }
     const item = ns.queue[0];
     if (!item) continue;
-    item.remaining -= (n.kind === 'mega' ? 2 : 1) * speed;
+    item.remaining -= factoryRate(s,n.id,item.type) * (n.kind === 'mega' ? 2 : 1) * speed;
     if (item.remaining <= 0) {
       ns.queue.shift();
       spawn(s, item.type, n.id);
@@ -409,7 +416,10 @@ function movement(s: GameState): void {
   for (const u of s.units) {
     const m = u.move;
     if (!m) continue;
-    m.progress += m.speed;
+    // Friendly roads accelerate redeployment without changing cross-border combat speed.
+    const road = u.faction === 'human' && m.rough && s.nodes[u.node].owner === 'human'
+      && s.nodes[m.path[0]].owner === 'human' && !s.battles.includes(u.node);
+    m.progress += m.speed * (road ? 1.8 : 1);
     while (m.path.length) {
       const leg = legCost(m.rough, u.node, m.path[0]);
       if (m.progress < leg) break;
@@ -508,6 +518,12 @@ function invasion(s: GameState): void {
     addLog(s, 'The Elven fleet is in orbit. The invasion has begun.', 'bad');
   }
   const spires = s.units.some((u) => u.type === 'spire');
+  // A reinforcement wave commits in its final 72 hours.
+  if (s.wavesSent && !spires && s.waveScheduled && s.nextWaveHour - s.hour > 72) {
+    s.landings = [];
+    s.waveScheduled = false;
+    addLog(s, 'The last Spire fell. Incoming reinforcements have lost their beacon.', 'good');
+  }
   if (!s.waveScheduled && s.hour >= s.nextWaveHour - WAVE_NOTICE && (s.wavesSent === 0 || spires)) {
     scheduleWave(s);
     s.waveScheduled = true;
@@ -517,13 +533,28 @@ function invasion(s: GameState): void {
     s.nextWaveHour += WAVE_INTERVAL;
   }
 
+  let slots = Math.max(0, ELVEN_UNIT_CAP - s.units.filter(u => u.faction === 'elven').length);
   const due = s.landings.filter((l) => l.hour <= s.hour);
   s.landings = s.landings.filter((l) => l.hour > s.hour);
   for (const l of due) {
+    const beacon = unitsIn(s, l.node, 'elven').some(u => u.type === 'spire');
+    // Reuse idle reserves once the board is full so an isolated island cannot
+    // stall the campaign indefinitely. Never remove a beacon or active defender.
+    const deficit = l.units.length + Number(!beacon) - slots;
+    if (deficit > 0) {
+      const reserves = s.units.filter(u => u.faction === 'elven' && u.type !== 'spire' &&
+        s.nodes[u.node].owner === 'elven' && !s.battles.includes(u.node) &&
+        !u.move && u.node !== l.node && !s.units.some(v => v.node === u.node && v.faction === 'human')).slice(0, deficit);
+      s.units = s.units.filter(u => !reserves.includes(u));
+      slots += reserves.length;
+    }
+    if (slots <= (beacon ? 0 : 1)) continue;
     const shield = landingDefense(s, l.node);
     let landed = 0;
     for (const type of l.units) {
+      if (slots <= (beacon ? 0 : 1)) break;
       if (rand(s) < shield) continue;
+      slots--;
       spawn(s, type, l.node);
       landed++;
     }
@@ -533,7 +564,7 @@ function invasion(s: GameState): void {
       onLandingRepelled(s);
       continue;
     }
-    if (!unitsIn(s, l.node, 'elven').some((u) => u.type === 'spire')) spawn(s, 'spire', l.node);
+    if (!beacon) { spawn(s, 'spire', l.node); slots--; }
     const lost = l.units.length - landed;
     addLog(s, `Elven forces landed at ${name}${lost ? ` (${lost} shot down on approach)` : ''}.`, 'bad');
   }
@@ -552,6 +583,7 @@ function invasion(s: GameState): void {
     if (stage >= 1 && rand(s) < 0.15) type = 'siege_caster';
     if (stage >= 2 && rand(s) < 0.15) type = 'wyvern';
     spawn(s, type, sp.node);
+    if (--slots <= 0) break;
   }
 }
 
@@ -568,7 +600,7 @@ function elvenAI(s: GameState): void {
     byNode.get(u.node)!.push(u);
   }
   for (const [node, all] of byNode) {
-    if (s.units.some((u) => u.node === node && u.faction === 'human')) continue;
+    if (s.units.some(u => u.node === node && u.faction === 'human' && isHolder(u))) continue;
     let movers = all.filter((u) => UNITS[u.type].domain !== 'static' && !u.move);
     if (all.some((u) => u.type === 'spire')) {
       const guard = movers.find((u) => u.type === 'warrior');
@@ -611,6 +643,7 @@ function fire(
   const terrain = TERRAIN[n.terrain];
   const cover = defenseBonus(s, node);
   const human = humanAttackMods(s);
+  const escort = attackers.some(u => UNITS[u.type].class === 'infantry') && attackers.some(u => UNITS[u.type].class === 'armor' && UNITS[u.type].attack.infantry > 0);
   for (const a of attackers) {
     const ad = UNITS[a.type];
     const targets = defenders.filter((t) => attackValue(s, a, UNITS[t.type].class, stage) > 0);
@@ -629,6 +662,7 @@ function fire(
     let dmg = attackValue(s, a, td.class, stage) * (0.5 + 0.5 * (a.hp / ad.hp)) * scale;
     dmg *= terrain.attack[ad.class] ?? 1;
     if (a.faction === 'human') {
+      if (escort && isGround(a)) dmg *= 1.15;
       if (s.shortage) dmg *= 0.75;
       if (hasTech(s, 'salvage_analysis')) dmg *= 1.1;
       dmg *= human.all * (human.byClass[ad.class] ?? 1) * (ad.range === 1 ? human.ranged : 1);
@@ -636,7 +670,8 @@ function fire(
       dmg *= 1.15;
     }
     if (a.type === 'marines' && n.coastal) dmg *= 1.4;
-    if (target.type === 'stealth_fighter' && target.hp > td.hp / 2) dmg *= .5;
+    if (a.type === 'marines' && s.units.some(u => u.node === a.node && UNITS[u.type].domain === 'sea' && u.faction === a.faction)) dmg *= 1.2;
+    if (target.type === 'stealth_fighter' && target.hp > td.hp / 2) dmg *= .7;
     if (target.type === 'submarine' && n.kind === 'sea') dmg *= .5;
     dmg *= 1 - td.armor;
     if (target.faction === s.nodes[node].owner && isHolder(target)) dmg *= 1 - cover;
@@ -668,12 +703,19 @@ function combat(s: GameState): void {
     const enemy = side === 'human' ? 'elven' : 'human';
     const ranged = sides[side].filter((u) => UNITS[u.type].range === 1 && !u.move);
     if (!ranged.length) continue;
-    let best: Unit[] | null = null, bestNode = '';
-    for (const nb of NODES[node].neighbors) {
-      const there = byNode.get(nb)?.[enemy] ?? [];
-      if (there.length > (best?.length ?? 0)) { best = there; bestNode = nb; }
+    // A larger group of ineligible targets must not suppress support for another neighbor.
+    const missions = new Map<string,Unit[]>();
+    for (const u of ranged) {
+      let score = 0, dest = '';
+      for (const nb of NODES[node].neighbors) {
+        const count = byNode.get(nb)?.[enemy].filter(t => attackValue(s,u,UNITS[t.type].class,stage)>0).length ?? 0;
+        if (count > score) { score=count; dest=nb; }
+      }
+      if (!dest) continue;
+      if (!missions.has(dest)) missions.set(dest,[]);
+      missions.get(dest)!.push(u);
     }
-    if (best) fire(s, ranged, best, bestNode, 1, stage, damage);
+    for (const [dest,group] of missions) fire(s,group,byNode.get(dest)![enemy],dest,1,stage,damage);
   }
 
   for (const nid of battles) {
@@ -686,6 +728,14 @@ function combat(s: GameState): void {
   for (const u of s.units) {
     const d = damage.get(u.id);
     if (!d) continue;
+    const reports = s.engagements ??= {};
+    let report = reports[u.node];
+    if (!report || report.hour < s.hour-1) {
+      report = reports[u.node] = {hour:s.hour,started:s.hour,human:0,elven:0,humanLoss:0,elvenLoss:0};
+    }
+    report.hour = s.hour;
+    report[u.faction] += Math.min(u.hp,d);
+    if (u.hp <= d) report[u.faction === 'human' ? 'humanLoss' : 'elvenLoss']++;
     u.hp -= d;
     if (u.hp > 0) continue;
     if (u.faction === 'human') humanDead++; else elvenDead++;
@@ -731,10 +781,16 @@ function resupply(s: GameState): void {
     if (u.type === 'carrier') decks.add(u.node);
   }
   for (const u of s.units) {
-    if (u.move || u.faction !== 'human') continue;
+    if (u.move || u.faction !== 'human' || s.engagements?.[u.node]?.hour === s.hour) continue;
     const d = UNITS[u.type];
     if (u.hp >= d.hp) continue;
-    if (d.domain === 'land' && depots.has(u.node)) u.hp = Math.min(d.hp, u.hp + 2);
+    const ns = s.nodes[u.node];
+    const active = ns.owner === 'human' && !ns.strike && !s.battles.includes(u.node) && ns.facilities;
+    if (d.domain === 'land') {
+      const repair = active && active.includes('hospital') ? 5 : depots.has(u.node) ? 3 : 0;
+      u.hp = Math.min(d.hp,u.hp + repair);
+    }
+    if (d.domain === 'sea' && active && active.includes('dock')) u.hp = Math.min(d.hp,u.hp + 4);
     if (d.domain === 'air' && !u.type.endsWith('_missile') && decks.has(u.node)) u.hp = Math.min(d.hp, u.hp + 5);
   }
 }
@@ -759,6 +815,7 @@ function capture(s: GameState): void {
     ns.owner = invader;
     ns.capture = 0;
     ns.queue = [];
+    delete ns.project;
     ns.fortHours = 0;
     ns.fort = Math.floor(ns.fort / 2);
     onCapture(s, n.id, invader);

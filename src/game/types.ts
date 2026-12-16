@@ -75,6 +75,8 @@ export interface Unit {
 export interface NodeState {
   owner: Owner;
   fort: number;
+  facilities?: string[];
+  project?: { id: string; left: number };
   /** Hours left on a fortification being built, 0 if none. */
   fortHours: number;
   /** Hours an invader has held the territory unopposed. */
@@ -149,6 +151,7 @@ export interface GameState {
   nextWaveHour: number;
   spiresDestroyed: number;
   battles: string[];
+  engagements?: Record<string,{hour:number; started:number; human:number; elven:number; humanLoss:number; elvenLoss:number}>;
   log: LogEntry[];
 
   /** Public will to keep fighting, 0 to 100. At 0 the governments capitulate. */

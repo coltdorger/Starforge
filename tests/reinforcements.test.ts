@@ -82,14 +82,14 @@ describe('Earth reinforcements', () => {
     spawn(s, 'supply_truck', port);
     spawn(s, 'supply_truck', port);
     tick(s);
-    expect(tank.hp).toBe(62);
+    expect(tank.hp).toBe(63);
     expect(jet.hp).toBe(UNITS.stealth_fighter.hp - 3);
     spawn(s, 'carrier', port);
     tick(s);
     expect(jet.hp).toBe(UNITS.stealth_fighter.hp);
     spawn(s, 'walker', port);
     tick(s);
-    expect(tank.hp).toBeLessThanOrEqual(64);
+    expect(tank.hp).toBeLessThanOrEqual(66);
   });
 
   it('requires explicit single-use orders, applies morale cost and records the Spire once', () => {
