@@ -1,0 +1,182 @@
+import { expect, it } from 'vitest';
+import { NODES,distKm } from '../src/data/map';
+import { UNITS } from '../src/data/units';
+import { combatRadius, recall, SERVICE, RESERVE } from '../src/game/air';
+import { autoReserve, buildBlock, createUnifiedGame, fortCost, manageForts, orderMove, remainingHours, spawn, tick } from '../src/game/engine';
+import { FALLOUT_HOURS, interception, nuclearCost, orderStrike, targets } from '../src/game/strikes';
+import type { GameState } from '../src/game/types';
+
+function game(){
+  const s=createUnifiedGame(1);
+  s.units=[];
+  s.policy='manual';
+  s.nextEventHour=1000;
+  return s;
+}
+function run(s:GameState,hours:number){
+  for(let i=0;i<hours;i++)tick(s);
+}
+const home='eu_ber',away='eu_rom';
+
+it('patrols an unlinked region, burns distance and loiter fuel, returns and services',()=>{
+  const s=game(),u=spawn(s,'fighter',home);
+  s.nodes[away].owner='elven';
+  const full=u.fuel!,km=distKm(home,away),hours=Math.ceil(km/UNITS.fighter.speed);
+  expect(NODES[home].neighbors).not.toContain(away);
+  expect(orderMove(s,[u.id],away)).toBeNull();
+  expect(remainingHours(s,u)).toBe(hours);
+  run(s,hours);
+  expect(u.mission?.order).toBe('station');
+  expect(u.fuel).toBeCloseTo(full-km);
+  tick(s);
+  expect(u.fuel).toBeCloseTo(full-km-100);
+  for(let i=0;i<120&&u.mission;i++)tick(s);
+  expect(u.node).toBe(home);
+  expect(u.fuel).toBeCloseTo(RESERVE);
+  expect(u.mission).toBeUndefined();
+  run(s,SERVICE);
+  expect(u.fuel).toBeCloseTo(full);
+});
+
+it('distinguishes patrol and rebase limits and explains when refuelling helps',()=>{
+  const s=game(),u=spawn(s,'helicopter',home),enemy=spawn(s,'walker','eu_mad');
+  s.nodes.eu_mad.owner='elven';
+  expect(distKm(home,'eu_mad')).toBeGreaterThan(combatRadius(u.fuel!));
+  expect(orderMove(s,[u.id],'eu_mad')).toMatch(/1800 km.*will not help/);
+  expect(orderStrike(s,[u.id],'eu_mad',enemy.id)).toMatch(/1800 km/);
+  expect(orderMove(s,[u.id],'as_tok')).toMatch(/3800 km/);
+  u.fuel=600;
+  expect(orderMove(s,[u.id],away)).toMatch(/Refuelling will put/);
+  expect(u.mission).toBeUndefined();
+});
+
+it('services parked aircraft only, at half speed during a strike',()=>{
+  const s=game(),u=spawn(s,'fighter',home);
+  u.fuel=u.ordnance=0;
+  s.nodes[home].strike=6;
+  run(s,6);
+  expect(u.fuel).toBeCloseTo(5100);
+  expect(u.ordnance).toBeCloseTo(1);
+  run(s,3);
+  expect(u.ordnance).toBeCloseTo(2);
+  expect(u.fuel).toBeCloseTo(10200);
+});
+
+it('rebases to a carrier and diverts when home falls, losing parked aircraft',()=>{
+  const s=game(),u=spawn(s,'fighter',home);
+  spawn(s,'carrier','sz_nsea');
+  orderMove(s,[u.id],'sz_nsea');
+  run(s,remainingHours(s,u));
+  expect(u.home).toBe('sz_nsea');
+  const parked=spawn(s,'helicopter',home),patrol=spawn(s,'fighter',home);
+  s.nodes[away].owner='elven';
+  orderMove(s,[patrol.id],away);
+  run(s,remainingHours(s,patrol));
+  s.nodes[home].owner='elven';
+  tick(s);
+  expect(s.units).not.toContain(parked);
+  expect(patrol.home).toBe('eu_par');
+  expect(patrol.move?.path).toEqual(['eu_par']);
+});
+
+it('recalls from partway through a leg without teleporting and reports fuel losses',()=>{
+  const s=game(),u=spawn(s,'fighter',home);
+  orderMove(s,[u.id],'sz_natl');
+  tick(s);
+  expect(recall(s,[u.id])).toBeNull();
+  expect(u.mission!.distance).toBeGreaterThan(300);
+  u.fuel=1;
+  tick(s);
+  expect(s.units).not.toContain(u);
+  expect(s.log.at(-1)?.msg).toMatch(/fuel/);
+  expect(s.news.at(-1)?.headline).toBe('AIRCRAFT LOST');
+});
+
+it('focuses one attack on one unit, wastes excess and returns under defensive fire',()=>{
+  const s=game(),jet=spawn(s,'fighter',home),one=spawn(s,'warrior',away),two=spawn(s,'warrior',away);
+  spawn(s,'spire',away);
+  one.hp=1;
+  expect(targets(s,away,[jet])[0].count).toBe(2);
+  expect(orderStrike(s,[jet.id],away,one.id)).toBeNull();
+  run(s,remainingHours(s,jet));
+  expect(s.units).not.toContain(one);
+  expect(two.hp).toBe(UNITS.warrior.hp);
+  expect(jet.hp).toBeLessThan(UNITS.fighter.hp);
+  expect(jet.mission?.order).toBe('return');
+  expect(jet.ordnance).toBe(1);
+});
+
+it('launches a cruise missile only by strike order and consumes it even on interception',()=>{
+  for(const defended of [false,true]){
+    const s=game(),m=spawn(s,'cruise_missile',home),victim=spawn(s,'walker',away);
+    if(defended)for(let i=0;i<20;i++)spawn(s,'spire',away);
+    expect(interception(s,away,0)).toBe(defended ? .75 : 0);
+    expect(orderMove(s,[m.id],away)).toMatch(/Attack/);
+    expect(orderStrike(s,[m.id],away,victim.id)).toBeNull();
+    run(s,remainingHours(s,m));
+    expect(s.units).not.toContain(m);
+    expect(victim.hp).toBe(UNITS.walker.hp-(defended?0:180));
+    expect(s.effects?.[0].kind).toBe(defended?'intercept':'impact');
+  }
+});
+
+it('charges a larger price for a mega city, destroys infrastructure and expires fallout',()=>{
+  const s=game(),m=spawn(s,'nuclear_missile',home),ns=s.nodes[home];
+  const ally=spawn(s,'carrier',home),enemy=spawn(s,'walker',home);
+  ns.fort=2;ns.facilities=['lab'];ns.queue=[{type:'tank',remaining:50}];
+  expect(nuclearCost(s,'eu_lon').morale).toBeGreaterThan(nuclearCost(s,home).morale);
+  s.morale=32;
+  expect(orderStrike(s,[m.id],home,'nuclear')).toMatch(/morale/);
+  s.morale=60;
+  expect(orderStrike(s,[m.id],home,'nuclear')).toBeNull();
+  tick(s);
+  expect(s.morale).toBeCloseTo(28,0);
+  expect(s.unity).toBeCloseTo(26,0);
+  expect(ns.fort).toBe(0);
+  expect(ns.facilities).toEqual([]);
+  expect(ns.queue).toEqual([]);
+  expect(ally.hp).toBeLessThan(150);
+  expect(enemy.hp).toBeLessThan(160);
+  expect(ns.fallout).toBe(FALLOUT_HOURS);
+  expect(buildBlock(s,home,'infantry')).toMatch(/fallout/);
+  expect(s.escalation).toBe(10);
+  run(s,FALLOUT_HOURS-1);
+  expect(ns.fallout).toBe(1);
+  tick(s);
+  expect(ns.fallout).toBe(0);
+});
+
+it('allows a researched bomber one nuclear payload and reuses the return rules',()=>{
+  const s=game(),b=spawn(s,'heavy_bomber',home);
+  expect(orderStrike(s,[b.id],away,'nuclear')).toBeTruthy();
+  s.techs.mil_orbital_battery=true;
+  expect(orderStrike(s,[b.id],away,'nuclear')).toBeNull();
+  run(s,remainingHours(s,b));
+  expect(b.ordnance).toBe(0);
+  expect(b.mission?.order).toBe('return');
+  expect(s.effects?.[0].kind).toBe('nuclear');
+});
+
+it('uses the production reserve, priority, exclusions, research cap and global off switch',()=>{
+  const s=game();
+  s.techs.fortifications_1=true;
+  s.landings=[{hour:1,node:away,units:[]}];
+  s.nodes.eu_lon.excludeFort=true;
+  const cost=fortCost(s);
+  s.resources.credits=autoReserve.credits+cost.credits;
+  s.resources.materials=autoReserve.materials+cost.materials;
+  manageForts(s);
+  expect(s.nodes[away].fortHours).toBe(cost.hours);
+  expect(s.resources.credits).toBe(autoReserve.credits);
+  expect(s.resources.materials).toBe(autoReserve.materials);
+  s.autoFortify=false;
+  run(s,24);
+  expect(s.nodes[away].fort).toBe(0);
+  s.autoFortify=true;s.landings=[];
+  s.nodes[home].fort=2;
+  run(s,24);
+  expect(s.nodes[away].fort).toBe(1);
+  expect(s.nodes[home].fortHours).toBe(0);
+  expect(s.nodes.eu_lon.fortHours).toBe(0);
+  expect(Object.values(s.nodes).filter(n=>n.fortHours).length).toBeLessThanOrEqual(2);
+});
