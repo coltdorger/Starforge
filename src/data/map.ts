@@ -263,11 +263,15 @@ export function distKm(a: string, b: string): number {
   let d = distCache.get(key);
   if (d === undefined) {
     const A = NODES[a], B = NODES[b];
-    const rad = Math.PI / 180;
-    const dLat = (B.lat - A.lat) * rad, dLon = (B.lon - A.lon) * rad;
-    const h = Math.sin(dLat / 2) ** 2 + Math.cos(A.lat * rad) * Math.cos(B.lat * rad) * Math.sin(dLon / 2) ** 2;
-    d = EARTH_RADIUS_KM * 2 * Math.asin(Math.sqrt(h));
+    d = distanceBetween(A,B);
     distCache.set(key, d);
   }
   return d;
+}
+
+export function distanceBetween(A:Pick<MapNode,'lat'|'lon'>,B:Pick<MapNode,'lat'|'lon'>){
+  const rad=Math.PI/180;
+  const dLat=(B.lat-A.lat)*rad,dLon=(B.lon-A.lon)*rad;
+  const h=Math.sin(dLat/2)**2+Math.cos(A.lat*rad)*Math.cos(B.lat*rad)*Math.sin(dLon/2)**2;
+  return EARTH_RADIUS_KM*2*Math.asin(Math.sqrt(Math.min(1,h)));
 }

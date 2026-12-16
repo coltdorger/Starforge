@@ -3,6 +3,7 @@
 // advances one in-game hour per tick().
 
 import { efficiency,travelSpeed,flightRange } from './formations';
+import { advanceAir, airBlock, base, checkBases, inTransit, launch, missile, reachError } from './air';
 import { contactTick } from './contact';
 import { blocs, commandsUnit, entitled, governs, influencePerDay, inaugurate } from './presidency';
 import { opening, commandRegions } from '../data/forces';
@@ -52,6 +53,11 @@ export function unitsIn(s: GameState, node: string, faction?: Faction): Unit[] {
 export function spawn(s: GameState, type: string, node: string): Unit {
   const def = UNITS[type];
   const u: Unit = { id: s.nextUnitId++, type, faction: def.faction, hp: def.hp, node };
+  if(def.flightRangeKm){
+    u.home=node;
+    u.fuel=def.flightRangeKm;
+    u.ordnance=def.sorties;
+  }
   s.units.push(u);
   return u;
 }
@@ -515,15 +521,19 @@ function splitMovement(units:Unit[]) {
 }
 
 /** Collect all possible endpoints in one pass. Airborne groups may transit water. */
-export function destinations(units: Unit[]): Set<string> {
+export function destinations(units: Unit[],s?:GameState): Set<string> {
   const reached = new Set<string>();
-  if (!units.length) return reached;
+  if (!units.length||units.some(missile)) return reached;
   const from = units[0].node;
   const radius=flightRange(units);
   if(radius){
-    const {linked}=splitMovement(units);
-    const targets=linked.length ? destinations(linked) : new Set(NODE_LIST.map(n=>n.id));
-    for(const id of targets)if(id===from||distKm(from,id)>radius)targets.delete(id);
+    const {linked,aircraft,carried}=splitMovement(units);
+    const targets=linked.length ? destinations(linked,s) : new Set(NODE_LIST.map(n=>n.id));
+    for(const id of targets){
+      const rebase=s?base(s,id,units[0].faction):['city','mega'].includes(NODES[id].kind);
+      if(id===from||carried.length&&!rebase||aircraft.some(u=>s?
+        airBlock(s,u,id,rebase?'rebase':'patrol'):reachError(u,id,rebase)))targets.delete(id);
+    }
     return targets;
   }
   const group = groupInfo(units);
@@ -570,24 +580,23 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   if(faction==='human'&&units.some(u=>!commandsUnit(s,u)))return 'Independent command. Negotiate an agreement first.';
   const from = units[0].node;
   if (units.some((u) => u.node !== from)) return 'Units must start in the same territory.';
+  if(units.some(missile))return 'Missiles require an Attack order.';
   if (from === dest) return null;
   const radius=flightRange(units);
   if(radius){
-    const distance=distKm(from,dest);
     const {aircraft,carried,linked}=splitMovement(units);
-    if(distance>radius){
-      const g=groupInfo(linked);
-      const warning=NODES[dest].kind==='sea' && g.land>g.cargo ? ' More transport capacity is also needed.' : '';
-      return `Destination is ${Math.ceil(distance)} km away. Flight range is ${radius} km.`+warning;
+    const order=base(s,dest,faction)?'rebase':'patrol';
+    if(carried.length&&order!=='rebase')return 'Airlift transport requires a friendly base.';
+    for(const u of aircraft){
+      const error=airBlock(s,u,dest,order);
+      if(error)return error;
     }
     if(linked.length){
       const error=orderMove(s,linked.map(u=>u.id),dest,faction);
       if(error)return error;
     }
-    for(const u of [...aircraft,...carried]){
-      const speed=UNITS[u.type].flightRangeKm ? UNITS[u.type].speed : UNITS.airlift.speed;
-      u.move={path:[dest],progress:0,speed,rough:false};
-    }
+    for(const u of aircraft)launch(u,dest,order);
+    for(const u of carried)u.move={path:[dest],progress:0,speed:UNITS.airlift.speed,rough:false};
     return null;
   }
   if (NODES[dest].kind === 'sea' && units.some(u => u.type === 'airborne')) return 'Airborne infantry must land on land.';
@@ -610,7 +619,7 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
 export function previewMove(s:GameState, ids:number[], dest:string) {
   const units=s.units.filter(u=>ids.includes(u.id)).map(u=>({...u}));
   if(units[0]?.node===dest)return {error:'Choose another territory'};
-  const error=orderMove({...s,units},ids,dest);
+  const error=orderMove({...s,units:[...units,...s.units.filter(u=>!ids.includes(u.id))]},ids,dest);
   if(error)return {error};
   const last=units.reduce((a,b)=>remainingHours(s,a)>=remainingHours(s,b)?a:b);
   return {hours:remainingHours(s,last),path:last.move!.path};
@@ -622,7 +631,7 @@ export function remainingHours(s:GameState,u:Unit){
   let hours=0,progress=m.progress,at=u.node;
   for(const next of m.path){
     const road=m.rough && s.nodes[at].owner==='human' && s.nodes[next].owner==='human' && !s.battles.includes(at);
-    const speed=m.speed*(road?1.8:1), cost=legCost(m.rough,at,next);
+    const speed=m.speed*(road?1.8:1), cost=u.mission?.distance??legCost(m.rough,at,next);
     const duration=Math.max(0,Math.ceil((cost-progress)/speed));
     hours+=duration;
     progress+=duration*speed-cost;
@@ -634,13 +643,13 @@ export function remainingHours(s:GameState,u:Unit){
 /** 0 to 1 progress of a moving unit along its current leg (for drawing). */
 export function moveFraction(u: Unit): number {
   if (!u.move || !u.move.path.length) return 0;
-  return Math.min(1, u.move.progress / legCost(u.move.rough, u.node, u.move.path[0]));
+  return Math.min(1,u.move.progress/((u.mission?.distance??legCost(u.move.rough,u.node,u.move.path[0]))||1));
 }
 
 function movement(s: GameState): void {
   for (const u of s.units) {
     const m = u.move;
-    if (!m) continue;
+    if (!m||u.mission) continue;
     // Friendly roads accelerate redeployment without changing cross-border combat speed.
     const road = u.faction === 'human' && m.rough && s.nodes[u.node].owner === 'human'
       && s.nodes[m.path[0]].owner === 'human' && !s.battles.includes(u.node);
@@ -870,7 +879,7 @@ function invasion(s: GameState): void {
 function elvenAI(s: GameState): void {
   const byNode = new Map<string, Unit[]>();
   for (const u of s.units) {
-    if (u.faction !== 'elven') continue;
+    if (u.faction !== 'elven'||u.mission) continue;
     if (!byNode.has(u.node)) byNode.set(u.node, []);
     byNode.get(u.node)!.push(u);
   }
@@ -881,16 +890,16 @@ function elvenAI(s: GameState): void {
       const guard = movers.find((u) => u.type === 'warrior');
       movers = movers.filter((u) => u !== guard);
     }
-    if (movers.length < 3) continue;
+    const groundReady=movers.length>=3;
     const {aircraft,linked}=splitMovement(movers);
     if(aircraft.length){
-      const targets=[...destinations(aircraft)].filter(id=>s.nodes[id].owner==='human');
+      const targets=[...destinations(aircraft,s)].filter(id=>s.nodes[id].owner==='human');
       targets.sort((a,b)=>Number(NODES[b].kind==='mega')-Number(NODES[a].kind==='mega')
         || distKm(node,a)-distKm(node,b));
       if(targets.length)orderMove(s,aircraft.map(u=>u.id),targets[0],'elven');
     }
     movers=linked;
-    if(!movers.length)continue;
+    if(!groundReady||!movers.length)continue;
     const g = groupInfo(movers);
     const path =
       findPath(node, g, (id) => NODES[id].kind === 'mega' && s.nodes[id].owner === 'human') ??
@@ -970,6 +979,7 @@ function combat(s: GameState): void {
   const stage = elvenStage(s);
   const byNode = new Map<string, { human: Unit[]; elven: Unit[] }>();
   for (const u of s.units) {
+    if(inTransit(u))continue;
     if (!byNode.has(u.node)) byNode.set(u.node, { human: [], elven: [] });
     byNode.get(u.node)![u.faction].push(u);
   }
@@ -1149,6 +1159,8 @@ export function tick(s: GameState): void {
   economy(s);
   if(s.presidency&&s.hour%24===0)s.presidency.influence=Math.min(100,s.presidency.influence+influencePerDay(s));
   societyTick(s, elvenStage(s));
+  checkBases(s);
+  advanceAir(s);
   production(s);
   if(s.hour%24===0){manageProduction(s);manageForts(s)}
   movement(s);
@@ -1156,6 +1168,7 @@ export function tick(s: GameState): void {
   combat(s);
   resupply(s);
   capture(s);
+  checkBases(s);
   if (s.hour % AI_HOURS === 0) elvenAI(s);
   checkEnd(s);
 }

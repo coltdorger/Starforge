@@ -31,9 +31,10 @@ it('flies directly from Berlin to unlinked Rome at each aircraft’s own speed',
 
 it('limits the entire order and overlay to the shortest range',()=>{
   const {s,units,ids}=setup('fighter','helicopter');
-  expect(destinations([units[0]]).has('eu_mad')).toBe(true);
-  expect(reach(s,units).air).toEqual(destinations(units));
-  expect(destinations(units).has('eu_mad')).toBe(false);
+  s.nodes.eu_mad.owner='elven';
+  expect(destinations([units[0]],s).has('eu_mad')).toBe(true);
+  expect(reach(s,units).air).toEqual(destinations(units,s));
+  expect(destinations(units,s).has('eu_mad')).toBe(false);
   const error=orderMove(s,ids,'eu_mad');
   expect(error).toContain(Math.ceil(distKm('eu_ber','eu_mad'))+' km');
   expect(error).toContain('1800 km');
@@ -41,7 +42,7 @@ it('limits the entire order and overlay to the shortest range',()=>{
 });
 
 it('keeps both roads and shipping lanes to Rome, including in mixed orders',()=>{
-  for(const type of ['tank','destroyer','cruise_missile']){
+  for(const type of ['tank','destroyer']){
     const {s,units:[surface,jet],ids}=setup(type,'fighter');
     const path=findPath(surface.node,groupInfo([surface]),id=>id==='eu_rom');
     expect(path!.length).toBeGreaterThan(1);
@@ -53,7 +54,7 @@ it('keeps both roads and shipping lanes to Rome, including in mixed orders',()=>
 
 it('crosses the Pacific seam from Tokyo to the North Pacific by the short route',()=>{
   const {s,units:[jet],ids}=setup('fighter');
-  jet.node='as_tok';
+  jet.home=jet.node='as_tok';
   expect(orderMove(s,ids,'sz_npac')).toBeNull();
   expect(jet.move?.path).toEqual(['sz_npac']);
   expect(remainingHours(s,jet)).toBe(Math.ceil(distKm('as_tok','sz_npac')/400));

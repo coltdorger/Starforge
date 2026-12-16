@@ -165,7 +165,10 @@ describe('combat balance', () => {
     const s = empty();
     s.phase = 'invasion'; s.wavesSent = 1; s.nextWaveHour = 1e9;
     s.invasionHour = 0;
-    const jet = spawn(s, 'fighter', 'na_chi');
+    // Patrol from New York so the walker cannot destroy a parked jet by capture.
+    s.nodes.na_chi.owner='elven';
+    const jet = spawn(s, 'fighter', 'na_ny');
+    expect(orderMove(s,[jet.id],'na_chi')).toBeNull();
     spawn(s, 'walker', 'na_chi');
     run(s, 24);
     expect(elvenStage(s)).toBe(0);

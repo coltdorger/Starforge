@@ -308,7 +308,7 @@ export class UI {
 
   availableRoutes(s: GameState) {
     const ids = new Set(this.selectedIds(s));
-    return destinations(s.units.filter(u => ids.has(u.id)));
+    return destinations(s.units.filter(u => ids.has(u.id)),s);
   }
 
   routeHtml(s: GameState) {

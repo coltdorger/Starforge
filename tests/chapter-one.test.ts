@@ -185,11 +185,11 @@ it('offers exactly the destinations accepted by movement orders', () => {
     ['airborne','carrier'], ['tank','transport'], ['mechanized','airlift'], ['fighter']]) {
     const s = arena();
     const units = group.map(type => spawn(s,type,port));
-    const targets = destinations(units);
+    const targets = destinations(units,s);
     expect(targets.has(port)).toBe(false);
     for (const n of NODE_LIST) {
       if (n.id === port) continue;
-      const error = orderMove(s,units.map(u => u.id),n.id);
+      const error = orderMove(structuredClone(s),units.map(u => u.id),n.id);
       expect(targets.has(n.id),group.join('+')+' to '+n.id).toBe(error === null);
     }
   }

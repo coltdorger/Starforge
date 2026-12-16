@@ -31,6 +31,8 @@ export interface UnitDef {
   range: 0 | 1;
   /** Maximum direct flight in km. Absent for units restricted to links. */
   flightRangeKm?: number;
+  sorties?:number;
+  missileRangeKm?:number;
   /** Strategic speed in km per hour. */
   speed: number;
   /** Reserved for fog of war (not used in the Chapter 1 slice). */
@@ -64,7 +66,21 @@ export interface TechDef {
   start?: boolean;
 }
 
+export type AirOrder='patrol'|'strike'|'rebase'|'return'|'station';
+export type Target=number|'fort'|'nuclear';
+export interface Point { lon:number; lat:number }
+export interface AirMission {
+  order:AirOrder;
+  target?:Target;
+  origin:Point;
+  distance:number;
+  airborneStart:boolean;
+}
 export interface Unit {
+  home?:string;
+  fuel?:number;
+  ordnance?:number;
+  mission?:AirMission;
   standing?: boolean;
   command?: string;
   id: number;
@@ -143,6 +159,8 @@ export type Phase = 'prep' | 'invasion' | 'won' | 'lost';
 export type Policy = 'manual' | 'balanced' | 'ground' | 'air' | 'naval';
 export interface GameState {
   presidency?: { release?: 'open'|'joint'|'cautious'; firstWave?:number; influence:number; support:Record<string,number>; cooldown:Record<string,number> };
+  escalation?:number;
+  effects?:{hour:number;node:string;kind:'impact'|'intercept'|'nuclear';from:Point}[];
   autoFortify: boolean;
   policy?: Policy;
   productionFocus?: string;

@@ -1,12 +1,13 @@
 import { NODES,NODE_LIST,distKm } from '../data/map';
 import { UNITS } from '../data/units';
+import { combatRadius,base,missile } from './air';
 import { commandsUnit } from './presidency';
 import type { GameState, Unit } from './types';
 
 export function stackKey(s:GameState,u:Unit){
   const side=u.faction==='elven'?'elven':commandsUnit(s,u)?'coalition':u.command;
   const m=u.move;
-  return [side,u.node,m?.path.join('/'),m?.speed,m?.progress].join('|');
+  return [side,u.node,u.mission?.order,u.mission?.target,m?.path.join('/'),m?.speed,m?.progress].join('|');
 }
 export function stacks(s:GameState){
   const result=new Map<string,Unit[]>();
@@ -32,22 +33,25 @@ export function travelSpeed(group:Unit[],armorBonus=0){
 }
 
 export function flightRange(units:Unit[]) {
-  const ranges=units.map(u=>UNITS[u.type].flightRangeKm).filter((r):r is number=>r!==undefined);
+  const ranges=units.map(u=>u.fuel??missile(u)).filter((r):r is number=>r!==undefined);
   return ranges.length ? Math.min(...ranges) : undefined;
 }
 
 export function reach(s:GameState,units:Unit[]){
   const support=new Set<string>(),air=new Set<string>();
-  const node=units[0]?.node;
+  const node=units.find(u=>u.home)?.home??units[0]?.node;
   const radius=flightRange(units);
-  if(!node)return {support,air,radius,node};
+  const aircraft=units.filter(u=>u.home);
+  const inner=aircraft.length?Math.min(...aircraft.map(u=>combatRadius(u.fuel!)),radius!):undefined;
+  const envelope={support,air,radius,node,inner,attacking:false};
+  if(!node)return envelope;
   if(units.some(u=>Object.values(UNITS[u.type].attack).some(v=>v>0)))support.add(node);
   if(!s.battles.includes(node)&&units.some(u=>UNITS[u.type].range&&!u.move)){
     for(const id of NODES[node].neighbors)support.add(id);
   }
   if(radius)for(const n of NODE_LIST){
-    if(n.id!==node && distKm(node,n.id)<=radius)air.add(n.id);
+    if(n.id!==node && distKm(node,n.id)<=(base(s,n.id,units[0].faction)?radius:inner??radius))air.add(n.id);
   }
-  return {support,air,radius,node};
+  return envelope;
 }
 export type Reach=ReturnType<typeof reach>;
