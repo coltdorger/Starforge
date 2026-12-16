@@ -30,8 +30,8 @@ in the file does not matter, but proportions and orientation do.
 ## States and animations
 
 Use the clip names below. The map plays looping `idle` and `move` clips when
-available. A model without a clip keeps its authored pose. Reserve `attack`
-and `destroyed` for combat and removal.
+available. A model without a clip keeps its authored pose. Play `attack` over the final strike
+approach. Reserve `destroyed` for removal.
 
 Keep free-flight clips in place with +Z forward. The renderer handles the
 straight route, heading, banking, climb and descent, ground shadow and fighter
@@ -47,8 +47,26 @@ trail. The range circle is a map overlay and never part of the model.
 |---|---|
 | `idle` | Standing in a territory |
 | `move` | Travelling between territories |
-| `attack` | In a battle |
+| `attack` | Strike dive and pull-up, sampled once per pass |
 | `destroyed` | Removed from play |
+
+### Air mission presentation
+
+The fighter, stealth fighter, helicopter, heavy bomber, Wyvern and Sun Weaver
+GLBs contain a one-second `attack` pitch track, sampled over the final 32% of
+the outbound leg. Keep rotations separate from moving parts in `move` so the
+renderer can play both. The renderer adds the release, bank and turn home.
+Patrols orbit with a sustained bank. Helicopters hover with a small drift.
+
+Missile models use a launch plume and trailing light. A short burst marks an
+interception before the territory. A normal impact flashes at the target.
+Nuclear impacts expand a ring around a bright core and lift a fading cloud.
+Scale the effect up at world zoom and temporarily dim labels. Fallout and
+range boundaries are map overlays. All effects are visual and read engine
+events without advancing time or changing combat.
+
+Automatic fortification uses the same completed levels as manual work.
+Remove the fort and facility visuals when the engine clears them.
 
 ## Models needed
 

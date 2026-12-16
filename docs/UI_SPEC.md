@@ -119,12 +119,36 @@ map, wrapping at the Pacific edge. At close and regional zoom, moving aircraft
 bank into their heading, climb, cruise and descend above a ground shadow.
 The renderer interpolates between hourly updates.
 
-Selecting aircraft displays the shortest selected flight range in kilometers.
-A solid turquoise boundary follows the projected spherical circle, including
-at world zoom and near the poles. Cyan rings mark legal land and sea centers.
-Orange indicates combat reach. Mixed selections only mark destinations legal
-for the entire order. Clearing the selection removes the flight overlay.
-A refused flight reports both distance and maximum range in kilometers.
+Selecting aircraft draws two spherical distance boundaries centered on the
+home base, including wrapped sections at the map edges and polar distortion.
+The turquoise line marks combat radius and the dashed blue line marks full
+rebase range. Both shrink with fuel and use the shortest selected reach.
+A missile has one launch circle. Cyan rings mark legal move destinations.
+Orange indicates combat support. Clear selection to hide the overlays.
+A refused flight gives distance, reach and whether refuelling would help.
+
+#### Air orders and warnings
+
+Each aircraft row shows home, fuel meter, remaining strikes and status.
+Parked and Refuelling show readiness, with time to full fuel. Outbound,
+On station, Striking and Returning describe active missions. Unit details
+show full capacity, combat radius, service time and strike capacity. Missile
+details show range and interception limits.
+
+- Use Rebase for a friendly base, or move to a non-base to patrol. Recall
+  sends an aircraft home early. Missiles only offer Attack.
+- Attack pauses time and highlights eligible territories in red. Select one
+  to see counts, weakest-member HP, projected focused damage and any enemy
+  fortification. The missile preview shows the local interception chance.
+  Choose a row and confirm. Escape or right-click cancels at any stage.
+- Nuclear review covers the entire territory. Check ownership, affected
+  units on both sides, infrastructure, fallout and political costs. Type
+  `CONFIRM` to enable the separate launch button. A 3.2-second pause shows
+  the detonation before the newspaper. A yellow-green map overlay, top bar
+  warning and territory countdown remain while fallout is active.
+- In Intel, Automatic fortification sits beside production policy. The
+  territory panel shows eligibility, queued priority or the reason for a
+  delay. Exclude individual territories or take over paid work manually.
 
 At world zoom the models are specks. Design a **zoomed-out representation**: compact stack
 markers showing faction, rough strength, and whether the stack is moving or fighting.

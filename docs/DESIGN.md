@@ -55,34 +55,94 @@ least one Spire stands, so destroying Spires early ends the war early.
 
 Each fortification level adds 10% defense. Mega cities add another 10%. The cap is 70%.
 
-### Free flight
+### Air operations
 
-Aircraft fly one direct leg to any land or sea center within the selected group's
-shortest flight range. Measure center to center with the great-circle distance on
-a 6,371 km sphere, including across the Pacific seam. The flight lasts distance
-divided by the aircraft's own speed. Arrival resolves on the first hourly tick at
-or after that time. Overflown territories never become stops or trigger combat.
+Save version 3 records missions, home bases, fuel, ordnance, fallout and fortification
+settings. Version 2 campaigns cannot be resumed. The engine advances in hourly
+ticks. A direct flight takes great-circle kilometers divided by the unit's own
+speed, arriving on the first tick at or after that time. Longitudes wrap over
+the Pacific. Flying over a territory never triggers combat there.
 
-| Aircraft | Flight range (km) |
-|---|---:|
-| Attack Helicopter | 1,800 |
-| Fighter Jet | 5,000 |
-| Stealth Fighter | 6,000 |
-| Heavy Bomber | 8,000 |
-| AWACS | 5,500 |
-| Airlift | 6,500 |
-| Wyvern | 3,600 |
-| Sun Weaver | 2,400 |
+| Aircraft | Fuel and rebase range (km) | Combat radius (km) | Strikes per load |
+|---|---:|---:|---:|
+| Attack Helicopter | 3,800 | 1,800 | 3 |
+| Fighter Jet | 10,200 | 5,000 | 2 |
+| Stealth Fighter | 12,200 | 6,000 | 2 |
+| Heavy Bomber | 16,200 | 8,000 | 1 |
+| AWACS | 11,200 | 5,500 | 0 |
+| Airlift | 13,200 | 6,500 | 0 |
+| Wyvern | 7,400 | 3,600 | 2 |
+| Sun Weaver | 5,000 | 2,400 | 2 |
 
-The Elven AI sends its winged units to an in-range human mega city first,
-then considers other human holdings. Cruise and nuclear missiles retain link
-movement and local strikes. Flight range is independent of combat reach.
+Each kilometer flown costs one kilometer of fuel. Combat radius is half the
+remaining range after reserving 200 km, floored at zero. A selection uses its
+shortest reach. Fuel is separate from Energy. Parked aircraft replenish one
+sixth of capacity and ordnance per hour. A general strike or empty energy
+reserve halves service speed. An aircraft may leave early with enough fuel
+and, for a strike, at least one complete charge.
 
-A mixed order must be legal for every unit. Each airlift carries up to three
-ordinary land units at airlift speed. Remaining units follow their own links,
-including ship capacity checks and the existing airborne infantry exception.
-Groups can arrive at different times. The original move record stores the
-destination as a one-element path. Existing saves keep orders already in progress.
+- A move to a friendly city, mega city or sea zone with a stationary friendly
+  carrier rebases the aircraft. Home changes on arrival. Airlifts can take
+  three ordinary land units each between bases. Cargo follows diversions and
+  recalls. Remaining surface units use their usual link routes and transport rules.
+- Other moves patrol. Aircraft fight on station and spend 100 km per hour
+  until the return distance plus reserve remains. Recall starts the return
+  early. Losing a base destroys parked aircraft and diverts airborne aircraft
+  to the nearest reachable base. Without a reachable base the flight is lost.
+  Earth losses appear in the log and the Dispatch.
+- Elven aircraft also use Spires and their occupied desert and coastal Sun
+  Weaver production sites. They prioritize reachable human mega cities and
+  use the same fuel, service and patrol rules. They never launch nuclear strikes.
+
+### Targeted strikes
+
+Choose a hostile type to lock onto its weakest visible member, or choose the
+enemy fortification. There is no fog of war in this chapter. Each aircraft
+makes one pass per order and returns immediately. Recall before the pass
+preserves ordnance. Damage uses class attack and target armor, including the
+usual Spire resistance to aircraft other than heavy bombers. A fort level has
+100 HP. Excess damage or damage against a departed target is lost. Local
+defenders with air attack fire during the pass using normal combat rules.
+
+Missiles launch once from their original site, never rebase and have no fuel
+or return leg. Cruise missiles reach 4,000 km and deal 180 damage to one
+target. Nuclear missiles reach 12,000 km. Each incoming missile gets a seeded
+interception roll at arrival. Add local enemy landing defense fractions or,
+where absent, one percentage point per effective air attack point, capped at
+75%. Interception consumes the missile without an impact.
+
+### Nuclear consequences
+
+Orbital Defense also unlocks one nuclear payload per heavy bomber sortie.
+Each confirmed order reserves its quoted morale cost until resolution. Morale
+must exceed all outstanding costs. On detonation every unit present on either
+side takes 350 damage, or 1,000 for structures including Spires. Fortifications,
+queues, projects and facilities are destroyed. Fallout lasts 72 hours. Output
+and construction stop, and units present lose 2 HP hourly. Each detonation
+advances Elven adaptation by ten days and prints a special Dispatch edition.
+
+| Territory at confirmation | Morale loss | Unity loss | Support loss per foreign partner in President mode |
+|---|---:|---:|---:|
+| Region or sea | 15 | 10 | 10 |
+| Occupied city | 24 | 16 | 15 |
+| Earth-held city | 32 | 24 | 20 |
+| Any mega city | 40 | 30 | 25 |
+
+Normal casualty and Spire morale changes still apply.
+
+### Automatic fortification
+
+Enabled by default in both modes. Each day automatic production spends first
+on up to four orders. At most two automatic fort projects run concurrently,
+one level at a time, preserving 320 credits and 120 materials. Manual projects
+take precedence and can take over paid work without a second charge.
+
+Rank revealed landings first, then contested or enemy-adjacent territory,
+mega cities, cities with facilities or orders, and remaining land. Prefer
+lower fort levels within a tier and higher combined daily yield to break ties.
+Respect terrain and research caps and the player's command authority. Capture,
+fallout, strikes, exclusion and switching off pause automatic work. The log
+summarizes starts once per day.
 
 ### Navy
 
