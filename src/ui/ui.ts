@@ -451,7 +451,11 @@ export class UI {
       if(group.length){
         const envelope=reach(s,pickedUnits);
         const hp=group.reduce((a,u)=>a+u.hp,0);
-        html+=`<div class="group-info"><span>${Math.ceil(hp)} HP · ${Math.round(travelSpeed(group,getMods(s).armorSpeed))} km/h · ${pct(efficiency(group))} efficiency</span>
+        const speeds=group.map(u=>UNITS[u.type].speed);
+        const speed=group.every(u=>UNITS[u.type].flightRangeKm)
+          ? [...new Set(speeds)].sort((a,b)=>a-b).join(' / ')
+          : Math.round(travelSpeed(group,getMods(s).armorSpeed));
+        html+=`<div class="group-info"><span>${Math.ceil(hp)} HP · ${speed} km/h · ${pct(efficiency(group))} efficiency</span>
           <button data-a="split">Split stack</button></div>`;
         if(selected)html+=`<div class="legend">${envelope.support.size?'<b>Combat</b> '+(envelope.support.size>1?'local + adjacent':'local'):'Support only'}
           ${envelope.radius?' · <em>Flight</em> '+envelope.radius+' km':''}

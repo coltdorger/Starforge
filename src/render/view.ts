@@ -11,6 +11,7 @@ import { district } from './district';
 import { UNITS } from '../data/units';
 import { CAPTURE_HOURS, moveFraction, visibleLandings } from '../game/engine';
 import type { GameState } from '../game/types';
+import { clipPose, flightPose, type Pose } from './flight';
 import { getModel } from './models';
 
 const OWNER_COLOR = { human: 0x3fa7ff, elven: 0xc04cff, none: 0x335577 };
@@ -36,6 +37,7 @@ export class MapView {
   private pickables: THREE.Mesh[] = [];
   private rings = new Map<string, THREE.Mesh>();
   private alerts = new Map<string, THREE.Mesh>();
+  private flightLayer = new THREE.Group();
   private unitLayer = new THREE.Group();
   private stacks = new THREE.Group();
   private routes = new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineDashedMaterial({
@@ -52,6 +54,8 @@ export class MapView {
   private selection: THREE.Mesh;
   private dirty = true;
   private animated = false;
+  private poses:Pose[]=[];
+  private departures=new WeakMap<object,number>();
   private lastFrame = 0;
   private reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -85,7 +89,7 @@ export class MapView {
 
     this.buildMap();
     this.routes.renderOrder=4;
-    this.scene.add(this.unitLayer,this.stacks,this.routes);
+    this.scene.add(this.unitLayer,this.flightLayer,this.stacks,this.routes);
 
     this.selection = new THREE.Mesh(
       new THREE.TorusGeometry(NODE_R + 0.9, 0.083, 8, 40).rotateX(Math.PI / 2),
@@ -274,6 +278,7 @@ export class MapView {
       if(obj.visible)boxes.push(box);
     }
     this.unitLayer.visible=d<55;
+    this.flightLayer.visible=d<190;
     this.stacks.visible=d>=55&&d<190;
     this.host.classList.toggle("near",d<54);
     this.host.classList.toggle('overview',d>=190);
@@ -281,19 +286,20 @@ export class MapView {
 
   /** Hit-test the visible models, leaving terrain dragging to MapControls. */
   unitAt(e: PointerEvent): number | undefined {
-    if (!this.unitLayer.visible || e.target !== this.renderer.domElement) return;
+    if (!this.flightLayer.visible || e.target !== this.renderer.domElement) return;
+    const visible=this.unitLayer.visible ? [...this.unitLayer.children,...this.flightLayer.children] : this.flightLayer.children;
     const rect=this.renderer.domElement.getBoundingClientRect();
     const v=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);
     const ray=new THREE.Raycaster();
     ray.setFromCamera(v,this.camera);
-    for(const hit of ray.intersectObjects(this.unitLayer.children,true)){
+    for(const hit of ray.intersectObjects(visible,true)){
       let obj:THREE.Object3D|null=hit.object;
-      while(obj && obj.parent!==this.unitLayer)obj=obj.parent;
+      while(obj && obj.parent!==this.unitLayer && obj.parent!==this.flightLayer)obj=obj.parent;
       if(obj?.userData.formation)return obj.userData.formation;
     }
     // A small grab area also covers gaps between the model's meshes.
     let best:number|undefined, distance=11;
-    for(const obj of this.unitLayer.children){
+    for(const obj of visible){
       if(!obj.userData.formation)continue;
       const p=obj.position.clone().project(this.camera);
       const d=Math.hypot((p.x-v.x)*rect.width/2,(p.y-v.y)*rect.height/2);
@@ -326,6 +332,11 @@ export class MapView {
     this.labels.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+  }
+
+  // Orders can be issued while paused partway through an hour.
+  recordDeparture(order:object,clock:number){
+    this.departures.set(order,clock);
   }
 
   /** Rebuilds everything that depends on game state. Called a few times a second. */
@@ -373,7 +384,9 @@ export class MapView {
     this.selection.visible = !!selected;
     if (selected) this.selection.position.copy(pos(NODES[selected])).setY(0.35);
 
+    this.poses=[];
     this.unitLayer.clear();
+    this.flightLayer.clear();
     this.stacks.clear();
     const lines:number[]=[];
     const drawn=new Set<string>();
@@ -384,7 +397,12 @@ export class MapView {
         const key=from+'/'+dest;
         if(!drawn.has(key)){
           const a=pos(NODES[from]),b=pos(NODES[dest]);
-          if(Math.abs(a.x-b.x)<180)lines.push(a.x,.52,a.z,b.x,.52,b.z);
+          if(Math.abs(a.x-b.x)<=180)lines.push(a.x,.52,a.z,b.x,.52,b.z);
+          else{
+            const edge=Math.sign(a.x)*180;
+            const z=a.z+(b.z-a.z)*(edge-a.x)/(b.x+2*edge-a.x);
+            lines.push(a.x,.52,a.z,edge,.52,z,-edge,.52,z,b.x,.52,b.z);
+          }
           drawn.add(key);
         }
         from=dest;
@@ -412,11 +430,12 @@ export class MapView {
       const first=group[0], node=first.node, next=first.move?.path[0];
       const owned=commandsUnit(s,first);
       const mobile=group.filter(u=>UNITS[u.type].domain!=='static');
-      const lead=(mobile.length?mobile:group).reduce((a,b)=>UNITS[a.type].hp>=UNITS[b.type].hp?a:b);
+      const aircraft=next && group.find(u=>UNITS[u.type].flightRangeKm);
+      const lead=aircraft || (mobile.length?mobile:group).reduce((a,b)=>UNITS[a.type].hp>=UNITS[b.type].hp?a:b);
       const side=first.faction==='human'?1:-1;
       const key=node+side;
       const index=slots.get(key)??0;
-      slots.set(key,index+1);
+      if(!aircraft)slots.set(key,index+1);
       const p=pos(NODES[node]);
       if(next){
         const b=pos(NODES[next]),frac=moveFraction(first);
@@ -434,7 +453,7 @@ export class MapView {
       model.position.copy(p);
       model.rotation.y=next?Math.atan2(NODES[next].lon-NODES[node].lon,NODES[node].lat-NODES[next].lat):side*2.36;
       if(owned&&mobile.length)model.userData.formation=lead.id;
-      this.unitLayer.add(model);
+      (aircraft ? this.flightLayer : this.unitLayer).add(model);
       const hp=group.reduce((sum,u)=>sum+u.hp,0)/group.reduce((sum,u)=>sum+UNITS[u.type].hp,0);
       const command=owned?'Coalition':first.command??'Elven';
       const title=command+' · '+NODES[node].name+(next?' → '+NODES[first.move!.path.at(-1)!].name:'')+' · '+group.length+' units';
@@ -457,17 +476,27 @@ export class MapView {
         }
         return obj;
       };
-      this.unitLayer.add(tag(true));
-      this.stacks.add(tag(false));
+      const near=tag(true), far=tag(false);
+      this.unitLayer.add(near);
+      this.stacks.add(far);
+      if(aircraft){
+        const order=aircraft.move!;
+        const departure=this.departures.get(order) ?? s.hour;
+        this.poses.push(flightPose(this.flightLayer,model,near,far,aircraft,s.hour,departure));
+      }else{
+        const idle=clipPose(model,'idle');
+        if(idle)this.poses.push(idle);
+      }
     }
   }
 
-  frame(): void {
+  frame(clock:number): void {
     const now=performance.now();
-    if(!this.dirty && (!this.animated || this.reduceMotion.matches || now-this.lastFrame<40))return;
+    if(!this.dirty && ((!this.animated && !this.poses.length) || this.reduceMotion.matches || now-this.lastFrame<25))return;
     this.lastFrame=now;
     this.dirty=false;
     const t = this.reduceMotion.matches?0:now/1000;
+    for(const pose of this.poses)pose(clock,t);
     this.routes.material.scale=1+Math.sin(t*1.5)*.04;
     const pulse = 1 + 0.12 * Math.sin(t * 5);
     for (const a of this.alerts.values()) if (a.visible) a.scale.set(pulse, 1, pulse);
@@ -487,6 +516,7 @@ export class ModelPreview {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(35, 1.6, 0.1, 50);
+  private idle?:Pose;
   private model: THREE.Object3D | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -511,6 +541,7 @@ export class ModelPreview {
   show(id: string): void {
     if (this.model) this.scene.remove(this.model);
     this.model = getModel(id);
+    this.idle=clipPose(this.model,"idle");
     const center = new THREE.Box3().setFromObject(this.model).getCenter(new THREE.Vector3());
     this.model.position.y = .7 - center.y;
     this.scene.add(this.model);
@@ -519,6 +550,7 @@ export class ModelPreview {
   frame(): void {
     if (!this.model) return;
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.model.rotation.y=performance.now()*.00048;
+    this.idle?.(0,performance.now()/1000);
     this.renderer.render(this.scene, this.camera);
   }
 

@@ -138,8 +138,9 @@ function placeholder(id: string): THREE.Object3D {
 }
 
 /** Scales and centers a loaded model so it sits on the ground at the standard size. */
-function normalize(obj: THREE.Object3D, clearance: number): THREE.Object3D {
-  const bounds = new THREE.Box3().setFromObject(obj, true);
+function normalize(obj: THREE.Object3D, clearance: number, clips:THREE.AnimationClip[]): THREE.Object3D {
+  // Bound the parked pose, excluding the extremes of any wing morph targets.
+  const bounds = new THREE.Box3().setFromObject(obj, clips.length>0);
   const size = bounds.getSize(new THREE.Vector3());
   const scale = MODEL_SIZE / Math.max(size.x, size.z, 0.001);
   const center = bounds.getCenter(new THREE.Vector3());
@@ -147,6 +148,7 @@ function normalize(obj: THREE.Object3D, clearance: number): THREE.Object3D {
   obj.scale.setScalar(scale);
   const wrap = new THREE.Group();
   wrap.add(obj);
+  wrap.animations=clips;
   return wrap;
 }
 
@@ -161,8 +163,7 @@ export async function loadFinalModels(): Promise<string[]> {
       const type = head.headers.get('content-type') ?? '';
       if (!head.ok || type.includes('text/html')) return;
       const gltf = await loader.loadAsync(url);
-      const model=normalize(gltf.scene, u.domain === 'air' ? .48 : u.id === 'skimmer' ? .09 : 0);
-      model.animations=gltf.animations;
+      const model=normalize(gltf.scene, u.domain === 'air' ? .48 : u.id === 'skimmer' ? .09 : 0, gltf.animations);
       finals.set(u.id,model);
       cache.delete(u.id);
       found.push(u.id);

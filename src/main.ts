@@ -174,6 +174,9 @@ function sendOrder(node:string,ids=ui.selectedIds(state)){
   if(error)ui.toast(error);
   else {
     uiState.picks={};
+    for(const u of state.units){
+      if(ids.includes(u.id)&&u.move&&UNITS[u.type].flightRangeKm)view.recordDeparture(u.move,state.hour+acc);
+    }
     ui.toast(`${ids.length} ordered to ${NODES[node].name}`);
   }
   dirty=true;
@@ -304,7 +307,7 @@ function frame(now: number): void {
     dirty = false;
     lastDraw = now;
   }
-  view.frame();
+  view.frame(state.hour+Math.min(acc,1));
   if (ui.modalOpen && document.getElementById('preview')) preview?.frame();
   else if(preview){preview.dispose();preview=null}
   requestAnimationFrame(frame);
