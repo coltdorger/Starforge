@@ -80,6 +80,39 @@ export interface NodeState {
   /** Hours an invader has held the territory unopposed. */
   capture: number;
   queue: { type: string; remaining: number }[];
+  /** Hours of strike left. Production here is halted while it lasts. */
+  strike: number;
+}
+
+export interface NewsStory {
+  title: string;
+  text: string;
+}
+
+export interface NewsIssue {
+  id: number;
+  hour: number;
+  /** Weekly editions come out every 7 days; extras are printed when something big happens. */
+  kind: 'weekly' | 'extra';
+  headline: string;
+  deck: string;
+  stories: NewsStory[];
+  morale: number;
+  unity: number;
+}
+
+/** What has happened since the last weekly edition. */
+export interface WeekStats {
+  lost: string[];
+  freed: string[];
+  humanLosses: number;
+  elvenLosses: number;
+  spires: number;
+  techs: string[];
+  doctrines: string[];
+  stories: NewsStory[];
+  moraleStart: number;
+  unityStart: number;
 }
 
 export interface Landing {
@@ -117,4 +150,22 @@ export interface GameState {
   spiresDestroyed: number;
   battles: string[];
   log: LogEntry[];
+
+  /** Public will to keep fighting, 0 to 100. At 0 the governments capitulate. */
+  morale: number;
+  /** How well Earth's nations are working together, 0 to 100. */
+  unity: number;
+  doctrines: Record<string, boolean>;
+  /** Doctrine being adopted, and hours spent on it. */
+  doctrine: string | null;
+  doctrineHours: number;
+  /** Event waiting for the player's decision. */
+  event: { id: string; hour: number } | null;
+  nextEventHour: number;
+  eventsSeen: string[];
+  news: NewsIssue[];
+  nextNewsId: number;
+  week: WeekStats;
+  lastStage: number;
+  endReason: string;
 }

@@ -1,0 +1,407 @@
+// The home front: morale, alliance unity, doctrines, random events, and the newspaper.
+// Plain rules code like engine.ts. The engine calls the on...() hooks when things happen on
+// the map, and societyTick() once per in-game hour.
+
+import { DOCTRINES, emptyMods, type Mods } from '../data/doctrines';
+import { EVENTS, EVENT_LIST, EVENT_TIMEOUT, INDECISION_UNITY, type EventDef, type EventOption } from '../data/events';
+import { LAND_NODES, MEGA_CITIES, NODES } from '../data/map';
+import { addLog, clamp, listNames, rand } from './core';
+import type { GameState, NewsStory, WeekStats } from './types';
+
+export const START_MORALE = 60;
+export const START_UNITY = 50;
+export const UNREST_MORALE = 25;
+export const PAPER_NAME = 'The Earth Dispatch';
+const WEEK = 168;
+const NEWS_LIMIT = 60;
+
+// ---------- modifiers ----------
+
+/** Sum of every adopted doctrine's modifiers. */
+export function getMods(s: GameState): Mods {
+  const m = emptyMods();
+  for (const id of Object.keys(s.doctrines)) {
+    const mods = DOCTRINES[id]?.mods;
+    if (!mods) continue;
+    for (const k of Object.keys(mods) as (keyof Mods)[]) m[k] += mods[k] ?? 0;
+  }
+  return m;
+}
+
+// Both meters are neutral at 60. Morale swings combat by -18% to +12% and credits and
+// manpower by -24% to +16%. Unity swings combat by -12% to +8% and materials and research
+// by -24% to +16%.
+export const moraleCombat = (s: GameState) => 1 + (s.morale - 60) * 0.003;
+export const moraleEconomy = (s: GameState) => 1 + (s.morale - 60) * 0.004;
+export const unityCombat = (s: GameState) => 1 + (s.unity - 60) * 0.002;
+export const unityEconomy = (s: GameState) => 1 + (s.unity - 60) * 0.004;
+
+export function moraleLabel(v: number): string {
+  return v >= 75 ? 'Defiant' : v >= 50 ? 'Steady' : v >= UNREST_MORALE ? 'Shaken' : 'Breaking';
+}
+
+export function unityLabel(v: number): string {
+  return v >= 75 ? 'United' : v >= 50 ? 'Cooperative' : v >= 25 ? 'Strained' : 'Fractured';
+}
+
+export function changeMorale(s: GameState, delta: number): void {
+  if (delta < 0) delta *= 1 - Math.min(0.6, getMods(s).moraleShield);
+  s.morale = clamp(s.morale + delta, 0, 100);
+}
+
+export function changeUnity(s: GameState, delta: number): void {
+  s.unity = clamp(s.unity + delta, 0, 100);
+}
+
+/** Where morale settles if nothing else happens: it follows how the war is going. */
+export function moraleTarget(s: GameState): number {
+  const megas = MEGA_CITIES.filter((m) => s.nodes[m.id].owner === 'human').length;
+  const occupied = LAND_NODES.filter((n) => s.nodes[n.id].owner === 'elven').length;
+  return clamp(25 + megas * 6 - Math.min(15, occupied * 0.5), 5, 95);
+}
+
+export function unityTarget(s: GameState): number {
+  return clamp(55 + getMods(s).unityTarget, 5, 95);
+}
+
+// ---------- doctrines ----------
+
+/** True if this doctrine can never be adopted in this game because a rival path was taken. */
+export function doctrineClosed(s: GameState, id: string): boolean {
+  const d = DOCTRINES[id];
+  if (s.doctrines[id]) return false;
+  if (d.excludes.some((x) => s.doctrines[x] || s.doctrine === x)) return true;
+  return d.requires.some((r) => doctrineClosed(s, r));
+}
+
+/** Why a doctrine cannot be started right now, or null if it can. */
+export function doctrineBlock(s: GameState, id: string): string | null {
+  const d = DOCTRINES[id];
+  if (!d) return 'Unknown doctrine.';
+  if (s.doctrines[id]) return 'Adopted.';
+  if (s.doctrine === id) return 'Being adopted.';
+  if (doctrineClosed(s, id)) {
+    const rival = d.excludes.find((x) => s.doctrines[x] || s.doctrine === x);
+    return rival ? `Closed by ${DOCTRINES[rival].name}.` : 'This path is closed.';
+  }
+  const missing = d.requires.filter((r) => !s.doctrines[r]);
+  if (missing.length) return `Needs ${missing.map((m) => DOCTRINES[m].name).join(', ')}.`;
+  if (s.doctrine) return `Finish or cancel ${DOCTRINES[s.doctrine].name} first.`;
+  return null;
+}
+
+export function adoptDoctrine(s: GameState, id: string): string | null {
+  const block = doctrineBlock(s, id);
+  if (block) return block;
+  s.doctrine = id;
+  s.doctrineHours = 0;
+  return null;
+}
+
+/** Abandons the doctrine in progress. The time spent on it is lost. */
+export function cancelDoctrine(s: GameState): void {
+  s.doctrine = null;
+  s.doctrineHours = 0;
+}
+
+function doctrineTick(s: GameState): void {
+  if (!s.doctrine) return;
+  const d = DOCTRINES[s.doctrine];
+  if (++s.doctrineHours < d.days * 24) return;
+  s.doctrines[d.id] = true;
+  s.doctrine = null;
+  s.doctrineHours = 0;
+  if (d.morale) changeMorale(s, d.morale);
+  if (d.unity) changeUnity(s, d.unity);
+  s.week.doctrines.push(d.name);
+  addLog(s, `Doctrine adopted: ${d.name}.`, 'good');
+}
+
+// ---------- events ----------
+
+function eligible(s: GameState, e: EventDef): boolean {
+  if (s.eventsSeen.includes(e.id)) return false;
+  const w = e.when;
+  if (w.phase && s.phase !== w.phase) return false;
+  if (w.minOccupied && LAND_NODES.filter((n) => s.nodes[n.id].owner === 'elven').length < w.minOccupied) return false;
+  if (w.minSpires && s.spiresDestroyed < w.minSpires) return false;
+  if (w.maxMorale !== undefined && s.morale > w.maxMorale) return false;
+  if (w.maxUnity !== undefined && s.unity > w.maxUnity) return false;
+  if (w.researching && !s.research.technology && !s.research.military) return false;
+  return true;
+}
+
+/** Why an option cannot be chosen (it costs more than the player has), or null. */
+export function optionBlock(s: GameState, o: EventOption): string | null {
+  const e = o.effects, r = s.resources;
+  if (e.credits && e.credits < 0 && r.credits < -e.credits) return 'Not enough credits.';
+  if (e.materials && e.materials < 0 && r.materials < -e.materials) return 'Not enough materials.';
+  if (e.energy && e.energy < 0 && r.energy < -e.energy) return 'Not enough energy.';
+  return null;
+}
+
+/** Player-facing summary of what an option does, such as "Credits -150 · Unity +8". */
+export function effectsText(o: EventOption): string {
+  const e = o.effects;
+  const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+  const parts: string[] = [];
+  if (e.credits) parts.push(`Credits ${sign(e.credits)}`);
+  if (e.manpower) parts.push(`Manpower ${sign(e.manpower)}`);
+  if (e.materials) parts.push(`Materials ${sign(e.materials)}`);
+  if (e.energy) parts.push(`Energy ${sign(e.energy)}`);
+  if (e.research) parts.push(`Research ${sign(e.research)}`);
+  if (e.morale) parts.push(`Morale ${sign(e.morale)}`);
+  if (e.unity) parts.push(`Unity ${sign(e.unity)}`);
+  if (e.delayWave) parts.push(`Next Elven wave delayed ${e.delayWave}h`);
+  return parts.join(' · ');
+}
+
+/** Resolves the pending event with the chosen option. Pass -1 when the decision timed out. */
+export function resolveEvent(s: GameState, index: number): string | null {
+  if (!s.event) return 'No decision is pending.';
+  const def = EVENTS[s.event.id];
+  const timedOut = index < 0;
+  const opt = def.options[timedOut ? def.fallback : index];
+  if (!opt) return 'Unknown choice.';
+  if (!timedOut) {
+    const block = optionBlock(s, opt);
+    if (block) return block;
+  }
+  const e = opt.effects, r = s.resources;
+  r.credits = Math.max(0, r.credits + (e.credits ?? 0));
+  r.manpower = Math.max(0, r.manpower + (e.manpower ?? 0));
+  r.materials = Math.max(0, r.materials + (e.materials ?? 0));
+  r.energy = Math.max(0, r.energy + (e.energy ?? 0));
+  if (e.morale) changeMorale(s, e.morale);
+  if (e.unity) changeUnity(s, e.unity);
+  if (e.research) {
+    const active = [s.research.technology, s.research.military].filter((x): x is string => !!x);
+    for (const id of active) s.progress[id] = (s.progress[id] ?? 0) + e.research / active.length;
+  }
+  if (e.delayWave) {
+    s.nextWaveHour += e.delayWave;
+    for (const l of s.landings) l.hour += e.delayWave;
+  }
+  if (timedOut) changeUnity(s, -INDECISION_UNITY);
+  s.week.stories.push({ title: def.title, text: opt.news });
+  addLog(s, timedOut ? `${def.title}: no decision was made in time.` : `${def.title}: ${opt.label}.`, timedOut ? 'bad' : 'info');
+  s.eventsSeen.push(def.id);
+  s.event = null;
+  s.nextEventHour = s.hour + 96 + Math.floor(rand(s) * 120);
+  return null;
+}
+
+function eventTick(s: GameState): void {
+  if (s.event) {
+    if (s.hour - s.event.hour >= EVENT_TIMEOUT) resolveEvent(s, -1);
+    return;
+  }
+  if (s.hour < s.nextEventHour) return;
+  const pool = EVENT_LIST.filter((e) => eligible(s, e));
+  if (!pool.length) { s.nextEventHour = s.hour + 72; return; }
+  let roll = rand(s) * pool.reduce((sum, e) => sum + e.weight, 0);
+  let chosen = pool[0];
+  for (const e of pool) { roll -= e.weight; if (roll <= 0) { chosen = e; break; } }
+  s.event = { id: chosen.id, hour: s.hour };
+  addLog(s, `Decision needed: ${chosen.title}.`, 'info');
+}
+
+// ---------- newspaper ----------
+
+export function newWeek(s: { morale: number; unity: number }): WeekStats {
+  return {
+    lost: [], freed: [], humanLosses: 0, elvenLosses: 0, spires: 0, techs: [], doctrines: [],
+    stories: [], moraleStart: s.morale, unityStart: s.unity,
+  };
+}
+
+export function publish(s: GameState, kind: 'weekly' | 'extra', headline: string, deck: string, stories: NewsStory[]): void {
+  s.news.push({
+    id: s.nextNewsId++, hour: s.hour, kind, headline, deck, stories,
+    morale: Math.round(s.morale), unity: Math.round(s.unity),
+  });
+  if (s.news.length > NEWS_LIMIT) s.news.splice(0, s.news.length - NEWS_LIMIT);
+}
+
+const PREP_HEADLINES = [
+  ['A WORLD ARMS ITSELF', 'Recruiting offices open around the clock as governments pool their arsenals'],
+  ['FACTORIES RUN THROUGH THE NIGHT', 'Car plants retool for armor as the fleet crosses the outer system'],
+  ['CITIES DIG IN', 'Shelters, gun pits and tank traps ring the great cities'],
+  ['"WE WILL BE READY"', 'Final preparations as the Elven fleet nears lunar orbit'],
+];
+
+const STAGE_ANALYSIS = [
+  'Analysts note the Elven still advance in dense columns with no artillery or air cover. "They fight like an army that has never been shelled," said one staff officer. "That will not last."',
+  'The enemy has begun fielding siege weapons copied from the lessons of our own guns. Field commanders report their columns no longer walk blindly into prepared fire.',
+  'Elven aircraft now contest the skies and their ground troops have learned to shoot back at ours. The easy weeks are over.',
+  'The Elven now fight much as we do, with guns, aircraft and armor working together, and with better machines than ours. Every week the war continues favors them.',
+];
+
+function trend(now: number, before: number, what: string): string {
+  const d = Math.round(now - before);
+  if (d >= 4) return `${what} rose sharply this week, to ${Math.round(now)}%.`;
+  if (d >= 1) return `${what} edged up to ${Math.round(now)}%.`;
+  if (d <= -4) return `${what} fell sharply this week, to ${Math.round(now)}%.`;
+  if (d <= -1) return `${what} slipped to ${Math.round(now)}%.`;
+  return `${what} held at ${Math.round(now)}%.`;
+}
+
+function weeklyEdition(s: GameState, stage: number): void {
+  const w = s.week;
+  const weekNo = Math.round(s.hour / WEEK);
+  const megas = MEGA_CITIES.filter((m) => s.nodes[m.id].owner === 'human').length;
+  const occupied = LAND_NODES.filter((n) => s.nodes[n.id].owner === 'elven').length;
+  let headline: string, deck: string;
+  const stories: NewsStory[] = [];
+
+  if (s.phase === 'prep') {
+    [headline, deck] = PREP_HEADLINES[Math.min(weekNo - 1, PREP_HEADLINES.length - 1)];
+    const days = Math.ceil((s.invasionHour - s.hour) / 24);
+    stories.push({ title: 'Countdown', text: `Astronomers put the Elven fleet ${days} day${days === 1 ? '' : 's'} from Earth orbit. Its course has not changed since it was first detected.` });
+  } else {
+    if (w.freed.length && w.freed.length >= w.lost.length) {
+      headline = w.freed.length === 1 ? `${NODES[w.freed[0]].name.toUpperCase()} RETAKEN` : `${w.freed.length} TERRITORIES LIBERATED`;
+    } else if (w.lost.length) {
+      headline = w.lost.length === 1 ? `ENEMY TAKES ${NODES[w.lost[0]].name.toUpperCase()}` : `ENEMY ADVANCES ON ${w.lost.length} FRONTS`;
+    } else if (w.spires) {
+      headline = w.spires === 1 ? 'A SPIRE FALLS' : `${w.spires} SPIRES DESTROYED`;
+    } else {
+      headline = occupied ? 'THE LINE HOLDS' : 'NO ENEMY ON EARTH SOIL';
+    }
+    deck = `Earth holds ${megas} of ${MEGA_CITIES.length} mega cities. ${occupied} territor${occupied === 1 ? 'y' : 'ies'} under occupation.`;
+    let front = `Command confirms ${w.humanLosses} unit${w.humanLosses === 1 ? '' : 's'} lost this week and claims ${w.elvenLosses} enemy unit${w.elvenLosses === 1 ? '' : 's'} destroyed.`;
+    if (w.lost.length) front += ` Lost: ${listNames(w.lost.map((id) => NODES[id].name))}.`;
+    if (w.freed.length) front += ` Liberated: ${listNames(w.freed.map((id) => NODES[id].name))}.`;
+    stories.push({ title: 'From the Front', text: front });
+    stories.push({ title: 'Know the Enemy', text: STAGE_ANALYSIS[stage] });
+  }
+
+  let home = `${trend(s.morale, w.moraleStart, 'Public confidence')} ${trend(s.unity, w.unityStart, 'Cooperation between allied governments')}`;
+  if (s.morale < UNREST_MORALE) home += ' Strikes and protests are spreading, and ministers privately fear the public will not stand much more.';
+  stories.push({ title: 'The Home Front', text: home });
+
+  if (w.techs.length || w.doctrines.length) {
+    let text = '';
+    if (w.doctrines.length) text += `The Council adopted ${listNames(w.doctrines)}. `;
+    if (w.techs.length) text += `Laboratories and proving grounds delivered ${listNames(w.techs)}.`;
+    stories.push({ title: 'Council and Science', text: text.trim() });
+  }
+  stories.push(...w.stories.slice(0, 3));
+
+  publish(s, 'weekly', headline, deck, stories);
+  s.week = newWeek(s);
+}
+
+// ---------- hooks called by the engine ----------
+
+export function onGameStart(s: GameState): void {
+  publish(s, 'extra', 'FLEET DETECTED', 'Deep-space arrays track an armada thirty days from Earth', [
+    { title: 'What We Know', text: 'The objects were first taken for a comet swarm. They are decelerating. Every observatory that has looked agrees on the count, the course, and the arrival date.' },
+    { title: 'The Council Convenes', text: 'Heads of government have been summoned to an emergency session. No nation has the means to meet this alone, and none has yet agreed who will command.' },
+  ]);
+}
+
+export function onInvasion(s: GameState, sites: string[]): void {
+  changeMorale(s, -8);
+  publish(s, 'extra', 'THEY ARE HERE', `Elven forces land at ${listNames(sites.map((id) => NODES[id].name))}`, [
+    { title: 'The First Hours', text: 'Drop ships came down before dawn. At each landing site the invaders have raised a towering Spire, and more troops are arriving beside it by the hour.' },
+    { title: 'What Command Says', text: 'The Spires guide the enemy\'s landings. Destroy them, and no more can follow. Every day they stand, the enemy grows stronger and learns more about how we fight.' },
+  ]);
+}
+
+export function onLandingRepelled(s: GameState): void {
+  changeMorale(s, 3);
+}
+
+export function onCapture(s: GameState, node: string, invader: 'human' | 'elven'): void {
+  const n = NODES[node];
+  const mega = n.kind === 'mega';
+  if (invader === 'elven') {
+    s.week.lost.push(node);
+    changeMorale(s, mega ? -10 : -1.5);
+    if (mega) {
+      changeUnity(s, -4);
+      publish(s, 'extra', `${n.name.toUpperCase()} FALLS`, 'One of Earth\'s six great cities is in enemy hands', [
+        { title: 'The Last Reports', text: `Contact with the defenders of ${n.name} was lost overnight. Elven banners now fly over the city center.` },
+        { title: 'Recriminations', text: 'Allied capitals are already asking why reinforcements did not arrive, and whose they should have been.' },
+      ]);
+    }
+  } else {
+    s.week.freed.push(node);
+    changeMorale(s, mega ? 10 : 2);
+    if (mega) {
+      changeUnity(s, 3);
+      publish(s, 'extra', `${n.name.toUpperCase()} LIBERATED`, 'Crowds fill the streets as Earth forces retake the city', [
+        { title: 'Scenes of Joy', text: `Church bells, car horns and gunfire into the air greeted the first columns into ${n.name}.` },
+      ]);
+    }
+  }
+}
+
+export function onSpireDestroyed(s: GameState, node: string): void {
+  s.week.spires++;
+  changeMorale(s, 4);
+  if (s.spiresDestroyed === 1) {
+    publish(s, 'extra', 'FIRST SPIRE DESTROYED', `The beacon at ${NODES[node].name} is brought down`, [
+      { title: 'Proof', text: 'For the first time since the landings, an Elven Spire lies in ruins. Without it, no new forces can land there.' },
+    ]);
+  }
+}
+
+export function onLosses(s: GameState, human: number, elven: number): void {
+  s.week.humanLosses += human;
+  s.week.elvenLosses += elven;
+  if (human) changeMorale(s, -0.15 * human);
+  if (elven) changeMorale(s, 0.04 * elven);
+}
+
+export function onTech(s: GameState, name: string): void {
+  s.week.techs.push(name);
+}
+
+export function onEnd(s: GameState): void {
+  if (s.phase === 'won') {
+    publish(s, 'extra', 'EARTH IS FREE', 'The last Elven forces on the planet are destroyed', [
+      { title: 'Victory', text: 'It is over. Not one Spire stands. Not one invader remains under arms on the soil of Earth.' },
+      { title: 'What Comes Next', text: 'The fleet that brought them is still out there, and so is wherever it came from. The Council has ordered every rocket program on Earth merged into one.' },
+    ]);
+  } else {
+    publish(s, 'extra', s.endReason.includes('capitulat') ? 'GOVERNMENTS SUE FOR TERMS' : 'EARTH FALLS SILENT', 'This is the final edition', [
+      { title: 'The End', text: s.endReason },
+    ]);
+  }
+}
+
+/** Called once per in-game hour. `stage` is the Elven adaptation stage. */
+export function societyTick(s: GameState, stage: number): void {
+  doctrineTick(s);
+
+  // Both meters drift toward where the state of the war says they should be.
+  const mt = moraleTarget(s), ut = unityTarget(s);
+  s.morale += clamp(mt - s.morale, -1, 1) / 24;
+  s.unity += clamp(ut - s.unity, -0.5, 0.5) / 24;
+  if (s.shortage) changeMorale(s, -1 / 24);
+  s.morale = clamp(s.morale, 0, 100);
+  s.unity = clamp(s.unity, 0, 100);
+
+  // Unrest: when morale is breaking, strikes shut down production.
+  if (s.morale < UNREST_MORALE && s.hour % 24 === 0 && rand(s) < 0.3) {
+    const cities = LAND_NODES.filter((n) => s.nodes[n.id].owner === 'human' && n.kind !== 'region' && s.nodes[n.id].strike === 0);
+    if (cities.length) {
+      const city = cities[Math.floor(rand(s) * cities.length)];
+      s.nodes[city.id].strike = 48;
+      addLog(s, `A general strike has shut down ${city.name} for two days.`, 'bad');
+    }
+  }
+
+  eventTick(s);
+
+  if (stage > s.lastStage) {
+    s.lastStage = stage;
+    const heads = ['', 'THE ENEMY IS LEARNING', 'WYVERNS OVERHEAD', 'A CHANGED ENEMY'];
+    const decks = ['', 'Elven siege weapons sighted for the first time', 'Elven aircraft enter the war', 'The Elven now fight with combined arms'];
+    publish(s, 'extra', heads[stage], decks[stage], [{ title: 'Know the Enemy', text: STAGE_ANALYSIS[stage] }]);
+  }
+
+  if (s.hour > 0 && s.hour % WEEK === 0) weeklyEdition(s, stage);
+}

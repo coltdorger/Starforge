@@ -73,6 +73,11 @@ Their equipment should look elegant, ancient and advanced at once, not industria
 | `wyvern` | Wyvern | Aircraft with a narrow body and broad glowing wings |
 | `spire` | Spire | Tall crystalline landing beacon, about twice the height of other models |
 
+## Interface, icons, and maps
+
+The interface, icon sets, and illustrations are specified in `docs/UI_SPEC.md`. Map deliverables
+are described in `docs/ASTRA_SETUP_PROMPT.md`.
+
 ## Not yet needed
 
 Territory markers, mega city skylines, planets, and spacecraft are placeholders drawn in code.

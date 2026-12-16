@@ -34,8 +34,11 @@ Then open the address it prints (usually http://localhost:5173).
 - Artillery and cruisers fire into the next territory without being hit back.
 - Terrain matters: armor on plains and desert, infantry in cities, forests and mountains.
   Mountains can be fortified further than anywhere else.
+- Adopt doctrines in the Doctrine tab. Some choices close others for the rest of the war.
+- Watch morale and unity in the top bar. Random events will ask you for decisions that move
+  them, and The Earth Dispatch reports how the war and your choices are going.
 - You win when no Elven units, Spires, or Elven-held territory remain. You lose if all six mega
-  cities fall.
+  cities fall, or if morale collapses to zero.
 
 The game saves in your browser once per in-game day and when you press Save.
 
@@ -43,13 +46,14 @@ The game saves in your browser once per in-game day and when you press Save.
 
 ```
 src/
-  data/      Game content as data: map, terrain, units, tech. Tune balance here.
-  game/      The rules engine. Plain TypeScript, no renderer or browser code.
+  data/      Game content as data: map, terrain, units, tech, doctrines, events.
+  game/      The rules. engine.ts runs the war, society.ts runs the home front
+             (morale, unity, doctrines, events, newspaper). No renderer or browser code.
   render/    Three.js top-down 3D view and model loading.
   ui/        Panels, top bar, and modals.
   main.ts    Wires the engine, view, and UI together.
 tests/       Rules tests (Vitest).
-docs/        Design document and the asset spec for model artists.
+docs/        Design, roadmap, and the model and interface specs for Astra 6.3.
 public/models/final/   Final 3D models go here.
 ```
 
@@ -66,7 +70,10 @@ To replace one, export it as `<unit id>.glb` and put it in `public/models/final/
 game and it is used automatically. Unit ids and model requirements are in
 [docs/ASSET_SPEC.md](docs/ASSET_SPEC.md).
 
-## Design
+## Documents
 
-See [docs/DESIGN.md](docs/DESIGN.md) for the rules, the Elven escalation, terrain, and what is
-planned next (fleets, planetary assault, the solar system, and the wider galaxy).
+- [docs/DESIGN.md](docs/DESIGN.md): the rules, the Elven escalation, terrain, and the home front.
+- [docs/ROADMAP.md](docs/ROADMAP.md): what is built, what is waiting on design, and what comes next.
+- [docs/UI_SPEC.md](docs/UI_SPEC.md): every screen and element of the interface, for Astra 6.3.
+- [docs/ASSET_SPEC.md](docs/ASSET_SPEC.md): every 3D model needed and its technical rules.
+- [docs/ASTRA_SETUP_PROMPT.md](docs/ASTRA_SETUP_PROMPT.md): the prompt that starts Astra 6.3 on the project.

@@ -6,9 +6,16 @@ import { LAND_NODES, MEGA_CITIES, NODES, NODE_LIST, distKm, type MapNode } from 
 import { FORT_DEFENSE_PER_LEVEL, MAX_DEFENSE, MEGA_DEFENSE, TERRAIN } from '../data/terrain';
 import { TECHS, TECH_LIST } from '../data/tech';
 import { UNITS } from '../data/units';
-import type { Faction, GameState, LogEntry, Resources, Unit, UnitClass } from './types';
+import { addLog, pick, rand } from './core';
+import {
+  START_MORALE, START_UNITY, getMods, moraleCombat, moraleEconomy, newWeek, onCapture, onEnd, onGameStart,
+  onInvasion, onLandingRepelled, onLosses, onSpireDestroyed, onTech, societyTick, unityCombat, unityEconomy,
+} from './society';
+import type { Faction, GameState, Resources, Unit, UnitClass } from './types';
 
-export const SAVE_VERSION = 1;
+export { addLog } from './core';
+
+export const SAVE_VERSION = 2;
 export const PREP_HOURS = 30 * 24;
 export const WAVE_INTERVAL = 7 * 24;
 export const WAVE_NOTICE = 72;
@@ -28,23 +35,6 @@ export const STAGE_NAMES = [
 ];
 
 // ---------- helpers ----------
-
-function rand(s: GameState): number {
-  s.rng = (s.rng + 0x6d2b79f5) | 0;
-  let t = s.rng;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}
-
-function pick<T>(s: GameState, list: T[]): T {
-  return list[Math.floor(rand(s) * list.length)];
-}
-
-export function addLog(s: GameState, msg: string, kind: LogEntry['kind'] = 'info'): void {
-  s.log.push({ hour: s.hour, msg, kind });
-  if (s.log.length > 80) s.log.splice(0, s.log.length - 80);
-}
 
 export function hasTech(s: GameState, id: string): boolean {
   return !!s.techs[id];
@@ -74,7 +64,7 @@ function isGround(u: Unit): boolean {
 /** How adapted the Elven are to human warfare. Rises with time since the invasion began. */
 export function stageAt(s: GameState, hour: number): number {
   if (hour < s.invasionHour) return 0;
-  const days = (hour - s.invasionHour) / 24;
+  const days = (hour - s.invasionHour) / 24 / (1 + getMods(s).adaptSlow);
   return days < 10 ? 0 : days < 25 ? 1 : days < 45 ? 2 : 3;
 }
 
@@ -106,9 +96,22 @@ export function createGame(seed = 1): GameState {
     spiresDestroyed: 0,
     battles: [],
     log: [],
+    morale: START_MORALE,
+    unity: START_UNITY,
+    doctrines: {},
+    doctrine: null,
+    doctrineHours: 0,
+    event: null,
+    nextEventHour: 72,
+    eventsSeen: [],
+    news: [],
+    nextNewsId: 1,
+    week: newWeek({ morale: START_MORALE, unity: START_UNITY }),
+    lastStage: 0,
+    endReason: '',
   };
   for (const n of NODE_LIST) {
-    s.nodes[n.id] = { owner: n.kind === 'sea' ? 'none' : 'human', fort: 0, fortHours: 0, capture: 0, queue: [] };
+    s.nodes[n.id] = { owner: n.kind === 'sea' ? 'none' : 'human', fort: 0, fortHours: 0, capture: 0, queue: [], strike: 0 };
   }
   for (const t of TECH_LIST) if (t.start) s.techs[t.id] = true;
   for (const m of MEGA_CITIES) {
@@ -116,6 +119,7 @@ export function createGame(seed = 1): GameState {
     spawn(s, 'armored_vehicle', m.id);
   }
   addLog(s, 'Deep-space arrays have detected an Elven fleet. It reaches Earth in 30 days. Prepare.', 'bad');
+  onGameStart(s);
   return s;
 }
 
@@ -153,6 +157,13 @@ export function incomePerDay(s: GameState): Resources {
   if (hasTech(s, 'industrial_surge')) r.materials *= 1.25;
   if (hasTech(s, 'research_network')) r.research *= 1.25;
   if (hasTech(s, 'grid_hardening')) { r.energy *= 1.25; r.credits *= 1.15; }
+  // Doctrines, then the home front: morale drives credits and manpower, unity drives
+  // materials and research.
+  const m = getMods(s);
+  r.credits *= (1 + m.credits) * moraleEconomy(s);
+  r.manpower *= (1 + m.manpower) * moraleEconomy(s);
+  r.materials *= (1 + m.materials) * unityEconomy(s);
+  r.research *= (1 + m.research) * unityEconomy(s);
   for (const u of s.units) {
     if (u.faction !== 'human') continue;
     const d = UNITS[u.type];
@@ -180,6 +191,7 @@ function economy(s: GameState): void {
       s.techs[id] = true;
       s.research[k] = null;
       addLog(s, `Research complete: ${TECHS[id].name}.`, 'good');
+      onTech(s, TECHS[id].name);
     }
   }
 }
@@ -247,37 +259,46 @@ export function fortCap(s: GameState, node: string): number {
   return 0;
 }
 
+export function fortCost(s: GameState): { credits: number; materials: number; hours: number } {
+  const k = 1 - Math.min(0.75, getMods(s).fortDiscount);
+  return { credits: Math.round(FORT_COST.credits * k), materials: Math.round(FORT_COST.materials * k), hours: Math.round(FORT_HOURS * k) };
+}
+
 export function fortBlock(s: GameState, node: string): string | null {
   const ns = s.nodes[node];
   if (ns.owner !== 'human') return 'You do not control this territory.';
   if (!hasTech(s, 'fortifications_1')) return 'Needs Fortifications I.';
   if (ns.fortHours > 0) return 'Already building.';
   if (ns.fort >= fortCap(s, node)) return 'At the maximum level for this terrain and tech.';
-  if (s.resources.credits < FORT_COST.credits) return 'Not enough credits.';
-  if (s.resources.materials < FORT_COST.materials) return 'Not enough materials.';
+  const cost = fortCost(s);
+  if (s.resources.credits < cost.credits) return 'Not enough credits.';
+  if (s.resources.materials < cost.materials) return 'Not enough materials.';
   return null;
 }
 
 export function buildFort(s: GameState, node: string): string | null {
   const block = fortBlock(s, node);
   if (block) return block;
-  s.resources.credits -= FORT_COST.credits;
-  s.resources.materials -= FORT_COST.materials;
-  s.nodes[node].fortHours = FORT_HOURS;
+  const cost = fortCost(s);
+  s.resources.credits -= cost.credits;
+  s.resources.materials -= cost.materials;
+  s.nodes[node].fortHours = cost.hours;
   return null;
 }
 
 function production(s: GameState): void {
+  const speed = 1 + getMods(s).buildSpeed;
   for (const n of LAND_NODES) {
     const ns = s.nodes[n.id];
     if (ns.owner !== 'human') continue;
+    if (ns.strike > 0) { ns.strike--; continue; } // a general strike halts all work here
     if (ns.fortHours > 0 && --ns.fortHours === 0) {
       ns.fort++;
       addLog(s, `${n.name} fortified to level ${ns.fort}.`, 'good');
     }
     const item = ns.queue[0];
     if (!item) continue;
-    item.remaining -= n.kind === 'mega' ? 2 : 1;
+    item.remaining -= (n.kind === 'mega' ? 2 : 1) * speed;
     if (item.remaining <= 0) {
       ns.queue.shift();
       spawn(s, item.type, n.id);
@@ -289,7 +310,8 @@ function production(s: GameState): void {
 export function defenseBonus(s: GameState, node: string): number {
   const n = NODES[node];
   if (n.kind === 'sea') return 0;
-  const bonus = TERRAIN[n.terrain].defense + s.nodes[node].fort * FORT_DEFENSE_PER_LEVEL + (n.kind === 'mega' ? MEGA_DEFENSE : 0);
+  let bonus = TERRAIN[n.terrain].defense + s.nodes[node].fort * FORT_DEFENSE_PER_LEVEL + (n.kind === 'mega' ? MEGA_DEFENSE : 0);
+  if (s.nodes[node].owner === 'human') bonus += getMods(s).defense;
   return Math.min(MAX_DEFENSE, bonus);
 }
 
@@ -368,7 +390,8 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
     if (g.land > 0 && g.cargo < g.land) return 'No land route. Land units need transport ships (6 units each) to cross the sea.';
     return 'No route to that territory.';
   }
-  const speed = Math.min(...units.map((u) => UNITS[u.type].speed));
+  const armorSpeed = faction === 'human' ? 1 + getMods(s).armorSpeed : 1;
+  const speed = Math.min(...units.map((u) => UNITS[u.type].speed * (UNITS[u.type].class === 'armor' ? armorSpeed : 1)));
   for (const u of units) u.move = { path: [...path], progress: 0, speed, rough: g.land > 0 };
   return null;
 }
@@ -443,7 +466,7 @@ function scheduleWave(s: GameState): void {
 
 /** Hours of warning the player gets before a landing site is revealed. */
 export function warningHours(s: GameState): number {
-  return hasTech(s, 'orbital_tracking') ? 72 : hasTech(s, 'early_warning') ? 24 : 6;
+  return (hasTech(s, 'orbital_tracking') ? 72 : hasTech(s, 'early_warning') ? 24 : 6) + getMods(s).warning;
 }
 
 export function visibleLandings(s: GameState) {
@@ -460,7 +483,8 @@ export function landingDefense(s: GameState, node: string): number {
 }
 
 function invasion(s: GameState): void {
-  if (s.phase === 'prep' && s.hour >= s.invasionHour) {
+  const begins = s.phase === 'prep' && s.hour >= s.invasionHour;
+  if (begins) {
     s.phase = 'invasion';
     addLog(s, 'The Elven fleet is in orbit. The invasion has begun.', 'bad');
   }
@@ -487,12 +511,15 @@ function invasion(s: GameState): void {
     const name = NODES[l.node].name;
     if (!landed) {
       addLog(s, `Batteries at ${name} destroyed an entire Elven landing force.`, 'good');
+      onLandingRepelled(s);
       continue;
     }
     if (!unitsIn(s, l.node, 'elven').some((u) => u.type === 'spire')) spawn(s, 'spire', l.node);
     const lost = l.units.length - landed;
     addLog(s, `Elven forces landed at ${name}${lost ? ` (${lost} shot down on approach)` : ''}.`, 'bad');
   }
+
+  if (begins) onInvasion(s, due.map((l) => l.node));
 
   // Spires bring down a steady trickle of reinforcements.
   const stage = elvenStage(s);
@@ -547,6 +574,16 @@ function attackValue(s: GameState, u: Unit, cls: UnitClass, stage: number): numb
   return v;
 }
 
+/** Damage multipliers for Earth units from doctrines, morale and unity. */
+function humanAttackMods(s: GameState) {
+  const m = getMods(s);
+  return {
+    all: (1 + m.attack) * moraleCombat(s) * unityCombat(s),
+    ranged: 1 + m.ranged,
+    byClass: { armor: 1 + m.armor, infantry: 1 + m.infantry, air: 1 + m.air } as Partial<Record<UnitClass, number>>,
+  };
+}
+
 function fire(
   s: GameState, attackers: Unit[], defenders: Unit[], node: string, scale: number,
   stage: number, damage: Map<number, number>,
@@ -554,6 +591,7 @@ function fire(
   const n = NODES[node];
   const terrain = TERRAIN[n.terrain];
   const cover = defenseBonus(s, node);
+  const human = humanAttackMods(s);
   for (const a of attackers) {
     const ad = UNITS[a.type];
     const targets = defenders.filter((t) => attackValue(s, a, UNITS[t.type].class, stage) > 0);
@@ -574,6 +612,7 @@ function fire(
     if (a.faction === 'human') {
       if (s.shortage) dmg *= 0.75;
       if (hasTech(s, 'salvage_analysis')) dmg *= 1.1;
+      dmg *= human.all * (human.byClass[ad.class] ?? 1) * (ad.range === 1 ? human.ranged : 1);
     } else if (stage >= 3) {
       dmg *= 1.15;
     }
@@ -621,15 +660,20 @@ function combat(s: GameState): void {
   s.battles = battles;
 
   if (!damage.size) return;
+  let humanDead = 0, elvenDead = 0;
   for (const u of s.units) {
     const d = damage.get(u.id);
     if (!d) continue;
     u.hp -= d;
-    if (u.hp <= 0 && u.type === 'spire') {
+    if (u.hp > 0) continue;
+    if (u.faction === 'human') humanDead++; else elvenDead++;
+    if (u.type === 'spire') {
       s.spiresDestroyed++;
       addLog(s, `The Spire at ${NODES[u.node].name} has been destroyed.`, 'good');
+      onSpireDestroyed(s, u.node);
     }
   }
+  if (humanDead || elvenDead) onLosses(s, humanDead, elvenDead);
   s.units = s.units.filter((u) => u.hp > 0);
 }
 
@@ -655,6 +699,7 @@ function capture(s: GameState): void {
     ns.queue = [];
     ns.fortHours = 0;
     ns.fort = Math.floor(ns.fort / 2);
+    onCapture(s, n.id, invader);
     if (invader === 'human') addLog(s, `${n.name} has been liberated.`, 'good');
     else addLog(s, `${n.name} has fallen to the Elven.`, 'bad');
   }
@@ -664,14 +709,25 @@ function checkEnd(s: GameState): void {
   if (s.phase !== 'invasion') return;
   if (MEGA_CITIES.every((m) => s.nodes[m.id].owner === 'elven')) {
     s.phase = 'lost';
+    s.endReason = 'All six mega cities are in Elven hands. Organized resistance has ended.';
     addLog(s, 'Every mega city has fallen. Earth is lost.', 'bad');
+    onEnd(s);
+    return;
+  }
+  if (s.morale <= 0) {
+    s.phase = 'lost';
+    s.endReason = 'Public morale has collapsed. With their cities in revolt, Earth\'s governments have capitulated to the Elven.';
+    addLog(s, 'Morale has collapsed. The governments of Earth have capitulated.', 'bad');
+    onEnd(s);
     return;
   }
   const elvenLeft = s.units.some((u) => u.faction === 'elven');
   const occupied = LAND_NODES.some((n) => s.nodes[n.id].owner === 'elven');
   if (s.wavesSent >= 1 && !s.landings.length && !elvenLeft && !occupied) {
     s.phase = 'won';
+    s.endReason = 'The last Elven forces on Earth are destroyed.';
     addLog(s, 'The last Elven forces on Earth are destroyed. Earth is ours again.', 'good');
+    onEnd(s);
   }
 }
 
@@ -682,6 +738,7 @@ export function tick(s: GameState): void {
   if (s.phase === 'won' || s.phase === 'lost') return;
   s.hour++;
   economy(s);
+  societyTick(s, elvenStage(s));
   production(s);
   movement(s);
   invasion(s);

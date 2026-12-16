@@ -14,7 +14,11 @@ The project is in the StarForge Git repository. Before designing anything, read:
 - README.md: what the game is and how to run it (npm install, npm run dev).
 - docs/DESIGN.md: setting, the Elven, terrain, units, combat, and what is planned next.
 - docs/ASSET_SPEC.md: every model needed and the technical rules a model must follow.
-- src/data/units.ts and src/data/map.ts: the unit list and the territories, with their ids.
+- docs/UI_SPEC.md: every screen, element, state, and icon of the interface. This is your
+  brief for the interface; follow it closely.
+- docs/ROADMAP.md: what is built, what is waiting on you, and what comes next.
+- src/data/units.ts, src/data/map.ts, src/data/tech.ts, src/data/doctrines.ts and
+  src/data/events.ts: the units, territories, research, doctrines, and events, with ids.
 - src/ui/style.css and src/ui/ui.ts: the current interface, which is a plain placeholder.
 Run the game and play a few minutes so you see what exists. Everything visual in it today is
 a placeholder waiting for your work.
@@ -23,6 +27,9 @@ THE GAME IN BRIEF
 - Chapter 1, built and playable: defend modern-era Earth from an Elven invasion on a
   top-down 3D map of 57 land territories and 13 sea zones, with six mega cities as the main
   objectives (New York, São Paulo, London, Lagos, Delhi, Tokyo).
+- The war is also fought at home: a doctrine tree with mutually exclusive paths, morale and
+  alliance unity meters, random events that demand decisions, and a newspaper, The Earth
+  Dispatch, that reports how the war and the player's choices are going.
 - Later chapters: colonize the solar system, then fight across a galaxy that is not yet
   named. Fleets of individual ships, orbital combat, and planetary invasion are coming, so
   the visual language you set now has to stretch from tanks to starships.
@@ -49,16 +56,16 @@ YOUR THREE AREAS
   landing effect. Propose these and Claude will add them to the spec and the loader.
 
 2. USER INTERFACE
-- Redesign the whole interface: top bar (date, speed controls, five resources, invasion
-  status), territory panel (terrain, defense, units, production queue), research panel (two
-  tech trees with tiers and prerequisites), event log, unit info panel, start and end
-  screens, alerts and tooltips.
+- Redesign the whole interface as specified in docs/UI_SPEC.md: top bar (date, speed,
+  five resources, morale, unity, alerts, war status), territory panel, research trees, the
+  doctrine tree (a full-screen tree with exclusive paths, the centerpiece strategy screen),
+  the newspaper in weekly and extra layouts, the decision dialog for random events, the log,
+  unit info panel, start and end screens, and toasts.
 - Keep every piece of information and every control that exists today; you are changing how
   it looks and how it is laid out, not what it does.
 - Design for desktop at 1366 x 768 and up. Text must stay readable over a busy 3D map.
-- Deliver: mockups of each screen as PNG, a style guide (colors, type, spacing, panel and
-  button styles) as design tokens, and icons as SVG for resources, unit classes, terrain
-  types, and tech items. Put them in design/ui/. Claude implements them in code.
+- Deliver exactly what docs/UI_SPEC.md section 11 lists: design tokens, a style guide, the
+  13 mockups, and the icon sets, in design/ui/. Claude implements them in code.
 
 3. MAPS
 - Earth: design the map the Chapter 1 game is played on. Real continents and coastlines,
@@ -84,7 +91,8 @@ Before producing final assets, deliver a visual direction package and wait for m
 1. A one-page style guide: palette, materials, and shape language for Earth and the Elven.
 2. Two finished sample models, one per faction: the Main Battle Tank (tank.glb) and the
    Walker (walker.glb), placed in public/models/final/ so I can see them in the game.
-3. One interface mockup: the main game screen with a territory selected.
+3. Two interface mockups: the main game screen with a mega city selected, and the
+   full-screen doctrine tree.
 4. One map sample: a single region of the Earth map (Europe and North Africa) at final
    quality, showing terrain, borders, a mega city, and smaller cities.
 After I approve the direction, continue with the remaining models, then the full interface,

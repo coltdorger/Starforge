@@ -4,19 +4,26 @@
 import { MEGA_CITIES, NODES } from '../data/map';
 import { TERRAIN } from '../data/terrain';
 import { TECHS, TECH_LIST } from '../data/tech';
+import { DOCTRINES, DOCTRINE_LIST, type DoctrineBranch } from '../data/doctrines';
+import { EVENTS, EVENT_TIMEOUT } from '../data/events';
 import { HUMAN_UNITS, UNITS } from '../data/units';
 import {
-  CAPTURE_HOURS, FORT_COST, STAGE_NAMES, buildBlock, defenseBonus, elvenStage, fortBlock, fortCap,
+  CAPTURE_HOURS, STAGE_NAMES, buildBlock, defenseBonus, elvenStage, fortBlock, fortCap, fortCost,
   incomePerDay, landingDefense, megaCount, nodeYield, researchBlock, unitsIn, visibleLandings,
 } from '../game/engine';
-import type { GameState, UnitDef } from '../game/types';
+import {
+  PAPER_NAME, doctrineBlock, doctrineClosed, effectsText, moraleLabel, optionBlock, unityLabel,
+} from '../game/society';
+import type { GameState, NewsIssue, UnitDef } from '../game/types';
 
 export interface UIState {
   node: string | null;
   /** Unit type -> how many of the player's units of that type are selected in the territory. */
   picks: Record<string, number>;
-  tab: 'research' | 'events';
+  tab: 'research' | 'doctrine' | 'news' | 'log';
   speed: number;
+  /** Highest newspaper issue id the player has opened or been shown. */
+  newsSeen: number;
 }
 
 export interface Handlers {
@@ -28,6 +35,11 @@ export interface Handlers {
   fortify(): void;
   research(id: string): void;
   info(type: string): void;
+  adopt(id: string): void;
+  cancelDoctrine(): void;
+  paper(id: number): void;
+  event(): void;
+  choose(index: number): void;
   changed(): void;
 }
 
@@ -79,6 +91,11 @@ export class UI {
       case 'fort': this.h.fortify(); break;
       case 'research': this.h.research(v); break;
       case 'info': this.h.info(v); break;
+      case 'adopt': this.h.adopt(v); break;
+      case 'cancel-doctrine': this.h.cancelDoctrine(); break;
+      case 'paper': this.h.paper(Number(v)); break;
+      case 'event': this.h.event(); break;
+      case 'choose': this.h.choose(Number(v)); break;
       case 'tab': u.tab = v as UIState['tab']; break;
       case 'plus': u.picks[v] = (u.picks[v] ?? 0) + 1; break;
       case 'minus': u.picks[v] = Math.max(0, (u.picks[v] ?? 0) - 1); break;
@@ -96,8 +113,8 @@ export class UI {
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), 3500);
   }
 
-  showModal(html: string): void {
-    this.modal.innerHTML = `<div class="card">${html}</div>`;
+  showModal(html: string, wide = false): void {
+    this.modal.innerHTML = `<div class="card${wide ? ' wide' : ''}">${html}</div>`;
     this.modal.classList.add('show');
   }
 
@@ -137,8 +154,15 @@ export class UI {
       ${res('Credits', r.credits, inc.credits)}${res('Manpower', r.manpower, inc.manpower)}
       ${res('Materials', r.materials, inc.materials)}${res('Energy', r.energy, inc.energy)}
       <span class="res">Research <b>${Math.round(inc.research)}</b><small>/d</small></span>
+      ${this.meter('Morale', s.morale, moraleLabel(s.morale))}${this.meter('Unity', s.unity, unityLabel(s.unity))}
+      ${s.event ? `<button class="alert" data-a="event">Decision needed: ${esc(EVENTS[s.event.id].title)} (${EVENT_TIMEOUT - (s.hour - s.event.hour)}h)</button>` : ''}
       ${s.shortage ? '<span class="bad">Shortage: units fight at 75%</span>' : ''}
       ${status}<button data-a="save">Save</button><button data-a="new">New game</button>`;
+  }
+
+  private meter(name: string, value: number, label: string): string {
+    const cls = value >= 50 ? 'good' : value >= 25 ? 'warn' : 'bad';
+    return `<span class="res meter" title="${name}: ${label}">${name} <b class="${cls}">${Math.round(value)}%</b> <small>${label}</small></span>`;
   }
 
   /** The player's units selected in the current territory, as unit ids. */
@@ -178,9 +202,10 @@ export class UI {
         const y = nodeYield(n);
         html += `<p class="dim">Yields per day: ${y.credits}c · ${y.manpower} mp · ${y.materials} mat · ${y.energy} en · ${y.research} res</p>`;
         const block = fortBlock(s, id);
+        const fc = fortCost(s);
         const building = ns.fortHours > 0 ? ` (building, ${ns.fortHours}h)` : '';
         html += `<div class="row"><span class="grow">Fortification ${ns.fort}/${fortCap(s, id)}${building}</span>
-          <button data-a="fort" ${block ? 'disabled' : ''} title="${esc(block ?? '')}">Fortify ${FORT_COST.credits}c · ${FORT_COST.materials} mat</button></div>`;
+          <button data-a="fort" ${block ? 'disabled' : ''} title="${esc(block ?? '')}">Fortify ${fc.credits}c · ${fc.materials} mat</button></div>`;
       }
     }
 
@@ -219,6 +244,7 @@ export class UI {
 
     if (ns.owner === 'human' && (n.kind === 'mega' || n.kind === 'city')) {
       html += `<h3>Production${n.kind === 'mega' ? ' (double speed)' : ''}</h3>`;
+      if (ns.strike > 0) html += `<p class="bad">General strike: no production for ${ns.strike}h. Raise morale to stop strikes.</p>`;
       ns.queue.forEach((q, i) => {
         html += `<div class="row"><span class="grow">${UNITS[q.type].name}</span><small>${i === 0 ? duration(Math.ceil(q.remaining / (n.kind === 'mega' ? 2 : 1))) : 'queued'}</small>
           <button data-a="cancel" data-v="${i}">✕</button></div>`;
@@ -238,13 +264,17 @@ export class UI {
 
   private rightHtml(s: GameState): string {
     const tab = this.ui.tab;
-    let html = `<div class="tabs"><button data-a="tab" data-v="research" class="${tab === 'research' ? 'on' : ''}">Research</button>
-      <button data-a="tab" data-v="events" class="${tab === 'events' ? 'on' : ''}">Events</button></div>`;
-    if (tab === 'events') {
+    const unread = s.news.filter((n) => n.id > this.ui.newsSeen).length;
+    const tabBtn = (id: UIState['tab'], label: string) => `<button data-a="tab" data-v="${id}" class="${tab === id ? 'on' : ''}">${label}</button>`;
+    let html = `<div class="tabs">${tabBtn('research', 'Research')}${tabBtn('doctrine', 'Doctrine')}
+      ${tabBtn('news', unread ? `News (${unread})` : 'News')}${tabBtn('log', 'Log')}</div>`;
+    if (tab === 'log') {
       html += `<div class="log">`;
       for (const e of [...s.log].reverse()) html += `<p class="${e.kind === 'info' ? '' : e.kind}"><time>${clock(e.hour)}</time>${esc(e.msg)}</p>`;
       return html + `</div>`;
     }
+    if (tab === 'news') return html + this.newsListHtml(s);
+    if (tab === 'doctrine') return html + this.doctrineHtml(s);
     for (const tree of ['technology', 'military'] as const) {
       const active = s.research[tree];
       html += `<h3>${tree === 'technology' ? 'Technology tree' : 'Military tree'}</h3>`;
@@ -266,6 +296,75 @@ export class UI {
       }
     }
     return html;
+  }
+
+  private doctrineHtml(s: GameState): string {
+    let html = '';
+    if (s.doctrine) {
+      const d = DOCTRINES[s.doctrine];
+      const p = s.doctrineHours / (d.days * 24);
+      html += `<div class="tech"><div class="row"><span class="grow">Adopting <b>${d.name}</b></span><small>${duration(d.days * 24 - s.doctrineHours)} left</small>
+        <button data-a="cancel-doctrine" title="Progress is lost">Cancel</button></div><div class="bar"><i style="width:${pct(p)}"></i></div></div>`;
+    } else {
+      html += `<p class="bad">No doctrine is being adopted.</p>`;
+    }
+    html += `<p class="dim">One doctrine at a time. Choosing one path can close another for the rest of the war.</p>`;
+    const branches: DoctrineBranch[] = ['Summit', 'Command', 'Warfare', 'Society', 'Intelligence'];
+    for (const branch of branches) {
+      html += `<h3>${branch}</h3>`;
+      for (const d of DOCTRINE_LIST.filter((x) => x.branch === branch)) {
+        const done = !!s.doctrines[d.id];
+        const closed = doctrineClosed(s, d.id);
+        const block = doctrineBlock(s, d.id);
+        let right: string;
+        if (done) right = `<small class="good">Adopted</small>`;
+        else if (s.doctrine === d.id) right = `<small>${pct(s.doctrineHours / (d.days * 24))}</small>`;
+        else if (closed) right = `<small class="bad">Closed</small>`;
+        else right = `<button data-a="adopt" data-v="${d.id}" ${block ? 'disabled' : ''} title="${esc(block ?? '')}">${d.days} days</button>`;
+        const rivals = d.excludes.length && !done && !closed ? ` <span class="warn">Closes ${d.excludes.map((x) => DOCTRINES[x].name).join(' and ')}.</span>` : '';
+        html += `<div class="tech ${done ? 'done' : ''} ${closed ? 'closed' : ''}" style="margin-left:${(d.row - 1) * 10}px">
+          <div class="row"><span class="grow"><b>${d.name}</b></span>${right}</div>
+          <small>${d.effect}${rivals}${!done && !closed && block && s.doctrine !== d.id ? ` <span class="bad">${esc(block)}</span>` : ''}</small>
+          <small class="dim"><i>${esc(d.desc)}</i></small></div>`;
+      }
+    }
+    return html;
+  }
+
+  private newsListHtml(s: GameState): string {
+    let html = `<p class="dim">${PAPER_NAME} prints a weekly edition, and an extra when something big happens.</p>`;
+    for (const n of [...s.news].reverse()) {
+      const fresh = n.id > this.ui.newsSeen;
+      html += `<div class="tech"><button class="link news-item" data-a="paper" data-v="${n.id}">
+        <small class="dim">${clock(n.hour)} · ${n.kind === 'extra' ? '<span class="warn">EXTRA</span>' : 'Weekly'}${fresh ? ' · <span class="good">new</span>' : ''}</small>
+        <b>${esc(n.headline)}</b></button></div>`;
+    }
+    return html;
+  }
+
+  paperHtml(n: NewsIssue): string {
+    return `<div class="paper">
+      <div class="masthead">${PAPER_NAME.toUpperCase()}</div>
+      <div class="dateline"><span>${clock(n.hour)}</span><span>${n.kind === 'extra' ? 'EXTRA EDITION' : 'WEEKLY EDITION'}</span><span>No. ${n.id}</span></div>
+      <h1>${esc(n.headline)}</h1>
+      <p class="deck">${esc(n.deck)}</p>
+      <div class="columns">${n.stories.map((st) => `<div class="story"><h4>${esc(st.title)}</h4><p>${esc(st.text)}</p></div>`).join('')}</div>
+      <div class="dateline"><span>Public confidence ${n.morale}%</span><span>Allied cooperation ${n.unity}%</span></div>
+    </div><div class="actions"><button data-a="close">Close</button></div>`;
+  }
+
+  eventHtml(s: GameState): string {
+    const def = EVENTS[s.event!.id];
+    const left = EVENT_TIMEOUT - (s.hour - s.event!.hour);
+    const options = def.options.map((o, i) => {
+      const block = optionBlock(s, o);
+      return `<button class="choice" data-a="choose" data-v="${i}" ${block ? 'disabled' : ''}>
+        <b>${esc(o.label)}</b><small>${effectsText(o)}${block ? ` · <span class="bad">${block}</span>` : ''}</small></button>`;
+    }).join('');
+    return `<p class="dim">DECISION REQUIRED · ${left}h to answer</p><h1 class="event-title">${esc(def.title)}</h1>
+      <p>${esc(def.text)}</p>${options}
+      <p class="dim">If no decision is made in time, events take their own course and Unity drops by 3.</p>
+      <div class="actions"><button data-a="close">Decide later</button></div>`;
   }
 
   unitInfoHtml(type: string): string {

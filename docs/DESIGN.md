@@ -31,7 +31,8 @@ least one Spire stands, so destroying Spires early ends the war early.
 - Preparation: 30 in-game days before the first landings.
 - Invasion: a first wave of 4 landings, then a wave every 7 days for as long as a Spire stands.
 - Win: no Elven units, Spires, or Elven-held territory remain.
-- Lose: all six mega cities are Elven-held.
+- Lose: all six mega cities are Elven-held, or morale falls to zero and the governments
+  capitulate.
 
 ## Map
 
@@ -102,6 +103,56 @@ See `src/data/tech.ts`.
   combat they fight at half strength.
 - Aircraft can only be hurt by units with an attack against air.
 - Batteries shoot down part of any landing force before it reaches the ground.
+
+## The home front
+
+The war is also fought at home. Rules are in `src/game/society.ts`; content is data in
+`src/data/doctrines.ts` and `src/data/events.ts`.
+
+### Morale and Alliance Unity
+
+Two meters from 0 to 100, both neutral at 60.
+
+| | Morale | Alliance Unity |
+|---|---|---|
+| Means | The public's will to keep fighting | How well Earth's nations work together |
+| Income | Credits and manpower, from -24% to +16% | Materials and research, from -24% to +16% |
+| Combat | -18% to +12% damage | -12% to +8% damage |
+| Settles toward | A level set by mega cities held and territory occupied | 55, shifted by command doctrines |
+
+Morale moves when territory changes hands (a mega city is worth 10 points either way), when
+Spires fall, with losses on both sides, and during shortages. Below 25, general strikes halt
+production in random cities for two days. At zero the game is lost. Unity moves with
+decisions, doctrines, and the loss or recovery of mega cities.
+
+### Doctrines
+
+A branching tree of 19 political and military choices. One is adopted at a time and each takes
+3 to 9 days, so a campaign has time for only part of the tree. Three sets of choices are
+mutually exclusive, and picking one closes the rival path for the rest of the war:
+
+- Command: United Military Conference (shared command, higher unity, firepower) or Sovereign
+  Commands (home defense, fortification, manpower).
+- Warfare: Mobile Warfare, Massed Firepower, or Defense in Depth.
+- Society: Total Mobilization (more men and output, lower morale) or Free Press Charter
+  (higher, more resilient morale and war bonds).
+
+A fourth branch, Intelligence, gives earlier landing warnings and slows Elven adaptation.
+
+### Random events
+
+Every 4 to 9 days an event is drawn from those whose conditions fit the state of the war: a
+dispute over supreme command, a munitions strike, refugee columns, an Elven offer of terms.
+Each has two or three responses that trade morale, unity, and resources against each other.
+None is free. An event left unanswered for 48 hours resolves itself and costs unity. Each
+event happens at most once per campaign. There are 17.
+
+### The newspaper
+
+The Earth Dispatch prints a weekly edition and an extra whenever something big happens. Every
+story is generated from what actually happened: territory lost and retaken, losses on both
+sides, the trend of morale and unity, research and doctrines completed, how the Elven are
+adapting, and how each of the player's decisions played out.
 
 ## Not in this build
 

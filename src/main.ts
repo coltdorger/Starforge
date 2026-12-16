@@ -1,5 +1,6 @@
 import { NODES } from './data/map';
 import { buildFort, cancelBuild, createGame, orderMove, queueBuild, startResearch, tick } from './game/engine';
+import { adoptDoctrine, cancelDoctrine, resolveEvent } from './game/society';
 import { clearSave, loadGame, saveGame } from './game/save';
 import type { GameState } from './game/types';
 import { loadFinalModels } from './render/models';
@@ -7,7 +8,9 @@ import { MapView, ModelPreview } from './render/view';
 import { UI, clock, type UIState } from './ui/ui';
 
 let state: GameState = createGame((Date.now() & 0x7fffffff) || 1);
-const uiState: UIState = { node: null, picks: {}, tab: 'research', speed: 0 };
+const uiState: UIState = { node: null, picks: {}, tab: 'research', speed: 0, newsSeen: 0 };
+/** The pending event the player has already been shown, so it is not reopened every frame. */
+let eventShown = '';
 let dirty = true;
 let preview: ModelPreview | null = null;
 let endShown = false;
@@ -26,8 +29,45 @@ const ui = new UI(uiState, {
     preview = new ModelPreview(document.getElementById('preview') as HTMLCanvasElement);
     preview.show(type);
   },
+  adopt: (id) => report(adoptDoctrine(state, id)),
+  cancelDoctrine: () => cancelDoctrine(state),
+  paper: (id) => showPaper(id),
+  event: () => { if (state.event) ui.showModal(ui.eventHtml(state)); },
+  choose: (i) => {
+    const error = resolveEvent(state, i);
+    if (error) ui.toast(error);
+    else ui.closeModal();
+  },
   changed: () => { dirty = true; },
 });
+
+function showPaper(id: number): void {
+  const issue = state.news.find((n) => n.id === id);
+  if (!issue) return;
+  uiState.newsSeen = Math.max(uiState.newsSeen, id);
+  ui.showModal(ui.paperHtml(issue), true);
+}
+
+/** Opens decisions and extra editions as they arrive. The game is paused while a modal is open. */
+function showArrivals(): void {
+  if (ui.modalOpen) return;
+  if (state.event) {
+    const key = `${state.event.id}@${state.event.hour}`;
+    if (key !== eventShown) {
+      eventShown = key;
+      ui.showModal(ui.eventHtml(state));
+      return;
+    }
+  }
+  const extra = state.news.find((n) => n.kind === 'extra' && n.id > uiState.newsSeen);
+  if (extra) { showPaper(extra.id); return; }
+  const weekly = state.news.find((n) => n.id > uiState.newsSeen);
+  if (weekly && uiState.tab !== 'news' && weekly.id !== toasted) {
+    toasted = weekly.id;
+    ui.toast(`${weekly.headline} — new edition in the News tab.`);
+  }
+}
+let toasted = 0;
 
 function report(error: string | null): void {
   if (error) ui.toast(error);
@@ -59,7 +99,11 @@ function showStart(confirmNew = false): void {
       <button id="fresh">New game</button>
       ${confirmNew ? '<button data-a="close">Cancel</button>' : ''}
     </div>`);
-  document.getElementById('continue')?.addEventListener('click', () => { state = saved!; begin(); });
+  document.getElementById('continue')?.addEventListener('click', () => {
+    state = saved!;
+    begin();
+    uiState.newsSeen = state.news.at(-1)?.id ?? 0;
+  });
   document.getElementById('fresh')?.addEventListener('click', () => {
     clearSave();
     state = createGame((Date.now() & 0x7fffffff) || 1);
@@ -70,6 +114,8 @@ function showStart(confirmNew = false): void {
 function begin(): void {
   uiState.node = null;
   uiState.picks = {};
+  uiState.newsSeen = 0;
+  eventShown = '';
   endShown = false;
   dirty = true;
   ui.closeModal();
@@ -83,7 +129,7 @@ function showEnd(): void {
   ui.showModal(`<h1 class="${won ? 'good' : 'bad'}">${won ? 'EARTH IS RETAKEN' : 'EARTH HAS FALLEN'}</h1>
     <p>${won
       ? `The last Elven forces were destroyed on ${clock(state.hour)}. Now we take the fight to them. Chapter 2, the solar system, comes next.`
-      : 'All six mega cities are in Elven hands.'}</p>
+      : state.endReason}</p>
     <div class="actions"><button id="fresh">New game</button><button data-a="close">Look at the map</button></div>`);
   document.getElementById('fresh')?.addEventListener('click', () => {
     clearSave();
@@ -109,6 +155,7 @@ function frame(now: number): void {
     }
   }
   if ((state.phase === 'won' || state.phase === 'lost') && !endShown) showEnd();
+  else if (!endShown) showArrivals();
   if (dirty && now - lastDraw > 120) {
     if (uiState.node && !NODES[uiState.node]) uiState.node = null;
     view.sync(state, uiState.node);
