@@ -26,7 +26,7 @@ function drum(m,x,y,z,r,h,axis='y',n=12,r2=r){
   if(axis==='x')g.rotateZ(-PI/2)
   if(axis==='z')g.rotateX(PI/2)
   // Omit internal end caps on nested wheel rings.
-  if(axis==='x'&&y===.467){
+  if(axis==='x'&&(y===.467||y===.777)){
     const ix=Array.from(g.index.array),start=6*n
     g.setIndex(ix.slice(0,start).concat(x>0?ix.slice(start,start+n*3):ix.slice(start+n*3)))
   }
@@ -48,16 +48,16 @@ function plate(m,x,y,z,w,h,d,c=.18,t=.86){
   loft(m,[1,t].map((s,k)=>[[-1+c,1],[1-c,1],[1,1-c],[1,-1+c],[1-c,-1],[-1+c,-1],[-1,-1+c],[-1,1-c]].map(([u,v])=>V(x+u*s*w/2,y+(k-.5)*h,z+v*s*d/2))))
 }
 function tank(){
-  const iron=coat('Charcoal steel',0x535549,.41,.69),rubber=coat('Track rubber',0x393937,.05,.91),steel=coat('Olive drab',0x9d9e7a,.23,.71),cap=coat('Field enamel',0xa6a889,.28,.65),edge=coat('Brushed edge',0xaaa796,.41,.66),white=coat('Recognition paint',0x9dcced,.08,.84),glass=coat('Optical glass',0x263e4d,.59,.18,0x082134),amber=coat('Lamp',0xf4cb82,.18,.31,0x7b5527)
+  const iron=coat('Charcoal steel',0x535549,.41,.69),rubber=coat('Track rubber',0x393937,.05,.91),steel=coat('Olive drab',0x9d9e7a,.23,.71),cap=coat('Field enamel',0xa6a889,.28,.65),edge=coat('Brushed edge',0xaaa796,.41,.66),white=coat('Recognition paint',0x9dcced,.08,.84),glass=coat('Optical glass',0x263e4d,.59,.18,0x082134),amber=coat('Lamp',0xf4cb82,.18,.31,0x694414)
   // Chamfered cross sections of the miniature, from back to front
   const sweep=(m,rows)=>loft(m,rows.map(([z,w,b,t,d=.1])=>[
    [-w,b], [w,b],[w,t-(t-b)*.45],[w-d,t],[-w+d,t],[-w,t-(t-b)*.45]
   ].map(([x,y])=>V(x,y,z))))
-  sweep(iron,[[-3.56,1.27,.69,1.37],[-2.91,1.35,.366,1.38],[2.88,1.35,.366,1.066],[3.63,1.26,.818,.987]])
-  sweep(steel,[[-3.68,1.64,1.018,1.433],[-1.18,1.67,1.018,1.427],[1.47,1.68,1.017,1.381],[3.65,1.61,.952,1.014]])
+  sweep(iron,[[-3.56,1.27,.69,1.37],[-2.91,1.35,.366,1.38],[2.88,1.35,.366,1.066],[3.619,1.266,.695,.997]])
+  sweep(steel,[[-3.68,1.64,1.018,1.433],[-1.18,1.67,1.018,1.427],[1.47,1.68,1.017,1.381],[3.65,1.61,.899,1.014]])
   // Broad low crown with swept cheeks and an offset rear overhang
   drum(iron,0,1.447,-.21,1.284,.132,'y',16)
-  sweep(steel,[[-2.892,1.174,1.587,2.149],[-1.37,1.338,1.512,2.28],[-.497,1.556,1.49,2.32,.25],[.456,1.546,1.495,2.288,.278],[1.558,1.144,1.539,2.178,.253],[1.878,.672,1.642,2.009,.21]])
+  sweep(steel,[[-2.892,1.174,1.587,2.149],[-1.37,1.338,1.512,2.28],[-.497,1.556,1.49,2.32,.25],[.456,1.546,1.495,2.288,.278],[1.542,1.217,1.523,2.159,.27],[1.961,.784,1.607,2.031,.277]])
   sweep(cap,[[-1.399,1.113,2.249,2.311],[-.243,1.216,2.252,2.346],[.643,1.06,2.205,2.29],[1.486,.861,2.152,2.209],[1.75,.481,1.992,2.057]])
   for(const s of [-1,1]){
     const x=s*1.426
@@ -83,8 +83,11 @@ function tank(){
       box(iron,x,.936,a*3.562,.721,.14,.168)
     }
     box(iron,x,.039,0,.688,.078,5.42)
+    box(rubber,x,.759,3.633,.705,.344,.062)
+    box(steel,x,.982,3.646,.745,.072,.151)
+    box(iron,s*1.171,.615,3.277,.233,.213,.337)
     for(let i=0;i<7;i++){
-      let z=-2.935+i*.966,h=i===0?.45:i<4?.625:.722
+      let z=-2.935+i*.966,h=i===0?.45:i<4?.625:.699
       let y=1.322-Math.max(0,z-1.25)*.128
       box(i%3===0?cap:steel,1.764*s,y-h/2,z,.177,h,.943)
       box(iron,1.866*s,y-.139,z,.041,.058,.196)
@@ -102,7 +105,7 @@ function tank(){
     box(iron,s*1.327,1.64,-2.795,.058,.055,1.152)
     for(let j=0;j<3;j++)box(iron,s*1.326,1.842,-2.41-.361*j,.046,.484,.039)
     box(iron,s*.753,1.443,-3.27,1.279,.046,.694)
-    for(let i=0;i<5;i++)box(steel,s*.753,1.473,-3.57+i*.14,1.228,.036,.047)
+    for(let i=0;i<4;i++)box(steel,s*.753,1.473,-3.57+i*.18,1.228,.036,.047)
     box(iron,x,1.146,3.113,.347,.157,.221)
     box(amber,x,1.146,3.229,.252,.086,.033)
     box(iron,x,1.239,3.105,.364,.037,.268)
@@ -118,11 +121,12 @@ function tank(){
     }
     box(iron,s*.977,2.264,-1.767,.087,.089,.343)
     box(steel,s*.977,2.315,-1.767,.069,.023,.404)
+    box(steel,s*.721,2.331,.568,.294,.099,.303)
     box(iron,s*1.104,2.276,-.432,.121,.214,.322)
     box(iron,s*1.156,2.243,-.733,.15,.212,.241)
     for(let j=0;j<4;j++)box(iron,s*1.014,1.269-.022*j,2.216+.135*j,.148,.051-j*.005,.052)
     // Panel seams and stencils
-    box(iron,s*.948,1.853,1.702,.042,.092,.508,-s*.91)
+    box(iron,s*1.025,1.828,1.765,.035,.065,.465,-s*.805)
     box(white,s*1.752,1.792,-1.681,.022,.174,.231)
     box(iron,s*.746,2.348,.24,.487,.072,.34)
     box(glass,s*.746,2.353,.414,.376,.058,.023)
@@ -132,7 +136,7 @@ function tank(){
     drum(steel,s*.761,1.82,-3.069,.199,.089,'x',8)
     box(iron,s*.883,1.152,2.767,.069,.129,.716)
     box(steel,s*.883,1.201,2.767,.115,.06,.669)
-    box(iron,s*.703,1.06,3.462,.112,.127,.248)
+    box(iron,s*.703,1.059,3.462,.112,.127,.248)
   }
   box(iron,0,1.86,-3.305,2.723,.062,.035)
   box(iron,0,1.644,-3.305,2.723,.062,.035)

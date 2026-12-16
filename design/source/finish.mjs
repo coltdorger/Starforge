@@ -153,18 +153,58 @@ export function finish(model){
        const streak=n(10,.85)*.12+n(23,.06)*.12
        const age=grit+streak+n(3)*.1
        if(camo){
-         const v=n(1.08,.71)+n(2.2)*.38+n(5.3)*.25+n(13)*.09
+         const v=n(.99,.71)+n(2.2)*.32+n(5.3)*.22+n(13)*.067
          // Three paint values cross part boundaries in object space.
          if(v>.151){r=.42;g=.43;b=.49}
-         else if(v<-.105){r=1.02;g=.796;b=.67}
-         else {r=.82;g=.92;b=.85}
+         else if(v<-.105){r=.91;g=.747;b=.682}
+         else {r=.78;g=.866;b=.794}
          if(Math.abs(X)<.9&&Z<-1.473&&Z>-2.729&&Y>2.14){
            const q=Math.abs(Math.abs(X)-.51*(Z+2.665))
-           if(q<.114&&n(30)<.425){r=.68;g=1.08;b=1.45}
+           if(q<.114&&n(30)<.425){r=.78;g=1.079;b=1.69}
          }
          const edge=(Math.abs(X)>1.838&&Y<1.37&&Math.abs(((Z+3.413)/.966)%1-.5)>.45)
          if(edge)r*=1.23,g*=1.22,b*=1.18
        }
+       // Scuffs, streaks and stenciled markings are baked, not floating meshes.
+       const ax=Math.abs(X)
+       if(camo&&Y>2.098&&Z<-1.416&&ax<1.113&&f.norm.y>.72){
+          const cut=Math.min(Math.abs(ax-.89),Math.abs(Z+1.615),Math.abs(Z+2.695))
+          if(cut<.018)r*=.44,g*=.46,b*=.48
+          else if(cut<.041)r*=1.27,g*=1.29,b*=1.3
+       }
+       if(camo&&ax>1.843&&ax<1.86&&Y<1.36&&Math.abs(f.norm.x)>.9){
+          const u=((Z+3.418)% .966)/.966
+          const top=1.322-Math.max(0,Math.round((Z+2.935)/.966)*.966-4.185)*.128-Y
+          const mark=Math.hypot(Math.min(Math.abs(u-.09),Math.abs(u-.91)),top-.108)
+          if(mark<.045){
+             const value=mark<.024?1.28:.23
+             r*=value;g*=value;b*=value
+          }
+          if(top<.036||u<.036||u>.968)r*=.62,g*=.61,b*=.63
+          if(top>.556){r*=.72;g*=.72;b*=.72}
+       }
+       if(ax>1.731&&Y<.698&&Math.abs(f.norm.x)>.9&&name==='Olive drab'){
+          const dZ=Z-Math.round(Z/.826)*.826-.019*Math.sign(X),dY=Y-.467
+          const theta=Math.atan2(dY,dZ),r0=Math.hypot(dZ,dY)
+          if(Math.abs(r0-.253)<.03&&Math.cos(8*theta)>.1){r*=.44;g*=.46;b*=.48}
+       }
+       if(Y<.135&&ax>1.723&&ax<1.8){
+          const m=Math.cos(Z*31)
+          if(m>.73){r*=.34;g*=.35;b*=.36}
+          if(m<-.59){r+=.26;g+=.25;b+=.24}
+       }
+       if(camo&&Y>1&&Y<1.378&&Z>1.7&&Z<3.647&&f.norm.y>.6){
+          const seam=Math.min(Math.abs(ax-1.085),Math.abs(Z-3.352))
+          if(seam<.022)r*=.49,g*=.49,b*=.49
+          if(seam>.024&&seam<.052)r+=.16,g+=.16,b+=.16
+       }
+       if(camo&&Y>1.65&&Y<2.154&&Z>.03&&Z<1.18&&ax>1.28&&Math.abs(f.norm.x)>.77){
+          let u=.86-Z, h=Y-1.68
+          const zero=u>0&&u<.194&&h>0&&h<.266&&Math.min(u,.194-u,h,.266-h)<.045
+          const seven=(u>.247&&u<.444&&h>.215&&h<.266)||(h>0&&h<.25&&Math.abs(u-.304-.478*h)<.026)
+          if((zero||seven)&&grain<.456)r=1.48,g=1.46,b=1.62
+       }
+       if(Z>6.76&&Math.abs(f.norm.z)>.98){r=.095;g=.095;b=.096}
        let dirt=clamp(1.22-Y*.86+n(4)*.57+grit)*.54
        if(!glow){
          r=mix(r,1.1,dirt)+age
@@ -173,12 +213,14 @@ export function finish(model){
          if(grain>.473&&n(17)>.09){r+=.24;g+=.24;b+=.24}
        }
      }else{
-       const wave=Math.sin(16*Y+12*n(1.4)+n(8)*1.25+X*9)
+       const wave=Math.sin(24*Y+16*n(1.4)+n(8)*1.25+X*13)
        const bloom=n(4)*.15+n(15)*.07+grain*.06
        r=.85+bloom+wave*.048
        g=.81+bloom+wave*.066
        b=.94+bloom*.48
-       if(wave>.975){r+=.08;g+=.16}
+       if(wave>.975){r+=.11;g+=.16}
+       const dust=clamp(.36-Y+n(8)*.22)
+       r+=dust*.63;g+=dust*.46;b-=dust*.12
      }
      const strength=glow?1:(.29+.71*Math.pow(light,.73))*(earth?.88+.12*clamp(Y*1.1):1)
      const value=(earth?.854:.99)*strength*255
