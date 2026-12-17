@@ -146,6 +146,11 @@ details show range and interception limits.
   `CONFIRM` to enable the separate launch button. A 3.2-second pause shows
   the detonation before the newspaper. A yellow-green map overlay, top bar
   warning and territory countdown remain while fallout is active.
+- Review shows estimated morale, unity and retaliation risk. The top bar
+  and map count down to impact. Afterward a crater persists while the panel
+  shows remaining recovery hours and reduced yield. Fallout is separate.
+- A battle result stays at the site for six hours. The log gives both losses
+  and duration. Notable results also run in the Dispatch.
 - In Intel, Automatic fortification sits beside production policy. The
   territory panel shows eligibility, queued priority or the reason for a
   delay. Exclude individual territories or take over paid work manually.
@@ -283,7 +288,7 @@ confirmation and name what will be closed.
 
 If no doctrine is in progress, the tab shows the warning "No doctrine is being adopted."
 
-Each of the 19 doctrines needs an icon.
+All 20 doctrine slots have icons. The capstone changes insignia by Society path.
 
 ### 6c. News tab
 
@@ -346,7 +351,7 @@ would add a great deal; there are about 15 distinct headline situations (listed 
 
 ### 7d. Decision dialog
 
-A random event that needs the player's answer. There are 17 events in `src/data/events.ts`.
+A random event that needs the player's answer. There are 21 events in `src/data/events.ts`.
 
 | Part | Content | Length |
 |---|---|---|
@@ -363,13 +368,13 @@ Effects use these eight labels: Credits, Manpower, Materials, Energy, Research, 
 and "Next Elven wave delayed". Show them with icons and make gains and losses obvious.
 Options are real trade-offs, not good versus bad, so do not style one as the default.
 
-Each event could carry an illustration; 17 would be needed.
+Each event could carry an illustration; 21 would be needed.
 
 ### 7e. End screens
 
 **Victory**: "EARTH IS RETAKEN", the date, and a line pointing to Chapter 2. **Defeat**:
 "EARTH HAS FALLEN" and the reason, which is either all six mega cities lost or morale
-collapsing to zero (capitulation). Buttons: New game, Look at the map. Both need key art.
+collapsing to zero (capitulation). After the pledge show the last free city or expired exile ending instead. Buttons: New game, Look at the map. Both need key art.
 
 ## 8. Toasts
 
@@ -388,7 +393,7 @@ Two meters the player manages throughout the war. Both run 0 to 100 and are neut
 | Affects | Credits and manpower income, and combat strength | Materials and research income, and combat strength |
 | Rises with | Liberating territory, destroying Spires, enemy losses, some decisions and doctrines | Shared-command doctrines, conciliatory decisions |
 | Falls with | Losing territory (a mega city is a heavy blow), own losses, shortages, harsh decisions | Disputes, favoritism, indecision (ignored events), losing mega cities |
-| At zero | The governments capitulate and the game is lost | No loss, but heavy penalties |
+| At zero | Capitulation unless Never Surrender has set a floor | No loss, but heavy penalties |
 
 | Range | Morale word | Unity word | Placeholder color |
 |---|---|---|---|
@@ -397,13 +402,22 @@ Two meters the player manages throughout the war. Both run 0 to 100 and are neut
 | 25 to 49 | Shaken | Strained | Warning |
 | 0 to 24 | Breaking | Fractured | Bad |
 
-Below 25 morale, general strikes shut down production in random cities for two days.
+Below 25 morale a general strike can shut a city down for up to two days.
+Both meters show a 24-hour trend. Select either to see the target, combat and
+income effects, and applied changes by source over 24 and 168 hours.
 
-The top bar shows the number and the word. A fuller design should also show the direction each
-meter is moving and, on demand, what is pushing it. The data for a breakdown is not exposed
-yet; ask Claude for it if your design needs it.
+Open Ministry of Information from that screen. The card shows credibility,
+funding levels, daily prices and benefits, two slots, fatigue, hours remaining,
+stop controls and hidden stories with leak times. An editorial decision pauses
+play and quotes the actual loss, possible refund and leak stakes. The official
+version runs immediately on suppression. A leak triggers an extra.
 
-## 10. Icons needed
+The bottom of Doctrine shows Never Surrender from the start. Check marks
+distinguish finished branch requirements and live world conditions. Its name,
+badge and effects reflect Society. Click the 12-day button when eligible.
+The top bar counts down exile. The defeat screen names the pledge and cause.
+
+## 10. Icons## 10. Icons needed
 
 Deliver as SVG, single color plus optional accent, legible at 16 px and 32 px.
 
@@ -416,12 +430,12 @@ Deliver as SVG, single color plus optional accent, legible at 16 px and 32 px.
 | Territory kinds | 4 | Mega city, city, region, sea zone |
 | Map states | 6 | Landing incoming, battle, capturing, fortified, strike, Spire |
 | Controls | 9 | Pause, 1x, 2x, 5x, 10x, save, new game, close, cancel |
-| Units | 19 | One per unit, for lists and zoomed-out map markers. Ids in `docs/ASSET_SPEC.md` |
+| Units | 37 | One per unit, for lists and zoomed-out map markers. Ids in `docs/ASSET_SPEC.md` |
 | Technologies | 22 | One per item in `src/data/tech.ts` |
-| Doctrines | 19 | One per item in `src/data/doctrines.ts` |
+| Doctrines | 20 | One per item in `src/data/doctrines.ts` |
 | Factions | 2 | Earth forces, Elven |
 
-Optional illustrations: 17 events, about 15 newspaper headline situations, start screen,
+Optional illustrations: 21 events, about 15 newspaper headline situations, start screen,
 victory, defeat.
 
 ## 11. What to deliver

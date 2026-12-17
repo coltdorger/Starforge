@@ -28,11 +28,11 @@ least one Spire stands, so destroying Spires early ends the war early.
 ## Flow and time
 
 - Real time with pause and 1x, 2x, 5x, 10x. At 1x, one in-game hour passes per second.
-- Preparation: 30 in-game days before the first landings.
+- Preparation: 120 in-game days before the first landings.
 - Invasion: a first wave of 4 landings, then a wave every 7 days for as long as a Spire stands.
-- Win: no Elven units, Spires, or Elven-held territory remain.
+- Win: no Elven units, Spires, or Elven-held territory remain and all inbound asteroids have resolved.
 - Lose: all six mega cities are Elven-held, or morale falls to zero and the governments
-  capitulate.
+  capitulate. Never Surrender changes both defeat rules as described below.
 
 ## Map
 
@@ -57,8 +57,9 @@ Each fortification level adds 10% defense. Mega cities add another 10%. The cap 
 
 ### Air operations
 
-Save version 3 records missions, home bases, fuel, ordnance, fallout and fortification
-settings. Version 2 campaigns cannot be resumed. The engine advances in hourly
+Save version 6 includes air orders, fuel, fallout, automatic defenses, retaliation,
+battle history, Ministry decisions, meter changes, capstone costs and exile.
+Earlier saves cannot be resumed. The engine advances in hourly
 ticks. A direct flight takes great-circle kilometers divided by the unit's own
 speed, arriving on the first tick at or after that time. Longitudes wrap over
 the Pacific. Flying over a territory never triggers combat there.
@@ -114,21 +115,40 @@ where absent, one percentage point per effective air attack point, capped at
 ### Nuclear consequences
 
 Orbital Defense also unlocks one nuclear payload per heavy bomber sortie.
-Each confirmed order reserves its quoted morale cost until resolution. Morale
-must exceed all outstanding costs. On detonation every unit present on either
+There is no morale requirement. The confirmation projects the current occupants
+and politics. The actual result uses conditions when the strike arrives.
+On detonation every unit present on either
 side takes 350 damage, or 1,000 for structures including Spires. Fortifications,
 queues, projects and facilities are destroyed. Fallout lasts 72 hours. Output
 and construction stop, and units present lose 2 HP hourly. Each detonation
 advances Elven adaptation by ten days and prints a special Dispatch edition.
 
-| Territory at confirmation | Morale loss | Unity loss | Support loss per foreign partner in President mode |
+| Territory at impact | Morale loss | Unity loss | Loss for partners with a city here or adjacent |
 |---|---:|---:|---:|
-| Region or sea | 15 | 10 | 10 |
+| Region or sea | 0 | 0 | 10 |
 | Occupied city | 24 | 16 | 15 |
 | Earth-held city | 32 | 24 | 20 |
 | Any mega city | 40 | 30 | 25 |
 
-Normal casualty and Spire morale changes still apply.
+The first strike that destroys enemies earns 6 morale, subsequent successes 2.
+Normal loss and Spire effects apply. The enemy casualty award uses battle
+scoring and its daily limit. Existing battles settle this award only once.
+Distant partners gain 3 support for successful open strikes.
+
+### Retaliation
+
+Only a detonation rolls for an asteroid. Repeated use, escalation and destruction
+of a Spire increase the chance. The weighted draw considers uncontested Earth
+cities, favoring the launch base, mega cities and industry. Detection uses the
+global landing warning, including research and Intelligence. Once detected,
+the trajectory stays fixed. Stationary orbital batteries and theater defense
+in or adjacent to the target can break the asteroid into fragments.
+
+A full impact destroys forts, queues and facilities, damages both sides and
+halves yield and production for ten days. Fragments leave buildings intact
+and cut output for four days. Neither changes ownership or adds radiation.
+Each detection, interception and impact makes the Dispatch. A Council debate
+can follow. The two responses change public opinion without binding future orders.
 
 ### Automatic fortification
 
@@ -141,7 +161,7 @@ Rank revealed landings first, then contested or enemy-adjacent territory,
 mega cities, cities with facilities or orders, and remaining land. Prefer
 lower fort levels within a tier and higher combined daily yield to break ties.
 Respect terrain and research caps and the player's command authority. Capture,
-fallout, strikes, exclusion and switching off pause automatic work. The log
+fallout, asteroid recovery, strikes, exclusion and switching off pause automatic work. The log
 summarizes starts once per day.
 
 ### Navy
@@ -211,13 +231,40 @@ Two meters from 0 to 100, both neutral at 60.
 
 Morale moves when territory changes hands (a mega city is worth 10 points either way), when
 Spires fall, with losses on both sides, and during shortages. Below 25, general strikes halt
-production in random cities for two days. At zero the game is lost. Unity moves with
+production in random cities for up to two days. At zero Earth capitulates unless it has adopted Never Surrender. Unity moves with
 decisions, doctrines, and the loss or recovery of mega cities.
+
+### Recovery, battles and the Ministry
+
+While a mega city remains free the target cannot drop below 45. Upward drift
+is faster than decay. A day without lost territory or a contested mega city
+earns a quiet-front bonus below target. Ordinary casualties have a daily limit.
+A city finishing a strike gets five days of protection.
+
+Local opposing forces open one battle. Deaths and withdrawals decide the
+winner, with a draw if both leave. The record includes elapsed hours, location
+and each side's losses. The victory award reflects casualties, mega cities,
+landing defense, Spires, initial odds and consecutive wins. Skirmishes below
+two casualties only have normal casualty effects. The Dispatch summarizes
+notable results and issues major victory extras.
+
+The Ministry can fund the home front and buy two simultaneous campaigns.
+Each pays daily in advance and stops when funds run out. Broadcast stations
+extend new campaigns and protect their city. Repeating a campaign too soon
+reduces its effect. Trust scales benefits. US partners receive a smaller
+effect except for Allied outreach. Charter favors honest reporting. Mobilization
+lowers costs and leak risk at the expense of the credibility ceiling.
+
+Report ordinary territory losses and significant defeats honestly or suppress
+them. Suppression restores part of the actual loss. A daily leak can reverse
+that gain and more. Unanswered reports default to honesty on the next simulation
+tick. Mega-city falls, strikes and asteroid news are public. Journalists,
+popular films and defections can trigger decisions.
 
 ### Doctrines
 
-A branching tree of 19 political and military choices. One is adopted at a time and each takes
-3 to 9 days, so a campaign has time for only part of the tree. Three sets of choices are
+A branching tree of 20 political and military choices. One is adopted at a time and each takes
+3 to 12 days, so a campaign has time for only part of the tree. Three sets of choices are
 mutually exclusive, and picking one closes the rival path for the rest of the war:
 
 - Command: United Military Conference (shared command, higher unity, firepower) or Sovereign
@@ -248,3 +295,21 @@ adapting, and how each of the player's decisions played out.
 Fog of war, unit repair, the player's own fleets and planetary assault, the solar system and
 galaxy layers, and multiplayer. The rules engine is separate from the renderer so these can be
 added on top.
+
+### Never Surrender
+
+After the Summit, finish a doctrine in Command, Warfare and Society, including
+Home Guard or Combined Arms Academy. Start during invasion with a mega city
+held and morale above 25. The 12-day declaration is permanent on completion.
+The Charter path becomes We Shall Never Surrender with stronger morale,
+credibility and recovery. Mobilization yields Total Resistance with stronger
+city fire, partisans and cheaper campaigns.
+
+Both prevent capitulation, soften low morale penalties, strengthen held cities,
+slow enemy capture and production, damage garrisons daily, reward liberation
+and shorten strikes. Losing every mega city starts ten days of exile. Retake
+one before expiry and keep at least one city throughout. Talks are barred.
+Escalation and beacon waves increase. Recruitment and upkeep cost more, unity
+settles lower and US partners respond according to current support.
+
+See [balance and campaign comparisons](BALANCE.md) for values and tradeoffs.

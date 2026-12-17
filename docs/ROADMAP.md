@@ -9,17 +9,26 @@ See [Chapter 1 playtest results](CHAPTER_ONE_QA.md) for the current balance pass
 - 37 units with full stat blocks, land, air and naval movement, transports, stand-off fire.
 - Two progressive research trees (22 items).
 - Elven adaptation: no combined arms at first, escalating over four stages.
-- Doctrine tree: 19 doctrines in four branches with mutually exclusive paths.
-- Morale and Alliance Unity, with strikes at low morale and capitulation at zero.
-- 17 random events with choices and consequences.
+- Doctrine tree: 20 doctrines in four branches with mutually exclusive paths.
+- Morale and Alliance Unity, with strikes at low morale and capitulation at zero unless the pledge is active.
+- 21 random events with choices and consequences.
 - The Earth Dispatch: weekly editions and extras generated from what happened in the game.
-- Saving in the browser. 73 automated rules tests.
+- Browser saves use version 6. See [balance and test evidence](BALANCE.md).
 - Global relief map with 120 territory polygons, stack portraits, route lines and a minimap.
 - Individual panoramas and inspectable 3D districts in 49 cities.
 - Assembly works, research campuses, field hospitals and coastal naval yards.
 - Full-screen doctrine tree with exclusive choice confirmation, Home Front and combat reports.
 
 - Presidential diplomacy, staged contact reports, automatic recruitment, stack splitting and range overlays.
+
+### Air operations and the home front
+
+- Direct patrols, carrier basing, diversion, rearming and mission animations.
+- Focused aircraft and missile attacks, area strikes, fallout and asteroid response.
+- Daily automatic fortification with local controls and a shared production reserve.
+- Recorded battle outcomes, recovery, trend ledgers and the Ministry of Information.
+- Broadcast station, public reporting decisions and four additional events.
+- Never Surrender, both Society variants, resistance and government in exile.
 
 ## Future work
 

@@ -111,3 +111,16 @@ are described in `docs/ASTRA_SETUP_PROMPT.md`.
 
 Territory markers, mega city skylines, planets, and spacecraft are placeholders drawn in code.
 They will be added to this spec when those parts of the game are built.
+
+### Retaliation and home-front presentation
+
+Keep airframe motion in the existing idle, move, attack and destroyed clip
+vocabulary. Range contours use geographic distance, independent of model scale.
+The engine emits impact events. The renderer draws a descending light streak,
+growing shadow, flash and wider shockwave. Broken asteroids split into glowing
+fragments. Keep the dark crater and pale rim until recovery ends. Fallout uses
+a separate yellow-green overlay. Never let an effect advance the simulation.
+
+Use the broadcast mast with red bands in the city district. Battle outcomes
+and incoming asteroid timers use labels at both map scales. The capstone uses
+a raised flag for the Charter and a battlement for Mobilization.
