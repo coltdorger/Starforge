@@ -4,10 +4,39 @@ import { blocs, commandsUnit, entitled, influencePerDay, offers, US } from '../g
 import { commandRegions } from '../data/forces';
 import { NODES, NODE_LIST, MEGA_CITIES } from '../data/map';
 import { UNITS } from '../data/units';
-import { forceGoal, autoReserve, regionalWarning, visibleLandings } from '../game/engine';
+import { ASSAULTS, ASSAULT_INTERVAL, assaultStart, readyToFinish, fleets, chargeRate, requiredCharge } from '../game/orbit';
+import { dailyContracts, productionGoal, autoReserve, regionalWarning, visibleLandings } from '../game/engine';
 import type { GameState, Policy } from '../game/types';
 
-const policies:Record<Policy,string>={manual:'Manual',balanced:'Balanced',ground:'Land',air:'Air',naval:'Sea'};
+const policies:Record<Policy,string>={manual:'Manual',quantity:'Quantity',balanced:'Balanced',quality:'Quality'};
+const descriptions={
+  quantity:'Infantry, tanks and fighter jets. A larger force with 40 extra slots.',
+  balanced:'Combined arms and support. The commander also orders cruise batteries.',
+  quality:'Special forces, stealth fighters, heavy weapons, up to 4 carriers and 3 nuclear missiles. Only you authorize nuclear strikes.',
+};
+
+export function toll(s:GameState){
+  const {military,civilian,since}=s.deaths;
+  const number=(v:number)=>v.toLocaleString('en-US');
+  return `<h3>Human deaths · est. <strong>${number(military+civilian)}</strong></h3>
+    <p>${number(military)} military · ${number(civilian)} civilian</p>
+    <small>Worldwide${since?' since day '+(Math.floor(since/24)+1):''} · ${number(s.week.militaryDeaths+s.week.civilianDeaths)} this week</small>`;
+}
+
+function orbitHtml(s:GameState){
+  if(s.phase==='prep')return '';
+  const {wrecks,charge}=s.orbit;
+  const target=fleets[wrecks.length];
+  const done=Math.max(0,Math.floor((s.hour-assaultStart(s))/ASSAULT_INTERVAL));
+  const next=assaultStart(s)+(done+1)*ASSAULT_INTERVAL;
+  return `<h3>Orbital defense <small>${wrecks.length}/${fleets.length} fleets down</small></h3>
+    ${target?`<p>${done<ASSAULTS?'Assault '+(done+1)+'/'+ASSAULTS+' in '+Math.ceil((next-s.hour)/24)+'d':readyToFinish(s)?'Secure all land and clear enemy forces.':'Fleet reserves in '+Math.ceil((next-s.hour)/24)+'d unless defenses are ready.'}</p>
+      <b>${target.name} · ${charge}/${requiredCharge}</b>
+      <progress style="width:100%" max="${requiredCharge}" value="${charge}"></progress>
+      <small>+${chargeRate(s)}/day · Fires automatically after assault ${target.after}${target.after===ASSAULTS?' and ground victory':''}. Tracking, salvage research and orbital defenses speed charging.</small>`:''}
+    ${wrecks.map((w,i)=>`<p><button data-a="focus" data-v="${w.node}">${NODES[w.node].name} · ${w.tech}</button><br><small>${fleets[i].benefit}</small></p>`).join('')}`;
+}
+
 const theaters=[...commandRegions,{name:'Oceans', nodes:NODE_LIST.filter(n=>n.kind==='sea').map(n=>n.id)}];
 
 export function diplomacyHtml(s:GameState){
@@ -62,21 +91,23 @@ export function intelHtml(s:GameState,expanded:string){
     <div class="row"><b class="grow">Inflation ${inflation}%</b><button data-a="print">Print $1,000 · +4 pts</button></div>
     <small>Printed $${s.treasury?.printed??0} · Revenue retained ${(10000/(100+inflation)).toFixed(1)}%</small>
     ${s.event&&!s.commander?'<button data-a="event">Review pending decision</button>':''}
-    ${council}<h3>Force overview <small>${human.length} Earth · ${enemy} Elven</small></h3>
+    <h3>Auto production <small>${queues.length} queued</small></h3>
+    <div class="policies">${(Object.keys(policies) as Policy[]).map(p=>`<button data-a="policy" data-v="${p}" aria-pressed="${policy===p}" class="${policy===p?'on':''}">${policies[p]}</button>`).join('')}</div>
+    ${policy==='manual'?'':`<p>${descriptions[policy]} Up to ${dailyContracts(s)} orders per day.</p>`}
+    <button data-a="auto-fort"  aria-pressed="${s.autoFortify}">Automatic fortification · ${s.autoFortify?'On':'Off'}</button>
+    ${policy==='manual'?'<p>No new automatic orders. Queued work continues.</p>':`
+      <p class="human">${s.productionFocus||'Worldwide'} · Review in ${next}h</p>
+      <p>${s.productionNote??'Open a region below to prioritize it.'}</p>
+      <details><summary>Budget and orders · ${s.autoCount??0} issued</summary>
+      <p>Target ${productionGoal(s)} formations including queues. Keep ${autoReserve.credits} dollars, ${autoReserve.manpower} manpower, ${autoReserve.materials} materials and ${autoReserve.energy} energy in reserve. Manual orders remain available.</p>
+      ${queues.filter(q=>q.auto).map(q=>`<button data-a="focus" data-v="${q.id}">${NODES[q.id].name} · ${UNITS[q.type].name}</button>`).join(' ')}
+      </details>`}
+    ${toll(s)}${orbitHtml(s)}${council}<h3>Force overview <small>${human.length} Earth · ${enemy} Elven</small></h3>
     <div class="strength">${(['land','air','sea','missile','static'] as const).map(d=>`<div><b>${human.filter(u=>UNITS[u.type].domain===d).length}</b>${d==='static'?'Sites':d==='missile'?'Missiles':d}</div>`).join('')}</div>
     <p>${movement} moving · ${damaged} below half strength</p>
     ${gaps.length?'<p class="warn">Mega cities without resting ground forces</p>'+gaps.map(n=>`<button data-a="focus" data-v="${n.id}">${n.name}</button>`).join(' '):''}
     ${Object.values(s.research).includes(null)?'<button class="link" data-a="tab" data-v="research">Research slot available →</button>':''}
-    <h3>Auto production <small>${queues.length} queued</small></h3>
-    <div class="policies">${(Object.keys(policies) as Policy[]).map(p=>`<button data-a="policy" data-v="${p}" aria-pressed="${policy===p}" class="${policy===p?'on':''}">${policies[p]}</button>`).join('')}</div>
-    <button data-a="auto-fort" aria-pressed="${s.autoFortify}">Automatic fortification · ${s.autoFortify?'On':'Off'}</button>
-    ${policy==='manual'?'<p>No new automatic orders. Queued work continues.</p>':`
-      <p class="human">${s.productionFocus||'Worldwide'} · Review in ${next}h</p>
-      <p>${s.productionNote??'Up to four orders daily at idle cities. Open a region below to prioritize it.'}</p>
-      <details><summary>Budget and orders · ${s.autoCount??0} issued</summary>
-      <p>${s.presidency?'Replenish the coalition’s starting strength plus '+(s.commander?105:45)+' reinforcements':'Target '+(forceGoal+(s.commander?60:0))+' formations'} including queues. Keep ${autoReserve.credits} dollars, ${autoReserve.manpower} manpower, ${autoReserve.materials} materials and ${autoReserve.energy} energy in reserve. Manual orders remain available.</p>
-      ${queues.filter(q=>q.auto).map(q=>`<button data-a="focus" data-v="${q.id}">${NODES[q.id].name} · ${UNITS[q.type].name}</button>`).join(' ')}
-      </details>`}
+
     <h3>Regional commands <small>Earth / Elven</small></h3>`;
   for(const {name,nodes} of s.presidency?[...blocs,theaters[theaters.length-1]]:theaters){
     const local=human.filter(u=>nodes.includes(u.node));

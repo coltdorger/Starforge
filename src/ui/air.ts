@@ -1,3 +1,4 @@
+import { civilianEstimate } from '../game/casualties';
 import { NODES, NODE_LIST } from '../data/map';
 import { UNITS } from '../data/units';
 import { launcher,airBlock, base, missile, recall, SERVICE, serviceRate } from '../game/air';
@@ -121,6 +122,7 @@ export class AirSelection {
         <p>All units here at impact take 350 damage, structures and Spires 1,000.
         Fort ${ns.fort}, ${ns.queue.length} queued orders, ${ns.facilities?.length??0} facilities and all construction will be lost.</p>
         <ul>${list||'<li>No units currently present</li>'}</ul>
+        <p class="bad">Estimated civilian deaths on impact · ${civilianEstimate(id,'nuclear').toLocaleString('en-US')}</p>
         <p>72 hours of fallout · No production or building · −2 HP hourly</p>
         <p class="bad">Expected morale change ${prediction.net.toFixed(1)} · −${cost.unity} unity · ${Math.round(prediction.risk*100)}% retaliation if detonated${s.presidency?' · Nearby partners −'+(cost.support||10)+' support':''} · Elven adaptation +10 days</p>
         <label>Type CONFIRM to authorize <input id="authorize" autocomplete="off"></label>`:

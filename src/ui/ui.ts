@@ -327,7 +327,7 @@ export class UI {
       ${breakdown(s,'unity')}
       <p>Combat ${delta(unityCombat(s))}　·　Materials and research ${delta(unityEconomy(s))}</p>
       <p>Current target ${Math.round(unityTarget(s))}%. Doctrines shape the alliance. Respond to events before time runs out.</p>
-      <h3>This week</h3><p>Earth losses　${s.week.humanLosses}　·　Elven losses　${s.week.elvenLosses}　·　Spires destroyed　${s.week.spires}</p>
+      <h3>This week</h3><p>Estimated deaths · ${s.week.militaryDeaths.toLocaleString('en-US')} military · ${s.week.civilianDeaths.toLocaleString('en-US')} civilian</p><p>Earth formations lost　${s.week.humanLosses}　·　Elven losses　${s.week.elvenLosses}　·　Spires destroyed　${s.week.spires}</p>
       ${s.shortage?'<p class="bad">Shortage in effect. Repairs paused and attack reduced by 25%.</p>':''}
       <div class="actions"><button data-a="close">Return to command</button></div>`;
   }
@@ -337,7 +337,7 @@ export class UI {
     if (!id) {
       return `<h2>Earth</h2><p class="dim">Chapter 1: Defense of Earth</p>
         <h3>Mission</h3>
-        <p>Hold the six mega cities. Destroy every Spire and Elven unit. The longer the war lasts, the better the Elven get at fighting you.</p>
+        <p>Defend the six mega cities through ten fleet assaults. Reclaim all land and destroy the Elven forces to bring down their command fleet. Track orbital defense in Intel.</p>
         <h3>Map controls</h3>
         <p>Drag a counter to move. Drag empty ground to pan. Shift-drag to select a group. Scroll to zoom.</p>
         <button data-a="settings">Controls &amp; settings</button>`;

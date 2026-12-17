@@ -90,10 +90,11 @@ export function flightPose(layer:THREE.Group, model:THREE.Object3D, near:THREE.O
 
 const sparkGeometry=new THREE.SphereGeometry(1,16,12);
 const sparkMaterial=new THREE.MeshBasicMaterial({color:0xffdd85});
+const shardGeometry=new THREE.OctahedronGeometry(1);
 const ringGeometry=new THREE.RingGeometry(.95,1,96).rotateX(-Math.PI/2);
 
 export function impact(scene:THREE.Scene,event:NonNullable<GameState['effects']>[number],now:number,overview:boolean){
-  const broken=event.kind==='fragments',rock=broken||event.kind==='asteroid';
+  const broken=event.kind==='fragments',wreck=event.kind==='wreck',rock=broken||wreck||event.kind==='asteroid';
   const group=new THREE.Group(),n=NODES[event.node],large=rock||event.kind==='nuclear';
   const short=event.kind==='intercept' ? .1 : 0;
   group.position.set(n.lon+longitudeDelta(n.lon,event.from.lon)*short,short?4:.6,
@@ -110,19 +111,56 @@ export function impact(scene:THREE.Scene,event:NonNullable<GameState['effects']>
   const core=part(0xff792b,sparkGeometry);
   const cloud=Array.from({length:large?14:0},(_,i)=>part(i%2?0xb37655:0xffab57,sparkGeometry));
   const streak=Array.from({length:rock?16:0},(_,i)=>part(i?0xff9441:0xfff4bb,sparkGeometry));
+  const bolts=Array.from({length:wreck?3:0},()=>part(0x99faff,sparkGeometry));
+  const hulls=Array.from({length:wreck?5:0},(_,i)=>{
+    const hull=new THREE.Group();
+    group.add(hull);
+    function blade(color:number,x:number,y:number,z:number,length:number,width:number,yaw:number,layer:number){
+      const mesh=part(color,shardGeometry);
+      mesh.renderOrder=layer;
+      mesh.position.set(x,y,z);
+      mesh.rotation.y=yaw;
+      mesh.scale.set(length,width*.52,width);
+      hull.add(mesh);
+      return mesh;
+    }
+    const parts=[blade(0x302053,0,0,0,9,2.2,0,9),blade(0xdbc5ff,1,1,0,7,.6,0,11)];
+    for(const side of [-1,1]){
+      parts.push(blade(0x8b54d4,-1,0,side*2.5,6,1.8,side*.47,10),
+        blade(0x55f8ff,-2,.8,side*3,4,.28,side*.47,11),
+        blade(0xffda87,-5,0,side*4.4,2,.65,0,11));
+    }
+    hull.scale.setScalar(i?.44:1);
+    return {hull,parts};
+  });
   const shadow=part(0x170e0b,sparkGeometry);
   return (time:number)=>{
     const elapsed=(time-now)/(large?3200:800);
-    const fall=Math.min(1,elapsed*3);
+    const fall=Math.max(0,Math.min(1,wreck?(elapsed-.18)*2.7:elapsed*3));
+    bolts.forEach((bolt,i)=>{
+      const t=Math.min(1,elapsed/.18);
+      const source=new THREE.Vector3((i-1)*13,0,(1-i)*7);
+      const target=new THREE.Vector3(-44,36,22);
+      bolt.visible=t<1;
+      bolt.position.lerpVectors(source,target,t);
+      bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),target.sub(source).normalize());
+      bolt.scale.set(.55,7,.55);
+    });
+    hulls.forEach(({hull:p},i)=>{
+      const t=1-fall,side=i%2?1:-1;
+      p.visible=fall<1;
+      p.position.set(-44*t+i*side*t*2.6,36*t+i*t,22*t+side*(5+i)*t);
+      p.rotation.set(fall*(i+1),.5,-.25+side*fall*(i+.5));
+    });
     shadow.visible=rock&&fall<1;
     shadow.scale.set(12*fall,.1,8*fall);shadow.material.opacity=.6;
     streak.forEach((p,i)=>{
       const t=1-fall+i*.016,split=broken?Math.max(0,fall-.48)*3:0;
-      p.visible=fall<1;
+      p.visible=fall<1&&(!wreck||fall>0);
       p.position.set(-44*t+split*10*Math.sin(i),36*t,22*t+split*8*Math.cos(i));
       p.scale.setScalar(3-i*.15);
     });
-    const f=Math.min(1,rock?(elapsed*3-1)/2:elapsed);
+    const f=Math.min(1,wreck?(elapsed-.55)/.45:rock?(elapsed*3-1)/2:elapsed);
     for(const p of [flash,core,ring,...cloud])p.visible=f>=0;
     if(f<0)return true;
     const radius=broken?13:rock?39:large?29:4;
@@ -140,7 +178,7 @@ export function impact(scene:THREE.Scene,event:NonNullable<GameState['effects']>
     });
     if(f<1)return true;
     scene.remove(group);
-    for(const mesh of [flash,core,ring,...cloud,...streak,shadow])mesh.material.dispose();
+    for(const mesh of [flash,core,ring,...cloud,...streak,...hulls.flatMap(h=>h.parts),...bolts,shadow])mesh.material.dispose();
     return false;
   };
 }

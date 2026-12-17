@@ -79,10 +79,11 @@ export class MapView {
   showImpacts(s:GameState){
     const now=performance.now();
     for(const event of s.effects??[]){
-      if(event.kind.match(/^(nuclear|asteroid|fragments)$/)){
+      if(event.kind.match(/^(nuclear|asteroid|fragments|wreck)$/)){
         this.flashUntil=now+3200;
         const p=pos(NODES[event.node]).project(this.camera);
-        if(Math.abs(p.x)>.87||Math.abs(p.y)>.87)this.focus(event.node,85);
+        if(event.kind==='wreck')this.focus(event.node,175);
+        else if(Math.abs(p.x)>.87||Math.abs(p.y)>.87)this.focus(event.node,85);
       }
       this.impacts.push(impact(this.scene,event,now,this.isOverview()));
     }
@@ -554,6 +555,7 @@ export class MapView {
       const b=s.history[i];
       if(!notices.has(b.node))notices.set(b.node,b.winner==='draw'?'Draw':b.winner==='human'?'Victory':'Defeat');
     }
+    for(const w of s.orbit.wrecks)notices.set(w.node,'Wreck · '+w.tech);
     for(const a of s.asteroids??[])notices.set(a.node,'☄ Asteroid · '+(a.hour-s.hour)+'h');
     for(const [node,text] of notices)for(const layer of [this.unitLayer,this.stacks]){
       const marker=label(text,'unit-label warn');

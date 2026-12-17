@@ -90,6 +90,11 @@ try{
    await page.keyboard.press('v');await wait();
    assert(!await page.isVisible('#left'));await page.keyboard.press('v');
    assert(await page.isVisible('#left'));
+   for(const mode of ['quantity','quality','balanced']){
+     await click('[data-a=policy][data-v='+mode+']');
+     assert.equal(await page.evaluate(()=>starforge.state.policy),mode);
+   }
+   assert.match(await page.locator('.intel').innerText(),/human deaths/i);
    await click('[data-a=commander][data-v=offense]');
    assert(await page.evaluate(()=>starforge.state.commander==='offense'&&test.uiState.speed>0));
    await click('[data-a=speed][data-v="0"]');
@@ -240,5 +245,25 @@ try{
    }
    const seconds=(performance.now()-start)/1000;return {raf:n/seconds,draw:(v.renderer.info.render.frame-frame)/seconds};
  }));
+ if(!before){
+   await page.evaluate(()=>{
+     const s=starforge.state;
+     Object.assign(s,engine.createUnifiedGame(7));
+     s.units=[];s.policy='manual';s.phase='invasion';s.wavesSent=11;
+     s.hour=s.invasionHour+210*24;s.nextWaveHour=s.hour+168;s.nextEventHour=1e6;
+     s.orbit.charge=210;
+     s.orbit.wrecks=[{node:'eu_kent',tech:'Guidance arrays',hour:4500},{node:'eu_alp',tech:'Shield emitters',hour:6800}];
+     s.deaths.military=67450;s.deaths.civilian=52000;
+     starforge.tick(1);
+   });
+   await page.waitForTimeout(850);
+   if(process.env.TEMP)await page.screenshot({path:process.env.TEMP+'/starforge-wreck.png'});
+   await page.locator('#modal .victory').waitFor({state:'visible'});
+   const result=await page.locator('#modal').innerText();
+   assert.match(result,/119,450/);
+   assert.match(result,/Interstellar drive/i);
+   await click('#modal [data-a=close]');
+   assert.match(await page.locator('.intel').innerText(),/3\/3 fleets down/i);
+ }
  assert.deepEqual(errors,[]);
 }finally{await browser.close()}

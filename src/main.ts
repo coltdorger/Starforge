@@ -7,7 +7,7 @@ import { issueRelease, releases, type Release } from './game/contact';
 import { AirSelection } from './ui/air';
 import { reach } from './game/formations';
 import { bindDrag } from './ui/drag';
-import { diplomacyHtml } from './ui/intel';
+import { diplomacyHtml, toll } from './ui/intel';
 import { UNITS } from './data/units';
 import { commandsUnit, negotiate, type Offer } from './game/presidency';
 import { commission } from './game/city';
@@ -270,7 +270,7 @@ function showStart(confirmNew = false): void {
     <p>As President of the United States, you command 76 of Earth’s 300 formations. Eight foreign delegations control the rest. Open Intel to negotiate a coalition before the Elven fleet arrives. Automatic production is on.</p>
     <p class="dim">Prefer a united command? Unified Earth starts with 137 formations under your control and less technology.</p>
     <div class="actions">
-      ${incompatible?'<p class="warn">This save is damaged or uses an earlier map. Start a new campaign for map version 11.</p>':''}
+      ${incompatible?'<p class="warn">This save is damaged or uses an earlier map. Start a new campaign for map version 12.</p>':''}
       ${saved ? `<button id="continue">Continue (${clock(saved.hour)})</button>` : ''}
       <button id="fresh">US President</button><button id="unified">Unified Earth</button>
       ${confirmNew ? '<button data-a="close">Cancel</button>' : ''}
@@ -314,8 +314,10 @@ function showEnd(): void {
   ui.showModal(`<div class="ending ${won?'victory':'defeat'}"><i class="emblem"></i><div class="finale">CHAPTER 01　/　${clock(state.hour)}</div>
     <h1 class="${won ? 'good' : 'bad'}">${won ? 'EARTH IS RETAKEN' : 'EARTH HAS FALLEN'}</h1></div>
     <p>${won
-      ? `The last Elven forces were destroyed on ${clock(state.hour)}. Now we take the fight to them. Chapter 2, the solar system, comes next.`
+      ? state.orbit.wrecks.length===0?state.endReason:`Earth’s defenses brought down the command fleet on ${clock(state.hour)}. Salvage crews recovered an interstellar drive for the space program.`
       : state.endReason}</p>
+    ${toll(state)}
+    ${state.orbit.wrecks.length?'<h3>Recovered technology</h3>'+state.orbit.wrecks.map(w=>w.tech+' · '+NODES[w.node].name).join('<br>'):''}
     ${saved?'':'<p class="bad">Final save failed. Check browser storage.</p>'}<p>Wartime printing　$${state.treasury?.printed??0} · Inflation　${state.treasury?.inflation??0}%</p><p>Waves faced　${state.wavesSent}　 ·　 Spires destroyed　${state.spiresDestroyed}</p>
     ${state.presidency?`<p>US-led coalition　${Object.values(state.presidency.support).filter(v=>v===100).length} of 9 members</p>`:''}
     <p>Morale　${Math.round(state.morale)}%　 ·　 Unity　${Math.round(state.unity)}%</p>
@@ -334,7 +336,9 @@ function step(){
   tick(state);
   if(state.effects?.length){
     view.showImpacts(state);
-    if(state.effects.some(e=>e.kind.match(/^(nuclear|asteroid|fragments)$/)))holdUntil=performance.now()+3200;
+    const wreck=state.effects.find(e=>e.kind==='wreck');
+    if(wreck)ui.toast('Fleet down · '+NODES[wreck.node].name+' · '+state.orbit.wrecks.at(-1)!.tech);
+    if(state.effects.some(e=>e.kind.match(/^(nuclear|asteroid|fragments|wreck)$/)))holdUntil=performance.now()+3200;
   }
 }
 function frame(now: number): void {
