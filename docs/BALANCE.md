@@ -37,3 +37,9 @@ Two slots. Campaigns last 7 days, 9 with a station (180 credits, 80 materials, 4
 |Allies|32|1.5 support per partner|
 
 Funding 0/12/30/65 for 0/0.25/0.45/0.6 daily morale. Partner effects 35% except outreach. Credibility 80 initially, range 0–100, recovery 1 per honest day. Suppress ordinary captures or significant defeats to restore 75% times credibility at a cost of 12 trust. Default truth next hour. Each hidden story rolls 20% daily to leak for 150% of original loss and 15 trust. Charter +10 trust, recovery 2 and risk 32%. Mobilization ceiling 80, risk 8%, campaign prices ×0.75 rounded up. Hostile broadcasts add up to 5 loss at zero trust. Skeptical column and defection below 45. Journalist weight 10, +2 unity or −2 unity/+1 morale. Sensation weight 4, +2 or +5 morale for 90 credits. Defector weight 5, −3 morale or −100 credits/−1 unity.
+
+## Phase 6 · save 5 → 6
+
+Adoption 12 days (previous longest 9). Start above 25 morale. Morale floor 0 → 20 Charter or 12 Mobilization. Below 60, retain 55% of former morale penalties. For 120 hours after loss or defeat, recover up to 3 or 2.4/day respectively. Charter adds 15 trust, Mobilization campaign price multiplier 0.75 → 0.55. City fire +20%/+30%, doubled bonus if outnumbered. City fort contribution ×1.5 under existing defense cap. Partisans deal 6/10 daily per garrison unit. Elven capture 6 → 10 hours. Occupation production 120 → 180 hours and occupied Spire interval 60 → 90 hours. Liberation ×1.5. Strike duration ×0.6. Ten days in exile with at least one city.
+
+Escalation +15 days. Newly scheduled beacon waves +25% rounded up. Manpower ×1.15 rounded up at purchase, credit and energy upkeep ×1.15. Unity target −5. Partner support ≥65 gives +20 support and 25 manpower, below 40 costs 10 support and one available idle infantry formation, otherwise −3 support.

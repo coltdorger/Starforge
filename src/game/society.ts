@@ -2,6 +2,7 @@
 // Plain rules code like engine.ts. The engine calls the on...() hooks when things happen on
 // the map, and societyTick() once per in-game hour.
 
+import {declare,mobilized,pledgeName,pledged,requirements} from './resistance';
 import {adjust,changes} from './ledger';
 import {badNews,leak,ministryTick,power} from './ministry';
 
@@ -34,8 +35,8 @@ export function getMods(s: GameState): Mods {
 // Both meters are neutral at 60. Morale swings combat by -18% to +12% and credits and
 // manpower by -24% to +16%. Unity swings combat by -12% to +8% and materials and research
 // by -24% to +16%.
-export const moraleCombat = (s: GameState) => 1 + (s.morale - 60) * 0.003;
-export const moraleEconomy = (s: GameState) => 1 + (s.morale - 60) * 0.004;
+export const moraleCombat = (s: GameState) => 1 + ((s.morale-60)*(pledged(s)&&s.morale<60?.55:1)) * 0.003;
+export const moraleEconomy = (s: GameState) => 1 + ((s.morale-60)*(pledged(s)&&s.morale<60?.55:1)) * 0.004;
 export const unityCombat = (s: GameState) => 1 + (s.unity - 60) * 0.002;
 export const unityEconomy = (s: GameState) => 1 + (s.unity - 60) * 0.004;
 
@@ -87,6 +88,10 @@ export function doctrineBlock(s: GameState, id: string): string | null {
     const rival = d.excludes.find((x) => s.doctrines[x] || s.doctrine === x);
     return rival ? `Closed by ${DOCTRINES[rival].name}.` : 'This path is closed.';
   }
+  if(id==='never_surrender'){
+    const missing=Object.entries(requirements(s)).find(([,met])=>!met);
+    if(missing)return 'Needs '+missing[0]+'.';
+  }
   const missing = d.requires.filter((r) => !s.doctrines[r]);
   if (missing.length) return `Needs ${missing.map((m) => DOCTRINES[m].name).join(', ')}.`;
   if (s.doctrine) return `Finish or cancel ${DOCTRINES[s.doctrine].name} first.`;
@@ -117,6 +122,14 @@ function doctrineTick(s: GameState): void {
   if(d.id==='free_press_charter')s.press.cred=Math.min(100,s.press.cred+10);
   if (d.morale) changeMorale(s, d.morale,d.name);
   if (d.unity) changeUnity(s, d.unity,d.name);
+  if(d.id==='never_surrender'){
+    declare(s);
+    adjust(s,'morale',0,'Declaration');
+    publish(s,'extra',pledgeName(s).toUpperCase(),d.desc,[{title:'The pledge',text:d.effect}]);
+    s.week.doctrines.push(pledgeName(s));
+    addLog(s,pledgeName(s)+' adopted.','good');
+    return;
+  }
   s.week.doctrines.push(d.name);
   addLog(s, `Doctrine adopted: ${d.name}.`, 'good');
 }
@@ -141,6 +154,7 @@ function eligible(s: GameState, e: EventDef): boolean {
 
 /** Why an option cannot be chosen (it costs more than the player has), or null. */
 export function optionBlock(s: GameState, o: EventOption): string | null {
+  if(pledged(s)&&o.effects.delayWave)return 'Never Surrender rules out negotiations.';
   const e = o.effects, r = s.resources;
   if (e.credits && e.credits < 0 && r.credits < -e.credits) return 'Not enough credits.';
   if (e.materials && e.materials < 0 && r.materials < -e.materials) return 'Not enough materials.';
@@ -342,7 +356,7 @@ export function onCapture(s: GameState, node: string, invader: 'human' | 'elven'
   const n = NODES[node];
   const mega = n.kind === 'mega';
   if (invader === 'elven') {
-    s.quietSince=s.hour;
+    s.quietSince=s.hour;s.defeatUntil=s.hour+120;
     const hit=changeMorale(s,(mega?-10:-1.5)*(1-.35*power(s,'know',node)),'Territory lost');
     if(!mega)badNews(s,n.name+' has fallen.',-hit,node);
     if (mega) {
@@ -355,7 +369,7 @@ export function onCapture(s: GameState, node: string, invader: 'human' | 'elven'
     }
   } else {
     s.week.freed.push(node);
-    changeMorale(s,mega?10:2,'Liberation');
+    changeMorale(s,(mega?10:2)*(pledged(s)?1.5:1),'Liberation');
     if (mega) {
       changeUnity(s, 3);
       publish(s, 'extra', `${n.name.toUpperCase()} LIBERATED`, 'Crowds fill the streets as Earth forces retake the city', [
@@ -410,7 +424,7 @@ export function societyTick(s: GameState, stage: number): void {
 
   // Both meters drift toward where the state of the war says they should be.
   const mt = moraleTarget(s), ut = unityTarget(s);
-  adjust(s,'morale',clamp(mt-s.morale,-1,1.6)/24,'Target drift');
+  adjust(s,'morale',clamp(mt-s.morale,-1,pledged(s)&&(s.defeatUntil??0)>s.hour?(mobilized(s)?2.4:3):1.6)/24,'Target drift');
   adjust(s,'unity',clamp(ut-s.unity,-.5,.5)/24,'Target drift');
   if(MEGA_CITIES.some(n=>s.nodes[n.id].capture||s.battles.includes(n.id)))s.quietSince=s.hour;
   if(s.hour-s.quietSince>=24&&s.morale<mt)changeMorale(s,.2/24,'Quiet front');
@@ -424,7 +438,7 @@ export function societyTick(s: GameState, stage: number): void {
       const ns=s.nodes[city.id],rumor=power(s,'rumor',city.id);
       const chance=(ns.facilities?.includes('station')?.5:1)*(1-rumor*.5);
       if(chance===1||rand(s)<chance){
-        ns.strike=Math.round(48*(1-rumor*.5));
+        ns.strike=Math.round(48*(1-rumor*.5)*(pledged(s)?.6:1));
         addLog(s,'A general strike has shut down '+city.name+' for '+ns.strike+' hours.','bad');
       }
     }

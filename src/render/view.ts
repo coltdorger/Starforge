@@ -9,7 +9,8 @@ import { stacks, type Reach } from '../game/formations';
 import { Earth } from './earth';
 import { district } from './district';
 import { UNITS } from '../data/units';
-import { CAPTURE_HOURS, moveFraction, visibleLandings } from '../game/engine';
+import {captureHours} from '../game/resistance';
+import { moveFraction, visibleLandings } from '../game/engine';
 import type { GameState } from '../game/types';
 import { clipPose, flightPose, impact, type Pose } from './flight';
 import { getModel } from './models';
@@ -374,7 +375,7 @@ export class MapView {
       el.classList.toggle('air-reach',!reach.attacking&&reach.air.has(id));
       el.classList.toggle('strike-target',reach.attacking&&reach.air.has(id));
       const inbound=s.asteroids?.find(a=>a.node===id);
-      const status = inbound?'☄ '+(inbound.hour-s.hour)+'h':ns.fallout?'☢ '+ns.fallout+'h':ns.capture ? 'Capture '+ns.capture+'/'+CAPTURE_HOURS+'h'
+      const status = inbound?'☄ '+(inbound.hour-s.hour)+'h':ns.fallout?'☢ '+ns.fallout+'h':ns.capture ? 'Capture '+ns.capture+'/'+captureHours(s,id)+'h'
         : ns.strike ? 'Strike '+ns.strike+'h' : ns.fort ? 'Fort '+ns.fort : '';
       el.querySelector('span')!.dataset.status = status;
       el.classList.toggle('hostile',ns.owner==='elven');

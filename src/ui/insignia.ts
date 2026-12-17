@@ -1,5 +1,7 @@
 // One 24-unit engraving per doctrine. All sit on a common optical center.
 export const badges:Record<string,string>={
+ never_surrender:'M4 22V3L11 1L20 5V15L11 11L4 13M8 6L11 9L16 5',
+ total_resistance:'M2 20V6H6V10H10V4H14V10H18V6H22V20ZM10 20V15H14V20',
  world_summit:'M12 3A9 9 0 1 0 12.01 3M12 3C6 9 6 15 12 21C18 15 18 9 12 3ZM3 12H21M5 7H19M5 17H19',
  united_conference:'M2 5V14L6 18L10 14V5L6 3ZM14 5V14L18 18L22 14V5L18 3ZM6 10L12 7L18 10M6 13L12 10L18 13M12 14V21',
  sovereign_commands:'M4 22V3L12 5L20 3V13L12 15L4 13M12 5V15M1 22H8',

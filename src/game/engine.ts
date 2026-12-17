@@ -2,6 +2,8 @@
 // unit tested and later run on a server. The whole game is one JSON-serializable GameState that
 // advances one in-game hour per tick().
 
+import {captureHours,heldCity,manpower,mobilized,pledgeName,pledged,strain} from './resistance';
+import {adjust} from './ledger';
 import {finishBattles} from './battles';
 import { efficiency,travelSpeed,flightRange } from './formations';
 import { advanceAir, airBlock, base, checkBases, inTransit, launch, missile, syncCargo } from './air';
@@ -23,7 +25,7 @@ import type { Faction, GameState, Resources, Unit, UnitClass } from './types';
 
 export { addLog } from './core';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const PREP_HOURS = 120 * 24;
 export const WAVE_INTERVAL = 7 * 24;
 export const WAVE_NOTICE = 72 + 24 + 36; // Orbital tracking, doctrine and the best regional bonus
@@ -193,8 +195,8 @@ export function incomePerDay(s: GameState): Resources {
     const d = UNITS[u.type];
     // National budgets cover a share of existing forces. Newly commissioned groups pay full upkeep.
     const share = u.standing ? (s.presidency ? 0.24 : 0.65) : 1;
-    r.credits -= d.upkeep * share;
-    r.energy -= d.cost.energy / 10 * share;
+    r.credits -= d.upkeep*strain(s) * share;
+    r.energy -= d.cost.energy / 10*strain(s) * share;
   }
   return r;
 }
@@ -257,7 +259,7 @@ export function buildBlock(s: GameState, node: string, type: string): string | n
   if (ns.queue.length >= QUEUE_LIMIT) return 'Build queue is full.';
   const r = s.resources;
   if (r.credits < d.cost.credits) return 'Not enough credits.';
-  if (r.manpower < d.cost.manpower) return 'Not enough manpower.';
+  if (r.manpower < manpower(s,d.cost.manpower)) return 'Not enough manpower.';
   if (r.materials < d.cost.materials) return 'Not enough materials.';
   if (r.energy < d.cost.energy) return 'Not enough energy.';
   return null;
@@ -267,9 +269,9 @@ export function queueBuild(s: GameState, node: string, type: string): string | n
   const block = buildBlock(s, node, type);
   if (block) return block;
   const d = UNITS[type], r = s.resources;
-  r.credits -= d.cost.credits; r.manpower -= d.cost.manpower;
+  r.credits -= d.cost.credits; const paidManpower=manpower(s,d.cost.manpower);r.manpower-=paidManpower;
   r.materials -= d.cost.materials; r.energy -= d.cost.energy;
-  s.nodes[node].queue.push({ type, remaining: d.buildHours });
+  s.nodes[node].queue.push({ type, paidManpower, remaining: d.buildHours });
   return null;
 }
 
@@ -277,7 +279,7 @@ export function cancelBuild(s: GameState, node: string, index: number): void {
   const [item] = s.nodes[node].queue.splice(index, 1);
   if (!item) return;
   const d = UNITS[item.type], r = s.resources;
-  r.credits += d.cost.credits; r.manpower += d.cost.manpower;
+  r.credits += d.cost.credits; r.manpower += item.paidManpower??d.cost.manpower;
   r.materials += d.cost.materials; r.energy += d.cost.energy;
 }
 
@@ -351,8 +353,8 @@ export function manageProduction(s:GameState):void {
     for (const item of s.nodes[n.id].queue) {
       const d=UNITS[item.type];
       total++;
-      income.credits-=d.upkeep;
-      income.energy-=d.cost.energy/10;
+      income.credits-=d.upkeep*strain(s);
+      income.energy-=d.cost.energy/10*strain(s);
     }
   }
   if (total>=target) { s.productionNote='Force target met, including queued orders.'; return; }
@@ -374,8 +376,8 @@ export function manageProduction(s:GameState):void {
       !s.units.some(u=>u.faction==='elven'||u.type==='airborne') && s.techs.mil_special_forces &&
       LAND_NODES.some(n=>s.nodes[n.id].owner==='elven') && !LAND_NODES.some(n=>s.nodes[n.id].queue.some(q=>q.type==='airborne'));
     const type=liberation ? 'airborne' : plan[(s.autoCount??0)%plan.length], d=UNITS[type];
-    if ((Object.keys(autoReserve) as (keyof typeof autoReserve)[]).some(k=>s.resources[k]-d.cost[k]<autoReserve[k]) ||
-        income.credits<d.upkeep || income.energy<d.cost.energy/10) {
+    if ((Object.keys(autoReserve) as (keyof typeof autoReserve)[]).some(k=>s.resources[k]-(k==="manpower"?manpower(s,d.cost[k]):d.cost[k])<autoReserve[k]) ||
+        income.credits<d.upkeep*strain(s) || income.energy<d.cost.energy/10*strain(s)) {
       s.productionNote='Saving for '+d.name+' while protecting reserves and upkeep.';
       break;
     }
@@ -386,8 +388,8 @@ export function manageProduction(s:GameState):void {
     reserved.add(city.id);
     total++;
     s.autoCount=(s.autoCount??0)+1;
-    income.credits-=d.upkeep;
-    income.energy-=d.cost.energy/10;
+    income.credits-=d.upkeep*strain(s);
+    income.energy-=d.cost.energy/10*strain(s);
     placed.push(d.name+' · '+city.name);
   }
   if(placed.length){
@@ -482,7 +484,7 @@ function production(s: GameState): void {
 export function defenseBonus(s: GameState, node: string): number {
   const n = NODES[node];
   if (n.kind === 'sea') return 0;
-  let bonus = TERRAIN[n.terrain].defense + s.nodes[node].fort * FORT_DEFENSE_PER_LEVEL + (n.kind === 'mega' ? MEGA_DEFENSE : 0);
+  let bonus = TERRAIN[n.terrain].defense + s.nodes[node].fort * FORT_DEFENSE_PER_LEVEL*(pledged(s)&&heldCity(s,node)?1.5:1) + (n.kind === 'mega' ? MEGA_DEFENSE : 0);
   if (s.nodes[node].owner === 'human') bonus += getMods(s).defense;
   return Math.min(MAX_DEFENSE, bonus);
 }
@@ -703,6 +705,12 @@ function landingForce(stage: number): string[] {
   return f;
 }
 
+export function reinforcement(s:GameState,stage:number){
+  const force=landingForce(stage);
+  if(pledged(s)&&s.units.some(u=>u.type==='spire'))force.push(...force.slice(0,Math.ceil(force.length*.25)));
+  return force;
+}
+
 function scheduleWave(s: GameState): void {
   const stage = stageAt(s, s.nextWaveHour);
   const targets = MEGA_CITIES.filter((m) => s.nodes[m.id].owner === 'human');
@@ -731,7 +739,7 @@ function scheduleWave(s: GameState): void {
     }
     if (used.has(site)) continue; // never two landings on the same site in one wave
     used.add(site);
-    s.landings.push({ hour: s.nextWaveHour, node: site, units: landingForce(stage) });
+    s.landings.push({ hour: s.nextWaveHour, node: site, units: reinforcement(s,stage) });
     i++;
   }
 }
@@ -866,7 +874,7 @@ function invasion(s: GameState): void {
       const ns=s.nodes[n.id];
       if(ns.fallout||ns.owner!=='elven'||s.battles.includes(n.id))continue;
       ns.occupationHours=(ns.occupationHours??0)+1;
-      if(ns.occupationHours<occupationTime)continue;
+      if(ns.occupationHours<occupationTime*(pledged(s)?1.5:1))continue;
       ns.occupationHours=0;
       const type=occupationType(n.id);
       spawn(s,type,n.id);
@@ -876,7 +884,7 @@ function invasion(s: GameState): void {
   }
   for (const sp of s.units.filter((u) => u.type === 'spire')) {
     if(s.nodes[sp.node].fallout)continue;
-    if ((s.hour + sp.id * 7) % SPIRE_SPAWN_HOURS !== 0) continue;
+    if ((s.hour + sp.id * 7) % (SPIRE_SPAWN_HOURS*(pledged(s)&&s.nodes[sp.node].owner==='elven'?1.5:1)) !== 0) continue;
     if (unitsIn(s, sp.node, 'elven').length >= 12) continue;
     const roll = rand(s);
     let type = roll < 0.5 ? 'warrior' : roll < 0.8 ? 'skimmer' : 'walker';
@@ -1007,7 +1015,8 @@ function combat(s: GameState): void {
         landing:s.nodes[node].landingHour===s.hour,spire:false};
       // Ranged units caught in close combat fight at half strength.
       for (const [att, def] of [[sides.human, sides.elven], [sides.elven, sides.human]] as const) {
-        const scale=efficiency(att);
+        const defense=pledged(s)&&att===sides.human&&heldCity(s,node);
+        const scale=efficiency(att)*(defense?1+(mobilized(s)?.3:.2)*(att.length<def.length?2:1):1);
         fire(s, att.filter((u) => UNITS[u.type].range === 0), def, node, scale, stage, damage);
         fire(s, att.filter((u) => UNITS[u.type].range === 1), def, node, 0.5*scale, stage, damage);
       }
@@ -1109,7 +1118,7 @@ function capture(s: GameState): void {
     const invaders = h ? (invader === 'human' ? h.humanGround : h.elvenGround) : 0;
     const defenders = h ? (invader === 'human' ? h.elven : h.human) : 0;
     if (!invaders || defenders) { ns.capture = 0; continue; }
-    if (++ns.capture < CAPTURE_HOURS) continue;
+    if (++ns.capture < captureHours(s,n.id)) continue;
     ns.owner = invader;
     delete ns.occupationHours;
     ns.capture = 0;
@@ -1127,14 +1136,20 @@ function capture(s: GameState): void {
 
 function checkEnd(s: GameState): void {
   if (s.phase !== 'invasion') return;
-  if (MEGA_CITIES.every((m) => s.nodes[m.id].owner === 'elven')) {
-    s.phase = 'lost';
-    s.endReason = 'All six mega cities are in Elven hands. Organized resistance has ended.';
-    addLog(s, 'Every mega city has fallen. Earth is lost.', 'bad');
+  const noMegas=!MEGA_CITIES.some(n=>heldCity(s,n.id));
+  if(!noMegas)delete s.exileUntil;
+  if(noMegas&&pledged(s)&&!s.exileUntil){
+    s.exileUntil=s.hour+240;
+    addLog(s,'Government in exile. Recapture a mega city within ten days.','bad');
+  }
+  if(noMegas&&(!pledged(s)||s.hour>=s.exileUntil!||!LAND_NODES.some(n=>heldCity(s,n.id)))){
+    s.phase='lost';
+    s.endReason=pledged(s)?pledgeName(s)+' held to the end. '+(s.hour>=s.exileUntil!?'The government in exile ran out of time.':'The last free city has fallen.'):'All six mega cities are in Elven hands. Organized resistance has ended.';
+    addLog(s,s.endReason,'bad');
     onEnd(s);
     return;
   }
-  if (s.morale <= 0) {
+  if (!pledged(s)&&s.morale <= 0) {
     s.phase = 'lost';
     s.endReason = 'Public morale has collapsed. With their cities in revolt, Earth\'s governments have capitulated to the Elven.';
     addLog(s, 'Morale has collapsed. The governments of Earth have capitulated.', 'bad');
@@ -1156,6 +1171,7 @@ function checkEnd(s: GameState): void {
 /** Advances the game by one in-game hour. */
 export function tick(s: GameState): void {
   if (s.phase === 'won' || s.phase === 'lost') return;
+  if(pledged(s))adjust(s,'morale',0,'Resistance floor');
   if(s.phase==='invasion'&&s.morale<=0){checkEnd(s);return}
   s.hour++;
   contactTick(s);
@@ -1169,6 +1185,9 @@ export function tick(s: GameState): void {
   if(s.hour%24===0){manageProduction(s);manageForts(s)}
   const damage=new Map<number,number>();
   falloutTick(s,damage);
+  if(pledged(s)&&s.hour%24===0)for(const u of s.units){
+    if(u.faction==='elven'&&!inTransit(u)&&s.nodes[u.node].owner==='elven')damage.set(u.id,(damage.get(u.id)??0)+(mobilized(s)?10:6));
+  }
   const stage=elvenStage(s);
   for(const [id,raid] of resolveStrikes(s,arrivals,stage,damage,warningHours(s))){
     const defenders=present(s,id).filter(u=>u.faction==='elven');

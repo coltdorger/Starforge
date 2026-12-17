@@ -15,7 +15,7 @@ export function finishBattles(s:GameState,groups:Map<string,{human:Unit[];elven:
     const n=NODES[b.node],size=b.human+b.elven;
     const text=(win?'Victory':lost?'Defeat':'Draw')+' at '+n.name+' · '+(s.hour-b.start+1)+'h · Earth lost '+b.human+', Elven lost '+b.elven+'.';
     addLog(s,text,win?'good':lost?'bad':'info');
-    if(lost)s.streak=0;
+    if(lost){s.streak=0;s.defeatUntil=s.hour+120}
     if(size<2||!win&&!lost)continue;
     const base=Math.min(5,size*.55)+(n.kind==='mega'?2:0);
     if(win){

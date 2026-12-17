@@ -1,10 +1,11 @@
+import {floor} from './resistance';
 import type {GameState} from './types';
 import {clamp} from './core';
 
 export type Meter='morale'|'unity';
 export function adjust(s:GameState,key:Meter,delta:number,reason:string){
   const before=s[key];
-  s[key]=clamp(before+delta,0,100);
+  s[key]=clamp(before+delta,key==='morale'?floor(s):0,100);
   const actual=s[key]-before;
   if(actual)s.ledger.push({hour:s.hour,key,reason,actual});
   return actual;

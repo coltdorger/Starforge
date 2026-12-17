@@ -10,6 +10,7 @@ import type { Policy } from '../game/types';
 import { contactStage } from '../game/contact';
 import { occupationTime,occupationType,remainingHours } from '../game/engine';
 import { efficiency,travelSpeed,reach } from '../game/formations';
+import {captureHours,manpower,mobilized,pledged,pledgeName,requirements,strain} from '../game/resistance';
 import { badges } from './insignia';
 import { facilities, projectBlock, factoryRate } from '../game/city';
 import { getMods, moraleCombat, moraleEconomy, moraleTarget, unityCombat, unityEconomy, unityTarget } from '../game/society';
@@ -85,8 +86,8 @@ function duration(hours: number): string {
   return d ? `${d}d ${h}h` : `${h}h`;
 }
 
-function costText(d: UnitDef): string {
-  const c = d.cost;
+function costText(d: UnitDef,s:GameState): string {
+  const c = {...d.cost,manpower:manpower(s,d.cost.manpower)};
   return [`${c.credits}c`, c.manpower && `${c.manpower} mp`, c.materials && `${c.materials} mat`, c.energy && `${c.energy} en`].filter(Boolean).join(' · ');
 }
 
@@ -264,6 +265,7 @@ export class UI {
       <div class="file"><button data-a="save">Save</button><button data-a="new">New game</button></div></div>
       <div class="timeline"><strong>${clock(s.hour)}</strong>${speeds}
       ${s.event ? `<button class="alert" data-a="event">Decision needed: ${esc(EVENTS[s.event.id].title)} (${EVENT_TIMEOUT - (s.hour - s.event.hour)}h)</button>` : ''}
+      ${s.exileUntil?'<b class="bad">Exile · '+(s.exileUntil-s.hour)+'h</b>':''}
       ${(s.asteroids??[]).map(a=>'<b class="bad">☄ '+NODES[a.node].name+' '+(a.hour-s.hour)+'h</b>').join('')}
       ${Object.values(s.nodes).some(ns=>ns.fallout)?'<b class="bad">☢ Fallout</b>':''}
       ${s.shortage ? '<span class="bad">Shortage: units fight at 75%</span>' : ''}
@@ -345,7 +347,7 @@ export class UI {
       <h3>Morale · ${Math.round(s.morale)}% · ${moraleLabel(s.morale)}</h3>
       ${breakdown(s,'morale')}
       <p>Combat ${delta(moraleCombat(s))}　·　Credits and manpower ${delta(moraleEconomy(s))}</p>
-      <p>Current target ${Math.round(moraleTarget(s))}%. Hold mega cities and liberate occupied territories to raise it. Strikes can begin below 25%. Zero morale ends the war.</p>
+      <p>Current target ${Math.round(moraleTarget(s))}%. Hold mega cities and liberate occupied territories to raise it. Strikes can begin below 25%. ${pledged(s)?'The pledge prevents capitulation.':'Zero morale ends the war.'}</p>
       <h3>Unity · ${Math.round(s.unity)}% · ${unityLabel(s.unity)}</h3>
       ${breakdown(s,'unity')}
       <p>Combat ${delta(unityCombat(s))}　·　Materials and research ${delta(unityEconomy(s))}</p>
@@ -364,7 +366,7 @@ export class UI {
       <p>Drag a stack or its 3D model to move the group. Drag one unit name to move it separately. Pick + or All to drag a group together. You can also right-click a destination or open All destinations. Underlined locations are reachable. Surface groups move at the slowest member’s speed. Friendly roads give ground groups 80% extra speed. Ships carry six land units per transport, airlifts carry three. Airborne squads cross independently.</p>
       <h3>03　Hold the line</h3>
       <p>Combat resolves hourly. Pair infantry with direct-fire armor for 15% more ground damage. Ranged units support the next territory but fight at half strength up close. Keep support trucks behind the front. Shortages suspend repairs.</p>
-      <p>Capture takes ${CAPTURE_HOURS} hours without defenders. Destroy all Spires to stop later waves. Reinforcements already within 72 hours will still arrive. Eliminate every invader and reclaim all territory to win. Losing all six mega cities or all morale ends the campaign.</p>
+      <p>Capture takes ${CAPTURE_HOURS} hours without defenders. Destroy all Spires to stop later waves. Reinforcements already within 72 hours will still arrive. Eliminate every invader and reclaim all territory to win. Losing all six mega cities or all morale ends the campaign unless Never Surrender is adopted.</p>
       <h3>Controls</h3><p>Space pauses or resumes. Home fits the world. + and − zoom. Escape clears a selection or closes a panel. Choose the small world map to jump to a region.</p>
       <div class="actions"><button data-a="close">Return to command</button></div>`;
   }
@@ -401,9 +403,9 @@ export class UI {
       const owner = ns.owner === 'human' ? '<b class="human">Earth forces</b>' : '<b class="elven">Elven</b>';
       html += `<p>Held by ${owner} · Defense bonus <b>${pct(defenseBonus(s, id))}</b></p>`;
       if(s.presidency&&ns.owner==='elven'){
-        html+=`<p class="warn">Elven production · ${UNITS[occupationType(id)].name} · ${duration(occupationTime-(ns.occupationHours??0))} left${s.battles.includes(id)?' (paused)':''}</p>`;
+        html+=`<p class="warn">Elven production · ${UNITS[occupationType(id)].name} · ${duration(occupationTime*(pledged(s)?1.5:1)-(ns.occupationHours??0))} left${s.battles.includes(id)?' (paused)':''}</p>`;
       }
-      if (ns.capture > 0) html += `<p class="bad">Being captured: ${ns.capture}/${CAPTURE_HOURS}h</p>`;
+      if (ns.capture > 0) html += `<p class="bad">Being captured: ${ns.capture}/${captureHours(s,id)}h</p>`;
       html += `<p>Landing warning <b>${regionalWarning(s, id)}h</b> · Landing defense <b>${pct(landingDefense(s, id))}</b></p>`;
       const landing = visibleLandings(s).find((l) => l.node === id);
       if (landing) html += `<p class="bad">Elven landing in ${landing.hour - s.hour}h (${landing.units.length} units).</p>`;
@@ -525,7 +527,7 @@ export class UI {
         if (d.requires && !s.techs[d.requires]) continue;
         const block = buildBlock(s, id, d.id);
         html += `<div class="row production"><button class="link grow" data-a="info" data-v="${d.id}">${d.name}</button>
-          <button aria-label="Build ${d.name}, ${costText(d)}" data-a="build" data-v="${d.id}" ${block ? 'disabled' : ''} title="${esc(block ?? '')}">${costText(d)}</button></div>${block?`<small class="dim">${esc(block)}</small>`:''}`;
+          <button aria-label="Build ${d.name}, ${costText(d,s)}" data-a="build" data-v="${d.id}" ${block ? 'disabled' : ''} title="${esc(block ?? '')}">${costText(d,s)}</button></div>${block?`<small class="dim">${esc(block)}</small>`:''}`;
       }
       const locked = options.filter((d) => d.requires && !s.techs[d.requires]);
       if (locked.length) html += `<p class="dim">Locked by research: ${locked.map(d => `<button class="link" data-a="info" data-v="${d.id}">${d.name}</button>`).join(', ')}.</p>`;
@@ -602,7 +604,7 @@ export class UI {
     const branches: DoctrineBranch[] = ['Summit', 'Command', 'Warfare', 'Society', 'Intelligence'];
     for (const branch of branches) {
       html += `<section class="branch" data-branch="${branch}"><h3>${branch}</h3>`;
-      for (const d of DOCTRINE_LIST.filter((x) => x.branch === branch)) {
+      for (const d of DOCTRINE_LIST.filter((x) => x.branch === branch && x.id!=='never_surrender')) {
         const done = !!s.doctrines[d.id];
         const closed = doctrineClosed(s, d.id);
         const block = doctrineBlock(s, d.id);
@@ -619,7 +621,15 @@ export class UI {
       }
       html+='</section>';
     }
-    return html+'</div>';
+    const d=DOCTRINES.never_surrender,block=doctrineBlock(s,d.id);
+    const variant=mobilized(s)?'Total Resistance · 12 morale floor, +30% city fire, 10 partisan damage, cheaper campaigns.':
+      'We Shall Never Surrender · 20 morale floor, +20% city fire, 6 partisan damage, faster recovery and +15 trust.';
+    return html+`</div><section class="tech ${pledged(s)?'done':''}">
+      <div class="row"><svg class="insignia" viewBox="0 0 24 24"><path d="${badges[mobilized(s)?'total_resistance':d.id]}"/></svg>
+      <b class="grow">${pledgeName(s)}</b><button data-a="adopt" data-v="never_surrender" ${block?'disabled':''}>${pledged(s)?'Adopted':s.doctrine===d.id?'Adopting':'12 days'}</button></div>
+      <p>${d.effect}</p><p>${variant}</p>
+      ${Object.entries(requirements(s)).map(([key,met])=>'<div class="'+(met?'good':'dim')+'">'+(met?'✓ ':'○ ')+key+'</div>').join('')}
+      <small>${block??'Ready for adoption'}</small></section>`;
   }
 
   private newsListHtml(s: GameState): string {
@@ -675,7 +685,7 @@ export class UI {
     if (d.cargo) rows.push(['Cargo', `${d.cargo} land units`]);
     if (d.landingDefense) rows.push(['Landing defense', `${pct(d.landingDefense)} shot down`]);
     if (d.faction === 'human') {
-      rows.push(['Cost', costText(d)], ['Build time', `${d.buildHours}h`], ['Upkeep', `${d.upkeep}c per day`]);
+      rows.push(['Cost', costText(d,s)], ['Build time', `${d.buildHours}h`], ['Upkeep', `${+(d.upkeep*strain(s)).toFixed(2)}c per day`]);
       if (d.requires) rows.push(['Unlocked by', TECHS[d.requires].name]);
       if (d.upgradesTo) rows.push(['Upgrade path', d.upgradesTo.map((u) => UNITS[u].name).join(', ')]);
     } else if(['thorn_guard','sun_weaver','shard_engine'].includes(d.id)){

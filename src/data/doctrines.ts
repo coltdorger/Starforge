@@ -64,6 +64,12 @@ export interface DoctrineDef {
 
 export const DOCTRINE_LIST: DoctrineDef[] = [
   {
+    id:'never_surrender',branch:'Summit',name:'Never Surrender',days:12,requires:['world_summit'],excludes:[],
+    desc:'The government pledges to fight on even in exile.',
+    effect:'No capitulation or terms. Stronger city defense, resistance, liberation and recovery. Hold a city and retake a mega city within 10 days. Larger waves, +15 days escalation, +15% manpower and upkeep costs, −5 unity target.',
+    mods:{unityTarget:-5},col:4,row:4,
+  },
+  {
     id: 'world_summit', branch: 'Summit', name: 'Emergency World Summit', days: 3, requires: [], excludes: [],
     effect: 'Unity +5. Opens every doctrine path.',
     desc: 'Every government at one table for the first time in history. Nothing is agreed except that something must be.',
@@ -162,7 +168,7 @@ export const DOCTRINE_LIST: DoctrineDef[] = [
   {
     id: 'total_mobilization', branch: 'Society', name: 'Total Mobilization', days: 6,
     requires: ['world_summit'], excludes: ['free_press_charter'],
-    effect: 'Manpower +30%. Units build 15% faster. Morale -8.',
+    effect: 'Manpower +30%. Units build 15% faster. Morale -8. Cheaper campaigns and fewer leaks. Trust capped at 80.',
     desc: 'Conscription, rationing, curfews. Everyone serves, and nobody is asked.',
     mods: { manpower: 0.3, buildSpeed: 0.15 }, morale: -8, col: 5, row: 1,
   },
@@ -176,7 +182,7 @@ export const DOCTRINE_LIST: DoctrineDef[] = [
   {
     id: 'free_press_charter', branch: 'Society', name: 'Free Press Charter', days: 6,
     requires: ['world_summit'], excludes: ['total_mobilization'],
-    effect: 'Morale +8. Morale losses reduced by 25%.',
+    effect: 'Morale +8. Morale losses reduced by 25%. Higher trust and recovery, more leaks.',
     desc: 'Tell people the truth, including the bad news, and they will hold longer than anyone expects.',
     mods: { moraleShield: 0.25 }, morale: 8, col: 6, row: 1,
   },

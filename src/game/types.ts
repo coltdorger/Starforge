@@ -111,7 +111,7 @@ export interface NodeState {
   fortHours: number;
   /** Hours an invader has held the territory unopposed. */
   capture: number;
-  queue: { type: string; remaining: number; auto?: boolean }[];
+  queue: { type: string; remaining: number; paidManpower?:number; auto?: boolean }[];
   /** Hours of strike left. Production here is halted while it lasts. */
   strike: number;
   occupationHours?: number;
@@ -166,6 +166,8 @@ export type Policy = 'manual' | 'balanced' | 'ground' | 'air' | 'naval';
 export interface Story {text:string;loss:number;hour:number;leaked?:number;node?:string}
 export interface Battle {node:string;start:number;human:number;elven:number;odds:boolean;landing:boolean;spire:boolean}
 export interface GameState {
+  exileUntil?:number;
+  defeatUntil?:number;
   ledger:{hour:number;key:'morale'|'unity';reason:string;actual:number}[];
   quietSince:number;
   activeBattles:Record<string,Battle>;

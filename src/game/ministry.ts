@@ -7,7 +7,7 @@ import type {GameState,Story} from './types';
 
 export const ceiling=(s:GameState)=>s.doctrines.total_mobilization?80:100;
 export const leakRisk=(s:GameState)=>s.doctrines.total_mobilization?.08:s.doctrines.free_press_charter?.32:.2;
-export const price=(s:GameState,id:string)=>Math.ceil(campaigns[id].cost*(s.doctrines.total_mobilization?.75:1));
+export const price=(s:GameState,id:string)=>Math.ceil(campaigns[id].cost*(s.doctrines.total_mobilization?(s.doctrines.never_surrender?.55:.75):1));
 export function power(s:GameState,id:string,node?:string){
   const partner=s.presidency&&node&&commandOf[node]!==US;
   return (s.press.active.find(a=>a.id===id)?.power??0)*s.press.cred/100*(partner?.35:1);
