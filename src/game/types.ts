@@ -79,7 +79,16 @@ export interface AirMission {
   airborneStart:boolean;
 }
 export type March='move'|'advance'|'hold';
+export type Stance='standard'|'assault'|'probe'|'bombard'|'hold'|'defend'|'delay'|'ambush';
 export interface Unit {
+  stance?:Stance;
+  retreat?:'never'|'outnumbered'|number;
+  fallback?:string;
+  withdrawing?:boolean;
+  priority?:number|string;
+  bombard?:string;
+  dig?:number;
+  wait?:number;
   lock?:number;
   march?:March;
   carriedBy?:number;
@@ -211,7 +220,7 @@ export interface GameState {
   nextWaveHour: number;
   spiresDestroyed: number;
   battles: string[];
-  engagements?: Record<string,{hour:number; started:number; human:number; elven:number; humanLoss:number; elvenLoss:number}>;
+  engagements?: Record<string,{hour:number; started:number; lastHuman?:number;lastElven?:number; human:number; elven:number; humanLoss:number; elvenLoss:number}>;
   log: LogEntry[];
 
   /** Public will to keep fighting, 0 to 100. At 0 the governments capitulate. */

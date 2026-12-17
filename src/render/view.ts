@@ -457,6 +457,13 @@ export class MapView {
     const lines:number[]=[];
     const drawn=new Set<string>();
     for(const u of s.units){
+      if(chosen.has(u.id)&&u.fallback){
+        const a=NODES[u.node],b=NODES[u.fallback];
+        lines.push(a.lon,.52,-a.lat,b.lon,.52,-b.lat);
+        for(const layer of [this.unitLayer,this.stacks]){
+          const tag=label('Fallback','unit-label human');tag.position.copy(pos(b)).setY(4);layer.add(tag);
+        }
+      }
       if(!u.move||!chosen.has(u.id)||u.faction!=='human')continue;
       let from=u.node;
       let leg=0;
@@ -510,6 +517,16 @@ export class MapView {
       layer.add(marker);
     }
 
+    for(const id of s.battles){
+      const hp=(f:string)=>s.units.filter(u=>u.node===id&&u.faction===f&&!u.withdrawing).reduce((n,u)=>n+u.hp,0);
+      const earth=hp('human'),share=Math.round(100*earth/Math.max(1,earth+hp('elven')));
+      for(const layer of [this.unitLayer,this.stacks]){
+        const tag=label('⚔ '+share+'%','unit-label balance');
+        tag.element.style.setProperty('--share',share+'%');
+        tag.position.copy(pos(NODES[id])).setY(5);
+        layer.add(tag);
+      }
+    }
     // One marker per formation sharing location and orders. Merge on arrival.
     const slots=new Map<string,number>();
     for(const group of stacks(s)){
@@ -553,7 +570,7 @@ export class MapView {
         obj.element.dataset.node=node;
         obj.element.innerHTML=`<span ${owned&&mobile.length?'data-unit="'+lead.id+'"':''}>
           ${symbol(lead.type,first.faction==='elven')}
-          <b>${next?'› ':''}${group.length}${first.march?' '+first.march[0].toUpperCase():''}${first.lock?' •':''}</b></span><i style="width:${Math.round(100*hp)}%"></i>`;
+          <b>${next?'› ':''}${group.length}${first.march?' '+first.march[0].toUpperCase():''}${first.lock?' •':''}${first.dig!==undefined?' D'+Math.floor(first.dig/6):''}</b></span><i style="width:${Math.round(100*hp)}%"></i>`;
         obj.element.onclick=()=>this.onPick(node,0);
         obj.element.oncontextmenu=e=>{e.preventDefault();this.onPick(node,2)};
         obj.position.copy(near?p:anchor);
@@ -576,7 +593,7 @@ export class MapView {
         const m=first.move,a=NODES[node],b=NODES[next],base=moveFraction(first);
         const dx=((b.lon-a.lon+540)%360)-180,dz=a.lat-b.lat;
         const rate=m.speed*(m.rough&&s.nodes[node].owner==='human'&&s.nodes[next].owner==='human'&&!s.battles.includes(node)?1.8:1);
-        const step=moveFraction({...first,move:{...m,progress:m.progress+rate}})-base;
+        const step=first.wait||first.march==='advance'&&s.battles.includes(node)?0:moveFraction({...first,move:{...m,progress:m.progress+rate}})-base;
         model.rotation.y=Math.atan2(dx,dz);
         const hour=s.hour;
         this.poses.push(clock=>{

@@ -18,13 +18,15 @@ try{
  const focus=async id=>{await page.evaluate(id=>test.focusNode(id),id);await wait()};
  await page.goto('http://localhost:5173/');
  await click('#unified');
- await click('#modal [data-a=close]');
+ if(await page.isVisible('#modal [data-a=close]'))await click('#modal [data-a=close]');
+ if(await page.isVisible('#unified'))await click('#unified');
+
  await page.evaluate(async()=>{
    const e=await import('/src/game/engine.ts');
    window.engine=e;
    const s=starforge.state;
    Object.assign(s,e.createUnifiedGame(7));
-   test.uiState.newsSeen=99999;starforge.tick(0);
+   test.ui.closeModal();test.uiState.newsSeen=99999;starforge.tick(0);
  });
  for(const [width,height] of [[2560,1440],[1366,768]]){
    await page.setViewportSize({width,height});await wait();
@@ -106,6 +108,13 @@ try{
 
  const target='.node-label[data-node=eu_rom] span';
  if(await page.locator(target).isVisible())await page.hover(target);
+ if(!before){
+   const ghost=page.locator('.move-preview');
+   console.log('forecast',await ghost.innerText());assert.match(await ghost.innerText(),/Decisive|Favorable|Even|Unfavorable|Hopeless/);
+   await page.selectOption('[data-stance]','assault');await wait();
+   assert(await page.evaluate(()=>starforge.state.units.some(u=>u.stance==='assault')));
+   await page.hover(target);await wait();
+ }
  await snap('forecast');
  await page.evaluate(()=>{const s=starforge.state;for(const u of s.units)if(u.node==='eu_ber')u.node='eu_rom';starforge.tick(1);test.focusNode('eu_rom')});
  await snap('battle');

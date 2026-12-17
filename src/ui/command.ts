@@ -1,3 +1,6 @@
+import {ambushTerrain,digBonus,withdraw} from '../game/engine';
+import {terrainText,forecastText} from './battle';
+import type {Stance} from '../game/types';
 import {NODES} from '../data/map';
 import {UNITS} from '../data/units';
 import {commandsUnit} from '../game/presidency';
@@ -18,7 +21,7 @@ export function command(ui:UI,u:UIState,view:MapView,current:()=>GameState,refre
   const groups=new Map<number,number[]>();
   const units=()=>current().units.filter(v=>commandsUnit(current(),v)&&!v.carriedBy&&UNITS[v.type].domain!=='static');
   const selected=()=>{const ids=new Set(ui.selectedIds(current()));return units().filter(v=>ids.has(v.id))};
-  function clear(){ghost.hidden=true;view.preview([]);document.body.classList.remove('attacking')}
+  function clear(){document.querySelector('.attack-point')?.classList.remove('attack-point');ghost.hidden=true;view.preview([]);document.body.classList.remove('attacking')}
   function select(ids:number[],focus=false,keep=false){
     const first=units().find(v=>ids.includes(v.id));
     if(first){u.node=first.node;if(focus)view.focus(first.node)}
@@ -48,8 +51,51 @@ export function command(ui:UI,u:UIState,view:MapView,current:()=>GameState,refre
   const keys=['M','A','H','X','Y','D','L','F','Q'];
   function action(name:string){act[name]();last='';refresh()}
   Object.keys(act).forEach((name,i)=>bind(name,keys[i],()=>action(name)));
+  const stances:Stance[]=['standard','assault','probe','bombard','hold','defend','delay','ambush'];
+  const stance=(name:Stance)=>{
+    for(const v of selected()){
+      if(name==='ambush'&&!ambushTerrain(v.node)){ui.toast('Ambush needs forest, mountains or urban ground.');continue}
+      if(name==='bombard'&&!UNITS[v.type].range)continue;
+      v.stance=name;if(name!=='bombard')delete v.bombard;
+    }
+    refresh();
+  };
+  stances.forEach((v,i)=>bind(v,'F'+(i+2),()=>stance(v)));
+  let fallback=false;
+  function dig(){for(const v of selected())if(!v.move&&UNITS[v.type].domain==='land')v.dig??=0;refresh()}
+  bind('Dig in','G',dig);
+  bind('Together','J',()=>{opts.together=!opts.together;refresh()});
+  bind('Fallback','K',()=>{fallback=true;ui.toast('Right-click a friendly adjacent fallback.')});
+  bind('Battles','B',()=>{
+    const s=current(),urgency=(id:string)=>s.units.reduce((a,v)=>a+(v.node===id?v.hp*(v.faction==='human'?-1:1):0),0);
+    ui.showModal('<h1>Current battles</h1>'+[...s.battles].sort((a,b)=>urgency(b)-urgency(a)).map(id=>'<button class="report" data-front="'+id+'">'+NODES[id].name+'</button>').join('')+'<button data-a="close">Close</button>');
+    document.querySelectorAll<HTMLButtonElement>('[data-front]').forEach(b=>b.onclick=()=>{ui.closeModal();view.choose(b.dataset.front!);view.focus(b.dataset.front!)});
+  });
+  document.addEventListener('click',e=>{
+    const k=(e.target as HTMLElement).dataset.battle;
+    if(!k||!u.node)return;
+    const here=u.node;
+    if(k==='Reinforce'){
+      const g=stacks(current()).filter(g=>g[0].node!==here&&g.every(v=>commandsUnit(current(),v)&&!v.move&&!v.mission&&UNITS[v.type].domain==='land'))
+        .map(g=>plan(current(),ids(g),here)).filter(p=>!p.error).sort((a,b)=>a.hours-b.hours)[0];
+      if(!g){ui.toast('No available land formation.');return}
+      if(!prefs.confirm||confirm(describe(g.units)+' in '+g.hours+' hours?'))commit(current(),g);
+    }else{
+      const local=units().filter(v=>v.node===here&&!v.move&&!v.home);
+      select(ids(local));
+      if(k==='Retreat')withdraw(current(),local);
+      else {render();tray.querySelector<HTMLSelectElement>('[data-'+k.toLowerCase()+']')?.focus()}
+    }
+    refresh();
+  });
   function order(dest:string,chosen=ui.selectedIds(current()),e?:PointerEvent,drop?:number){
     const s=current(),g=s.units.filter(v=>chosen.includes(v.id));
+    if(fallback){
+      fallback=false;
+      if(g.some(v=>!NODES[v.node].neighbors.includes(dest))||s.nodes[dest].owner==='elven'){ui.toast('Select an adjacent friendly tile.');return}
+      for(const v of g)v.fallback=dest;
+      refresh();return;
+    }
     const target=drop?stacks(s).find(stack=>stack.some(v=>v.id===drop)):undefined;
     if(target&&target[0].node===g[0]?.node&&commandsUnit(s,target[0])){
       const joined=[...new Set([...g,...target])],eff=efficiency(joined);
@@ -58,7 +104,8 @@ export function command(ui:UI,u:UIState,view:MapView,current:()=>GameState,refre
       return;
     }
     if(opts.mode==='hold')opts.mode='move';
-    const p=plan(s,chosen,dest,{...opts,queue:e?.shiftKey});
+    const enemy=target?.find(v=>v.faction==='elven');
+    const p=plan(s,chosen,dest,{...opts,queue:e?.shiftKey,priority:enemy?.id});
     if(p.error){ui.toast(p.error);return}
     if(p.efficiency<1&&prefs.confirm&&!confirm('Arrival efficiency '+Math.round(p.efficiency*100)+'%. Proceed?'))return;
     commit(s,p);
@@ -77,17 +124,25 @@ export function command(ui:UI,u:UIState,view:MapView,current:()=>GameState,refre
       (p.hours+'h · '+clock(s.hour+p.hours)+' · '+Math.round(p.efficiency*100)+'% efficiency'+
       (danger?'\nEnemy held ground en route':'')+(p.units.some(v=>v.home)?'\nFuel checked · return reserve on patrol':'')+
       (routes[0]?'\n'+routes[0].move!.path.map(id=>NODES[id].name).join(' → '):'')));
+    const attack=!!foes.length||s.nodes[dest].owner==='elven';
+    document.body.classList.toggle('attacking',attack);
+    document.querySelector('.attack-point')?.classList.remove('attack-point');
+    if(attack){
+      document.querySelector('[data-node="'+dest+'"].node-label')?.classList.add('attack-point');
+      if(!p.error)ghost.textContent+='\nEarth · '+describe(p.units)+'\n'+terrainText(s,dest,[...p.units,...foes])+'\n'+forecastText(s,dest,p.units);
+    }
     ghost.hidden=false;
     ghost.style.left=Math.max(5,Math.min(innerWidth-ghost.offsetWidth-6,e.clientX+18))+'px';
-    ghost.style.top=Math.max(5,Math.min(innerHeight-ghost.offsetHeight-6,e.clientY+16))+'px';
+    const bottom=tray.hidden?innerHeight-42:tray.getBoundingClientRect().top;
+    ghost.style.top=Math.max(6,e.clientY+ghost.offsetHeight+20<bottom?e.clientY+16:e.clientY-ghost.offsetHeight-12)+'px';
   }
   function render(){
     const s=current();
-    if(s!==game){game=s;pool=[];groups.clear();last='';clear()}
+    if(s!==game){game=s;pool=[];groups.clear();last='';fallback=false;opts.mode='move';clear()}
     const g=selected(),set=new Set(ids(g));
     tray.hidden=!g.length||s.phase==='won'||s.phase==='lost';
-    document.body.style.setProperty('--tray',tray.hidden?'0px':'136px');
-    if(tray.hidden){pool=[];clear();return}
+    document.body.style.setProperty('--tray',tray.hidden?'0px':'168px');
+    if(tray.hidden){pool=[];fallback=false;clear();return}
     if(g.some(v=>!pool.includes(v.id)))pool=ids(g);
     const available=units().filter(v=>pool.includes(v.id));
     const types=[...new Set(available.map(v=>v.type))];
@@ -99,10 +154,27 @@ export function command(ui:UI,u:UIState,view:MapView,current:()=>GameState,refre
       return `<div class="tile" data-tile="${type}"><button data-pick="${type}"><img src="/units/${type}.webp" alt="">${UNITS[type].name}</button>
         <div><input aria-label="${type} count" type="number" min="0" max="${all.length}" value="${take.length}"> /${all.length} · ${hp}% · ${v.mission?.order??(v.move?remainingHours(s,v)+'h':s.battles.includes(v.node)?'Fighting':'Idle')}</div></div>`;
     }).join('');
+    const v=g[0],foes=s.units.filter(v=>v.faction==='elven');
+    const battleTools=`<div class="strip">
+      <select data-stance aria-label="Stance">${stances.map(k=>'<option value="'+k+'" '+(k===(v.stance??'standard')?'selected':'')+'>'+k+' '+keyFor(k)+'</option>').join('')}</select>
+      <select data-priority aria-label="Priority"><option value="">Auto target</option>${[...new Set(foes.map(t=>t.type))].map(k=>'<option value="'+k+'" '+(k===v.priority?'selected':'')+'>'+UNITS[k].name+'</option>').join('')}</select>
+      <select data-retreat aria-label="Retreat"><option value="">Stance rule</option>${['never','outnumbered','15','30','50','75'].map(k=>'<option '+(String(v.retreat)===k?'selected':'')+' value="'+k+'">'+k+(+k?'% loss':'')+'</option>').join('')}</select>
+      <button id="fallback">Fallback ${keyFor('Fallback')}</button><button id="dig">Dig ${keyFor('Dig in')} · ${Math.round(digBonus(v)/.03)}</button>
+      <button id="together" class="${opts.together?'on':''}">Together ${keyFor('Together')}</button></div>`;
     const html='<div class="strip">'+Object.keys(act).map(k=>'<button data-cmd="'+k+'" class="'+(opts.mode===k.toLowerCase()||k==='Fast'&&opts.fast||k==='Lock'&&g.every(v=>v.lock)?'on':'')+'">'+k+' '+keyFor(k)+'</button>').join('')+'</div>'+
-      '<div class="tiles">'+tiles+'</div><small>'+g.length+' selected · '+(opts.fast?'Fast units go ahead':'Slowest pace '+travelSpeed(g).toFixed()+' km/h')+' · Limits 10 land / 5 air / 5 sea · '+Math.round(efficiency(g)*100)+'%</small>';
+      '<div class="tiles">'+tiles+'</div>'+battleTools+'<small>'+g.length+' selected · '+(opts.fast?'Fast units go ahead':'Slowest pace '+travelSpeed(g).toFixed()+' km/h')+' · Limits 10 land / 5 air / 5 sea · '+Math.round(efficiency(g)*100)+'%</small>';
     if(last===html||tray.querySelector('input:focus'))return;
     last=html;tray.innerHTML=html;
+    tray.querySelector<HTMLSelectElement>('[data-stance]')!.onchange=e=>stance((e.target as HTMLSelectElement).value as Stance);
+    tray.querySelector<HTMLSelectElement>('[data-priority]')!.onchange=e=>{for(const v of g)v.priority=(e.target as HTMLSelectElement).value||undefined;refresh()};
+    tray.querySelector<HTMLSelectElement>('[data-retreat]')!.onchange=e=>{
+      const k=(e.target as HTMLSelectElement).value;
+      for(const v of g)v.retreat=k==='never'||k==='outnumbered'?k:+k||undefined;
+      refresh();
+    };
+    tray.querySelector<HTMLButtonElement>('#dig')!.onclick=dig;
+    tray.querySelector<HTMLButtonElement>('#together')!.onclick=()=>{opts.together=!opts.together;refresh()};
+    tray.querySelector<HTMLButtonElement>('#fallback')!.onclick=()=>{fallback=true;ui.toast('Right-click an adjacent tile')};
     tray.querySelectorAll<HTMLButtonElement>('[data-cmd]').forEach(b=>b.onclick=()=>action(b.dataset.cmd!));
     tray.querySelectorAll<HTMLElement>('[data-tile]').forEach(tile=>{
       const t=tile.dataset.tile!,all=available.filter(v=>v.type===t);

@@ -1,6 +1,7 @@
 // DOM interface: top bar, territory panel, research and event panel, and modals.
 // It reads GameState and reports clicks through the handlers; it never changes state itself.
 
+import {battleHtml} from './battle';
 import {trend,breakdown} from './ministry';
 import { airRow } from './air';
 import { combatRadius, SERVICE, missile } from '../game/air';
@@ -347,6 +348,7 @@ export class UI {
       <label>${kind}　/　${terrain.name}${n.coastal?'　·　Port':''}</label><h2>${esc(n.name)}</h2>
       ${urban?`<button class="inspect" data-a="district" data-v="${id}">3D city</button>`:''}
       <button data-a="focus" data-v="${id}" aria-label="Center on ${n.name}">◎</button></div><p class="dim">${terrain.note}</p>`;
+    if(s.battles.includes(id))html+=battleHtml(s,id);
     const fight=s.engagements?.[id];
     if(ns.recovery)html+='<p class="bad">Impact recovery · Half yield and production for '+ns.recovery+'h</p>';
     if(ns.fallout)html+=`<p class="bad">☢ Fallout · ${ns.fallout}h left · No production or construction · −2 HP/h</p>`;

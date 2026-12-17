@@ -1,4 +1,4 @@
-import {orderMove,remainingHours,groupInfo} from './engine';
+import {findPath,orderMove,remainingHours,groupInfo} from './engine';
 import {stackKey,efficiency} from './formations';
 import {commandsUnit} from './presidency';
 import {UNITS} from '../data/units';
@@ -24,7 +24,7 @@ export function halt(group:Unit[]){
     else delete u.move;
   }
 }
-export interface Options {queue?:boolean;fast?:boolean;mode?:March}
+export interface Options {queue?:boolean;fast?:boolean;mode?:March;together?:boolean;priority?:number|string}
 export interface Plan {error?:string;units:Unit[];hours:number;efficiency:number}
 export function plan(s:GameState,ids:number[],dest:string,opts:Options={}):Plan{
   const selected=new Set(ids);
@@ -42,13 +42,29 @@ export function plan(s:GameState,ids:number[],dest:string,opts:Options={}):Plan{
   for(const group of groups.values()){
     const together=groupInfo(group).cargo>0;
     for(const batch of opts.fast&&!together?group.map(u=>[u]):[group]){
-      for(const u of batch)u.march=opts.mode??'move';
+      for(const u of batch){
+        u.march=opts.mode??'move';
+        if(opts.priority!==undefined)u.priority=opts.priority;
+      }
+      let goal=dest;
+      if(batch[0].stance==='bombard'&&UNITS[batch[0].type].range){
+        const adjacent=(k:string)=>NODES[dest].neighbors.includes(k);
+        const start=batch[0].node;
+        const firing=adjacent(start)?start:findPath(start,groupInfo(batch),adjacent)?.at(-1);
+        if(!firing)return fail('No firing position.');
+        goal=firing;
+      }
       if(opts.queue&&batch.some(u=>u.mission))return fail('Recall or land aircraft before assigning a new sortie.');
-      const error=orderMove(temp,batch.map(u=>u.id),dest,'human',opts.queue);
+      const error=orderMove(temp,batch.map(u=>u.id),goal,'human',opts.queue);
       if(error)return fail(error);
+      if(goal!==dest)for(const u of batch)u.bombard=dest;
     }
   }
   const hours=Math.max(...units.map(u=>remainingHours(temp,u)));
+  if(opts.together)for(const u of units)if(u.move&&!u.mission){
+    const delay=hours-remainingHours(temp,u);
+    if(delay>0)u.wait=delay;
+  }
   const arriving=temp.units.filter(u=>commandsUnit(s,u)&&!u.lock&&(u.move?.path.at(-1)??u.node)===dest);
   return {units,hours,efficiency:efficiency(arriving)};
 }
@@ -58,7 +74,7 @@ export function commit(s:GameState,p:Plan){
   const lookup=new Map(p.units.map(u=>[u.id,u]));
   for(const u of s.units){
     const copy=lookup.get(u.id);
-    if(copy)Object.assign(u,copy);
+    if(copy){delete u.dig;delete u.wait;delete u.bombard;Object.assign(u,copy)}
   }
 }
 export function describe(group:Unit[]){

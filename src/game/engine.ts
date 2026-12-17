@@ -2,6 +2,7 @@
 // unit tested and later run on a server. The whole game is one JSON-serializable GameState that
 // advances one in-game hour per tick().
 
+import {stacks} from './formations';
 import {captureHours,heldCity,manpower,mobilized,pledgeName,pledged,strain} from './resistance';
 import {adjust} from './ledger';
 import {finishBattles} from './battles';
@@ -25,7 +26,7 @@ import type { Faction, GameState, Resources, Unit, UnitClass } from './types';
 
 export { addLog } from './core';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 export const PREP_HOURS = 120 * 24;
 export const WAVE_INTERVAL = 7 * 24;
 export const WAVE_NOTICE = 72 + 24 + 36; // Orbital tracking, doctrine and the best regional bonus
@@ -638,7 +639,10 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   }
   const armorSpeed = faction === 'human' ? 1 + getMods(s).armorSpeed : 1;
   const speed = travelSpeed(units,armorSpeed-1);
-  for (const u of units)u.move={path:[...prefix,...path],progress:keep?current.progress:0,speed,rough:g.land>0};
+  for (const u of units){
+    delete u.dig;delete u.wait;delete u.bombard;
+    u.move={path:[...prefix,...path],progress:keep?current.progress:0,speed,rough:g.land>0};
+  }
   return null;
 }
 
@@ -655,7 +659,7 @@ export function previewMove(s:GameState, ids:number[], dest:string) {
 export function remainingHours(s:GameState,u:Unit){
   const m=u.move;
   if(!m)return 0;
-  let hours=0,progress=m.progress,at=u.node;
+  let hours=u.wait??0,progress=m.progress,at=u.node;
   for(const next of m.path){
     const road=m.rough && s.nodes[at].owner==='human' && s.nodes[next].owner==='human' && !s.battles.includes(at);
     const speed=m.speed*(road?1.8:1), cost=u.mission?.distance??legCost(m.rough,at,next);
@@ -677,7 +681,8 @@ function movement(s: GameState): void {
   for (const u of s.units) {
     const m = u.move;
     if (!m||u.mission||u.carriedBy) continue;
-    if(u.march==='advance'&&s.units.some(o=>o.node===u.node&&o.faction!==u.faction&&!inTransit(o)))continue;
+    if(u.wait){if(!--u.wait)delete u.wait;continue}
+    if(u.march==='advance'&&!u.withdrawing&&s.units.some(o=>o.node===u.node&&o.faction!==u.faction&&!inTransit(o)))continue;
     // Friendly roads accelerate redeployment without changing cross-border combat speed.
     const road = u.faction === 'human' && m.rough && s.nodes[u.node].owner === 'human'
       && s.nodes[m.path[0]].owner === 'human' && !s.battles.includes(u.node);
@@ -693,7 +698,7 @@ function movement(s: GameState): void {
         break;
       }
     }
-    if (!m.path.length) u.move = undefined;
+    if (!m.path.length){u.move=undefined;delete u.withdrawing}
   }
   // Land units left at sea without enough transport capacity are lost.
   for (const n of NODE_LIST) {
@@ -978,8 +983,10 @@ function fire(
   const escort = attackers.some(u => UNITS[u.type].class === 'infantry') && attackers.some(u => UNITS[u.type].class === 'armor' && UNITS[u.type].attack.infantry > 0);
   for (const a of attackers) {
     const ad = UNITS[a.type];
-    const targets = defenders.filter((t) => attackValue(s, a, UNITS[t.type].class, stage) > 0);
+    let targets = defenders.filter((t) => attackValue(s, a, UNITS[t.type].class, stage) > 0);
     if (!targets.length) continue;
+    const priority=targets.filter(t=>a.priority===t.id||a.priority===t.type);
+    if(priority.length)targets=priority;
     // Pick a target: prefer what this unit is best at killing, and focus fire on damaged units.
     const weight = (t: Unit) => attackValue(s, a, UNITS[t.type].class, stage) * (2 - t.hp / UNITS[t.type].hp) ** 4;
     let total = 0;
@@ -1008,23 +1015,58 @@ function fire(
     if (a.type === 'marines' && s.units.some(u => u.node === a.node && UNITS[u.type].domain === 'sea' && u.faction === a.faction)) dmg *= 1.2;
     if (target.type === 'stealth_fighter' && target.hp > td.hp / 2) dmg *= .7;
     if (target.type === 'submarine' && n.kind === 'sea') dmg *= .5;
+    dmg *= stanceFactor(a)*stanceFactor(target,true);
+    if(a.stance==='ambush'&&s.nodes[node].owner===a.faction&&ambushTerrain(node)&&s.activeBattles[node]?.start===s.hour)dmg*=1.15;
     dmg *= 1 - td.armor;
-    if (target.faction === s.nodes[node].owner && isHolder(target)) dmg *= 1 - cover;
+    if (target.faction === s.nodes[node].owner && isHolder(target)) dmg *= 1-Math.min(MAX_DEFENSE,cover+digBonus(target));
     damage.set(target.id, (damage.get(target.id) ?? 0) + dmg);
   }
 }
 
-function combat(s: GameState): void {
+export const ambushTerrain=(node:string)=>['forest','mountains','urban'].includes(NODES[node].terrain);
+export const digBonus=(u:Unit)=>Math.min(3,Math.floor((u.dig??0)/6))*.03;
+function stanceFactor(u:Unit,incoming=false){
+  if(u.stance==='assault')return 1.1;
+  if(u.stance==='probe')return .9;
+  if(u.stance==='delay')return incoming?.92:.94;
+  return 1;
+}
+export function withdraw(s:GameState,g:Unit[]){
+  const u=g[0];
+  if(!u||g.some(v=>v.stance==='hold'||v.move||v.home||v.mission))return false;
+  const locations=u.fallback?[u.fallback]:NODES[u.node].neighbors;
+  for(const id of locations){
+    if(!NODES[u.node].neighbors.includes(id)||s.nodes[id].owner==='elven'||s.units.some(v=>v.node===id&&v.faction==='elven'))continue;
+    if(!edgeOk(groupInfo(g),u.node,id)||orderMove(s,g.map(v=>v.id),id))continue;
+    for(const v of g)if(v.move)v.move.path=[id];
+    for(const v of g){v.withdrawing=true;v.march='move'}
+    return true;
+  }
+  return false;
+}
+export function combat(s: GameState): void {
   const stage = elvenStage(s);
   const byNode = new Map<string, { human: Unit[]; elven: Unit[] }>();
   for (const u of s.units) {
-    if(inTransit(u))continue;
+    if(inTransit(u)||u.withdrawing)continue;
+    if(u.dig!==undefined&&!u.move)u.dig=Math.min(18,u.dig+1);
     if (!byNode.has(u.node)) byNode.set(u.node, { human: [], elven: [] });
     byNode.get(u.node)![u.faction].push(u);
   }
   const damage = new Map<number, number>();
 
   for (const [node, sides] of byNode) {
+    if(sides.human.length&&sides.elven.length){
+      for(const g of stacks({...s,units:sides.human})){
+        const u=g[0];
+        if(u.move||u.mission||u.stance==='hold'||u.retreat==='never'||(!u.retreat&&!['probe','delay'].includes(u.stance??'')))continue;
+        const health=g.reduce((n,v)=>n+v.hp,0)/g.reduce((n,v)=>n+UNITS[v.type].hp,0);
+        const rule=u.retreat??(u.stance==='probe'?15:30);
+        if((rule==='outnumbered'?sides.human.length<sides.elven.length:100*(1-health)>=rule-1e-8)&&withdraw(s,g)){
+          sides.human=sides.human.filter(v=>!v.withdrawing);
+        }
+      }
+    }
     if (sides.human.length && sides.elven.length) {
       s.activeBattles[node]??={node,start:s.hour,human:0,elven:0,odds:sides.human.length<sides.elven.length,
         landing:s.nodes[node].landingHour===s.hour,spire:false};
@@ -1047,6 +1089,7 @@ function combat(s: GameState): void {
     for (const u of ranged) {
       let score = 0, dest = '';
       for (const nb of NODES[node].neighbors) {
+        if(u.bombard&&nb!==u.bombard)continue;
         const count = byNode.get(nb)?.[enemy].filter(t => attackValue(s,u,UNITS[t.type].class,stage)>0).length ?? 0;
         if (count > score) { score=count; dest=nb; }
       }
@@ -1072,7 +1115,10 @@ function applyDamage(s:GameState,damage:Map<number,number>){
     if (!report || report.hour < s.hour-1) {
       report = reports[u.node] = {hour:s.hour,started:s.hour,human:0,elven:0,humanLoss:0,elvenLoss:0};
     }
-    report.hour = s.hour;
+    if(report.hour!==s.hour){report.lastHuman=0;report.lastElven=0}
+    report.hour=s.hour;
+    const key=u.faction==='human'?'lastHuman':'lastElven';
+    report[key]=(report[key]??0)+Math.min(u.hp,d);
     report[u.faction] += Math.min(u.hp,d);
     if (u.hp <= d) report[u.faction === 'human' ? 'humanLoss' : 'elvenLoss']++;
     u.hp -= d;
@@ -1120,7 +1166,7 @@ function resupply(s: GameState): void {
 function capture(s: GameState): void {
   const holders = new Map<string, { human: number; elven: number; humanGround: number; elvenGround: number }>();
   for (const u of s.units) {
-    if (!isHolder(u)||u.carriedBy) continue;
+    if (!isHolder(u)||u.carriedBy||u.withdrawing) continue;
     if (!holders.has(u.node)) holders.set(u.node, { human: 0, elven: 0, humanGround: 0, elvenGround: 0 });
     const h = holders.get(u.node)!;
     h[u.faction]++;
