@@ -20,7 +20,7 @@ describe('command and maneuver',()=>{
     expect(incomePerDay(s).energy).toBeGreaterThan(0);
   });
   it('uses intermediate regions and previews the same route and travel time as the engine',()=>{
-    expect(NODE_LIST).toHaveLength(120);
+    expect(NODE_LIST.length).toBeGreaterThanOrEqual(240);
     const s=createGame();
     const ids=[s.units.find(u=>u.node==='eu_ber'&&u.type==='tank')!.id];
     const preview=previewMove(s,ids,'eu_rom');
@@ -33,18 +33,16 @@ describe('command and maneuver',()=>{
     expect(s.hour).toBe(preview.hours);
     expect(tank.node).toBe('eu_rom');
   });
-  it('restores an old map without changing existing armies or enabling automation',()=>{
+  it('rejects older saves and incomplete maps',()=>{
     const old=createGame();
-    delete old.nodes.eu_alp;
-    delete old.policy;
-    old.units=old.units.slice(0,4);
     vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify(old)});
     try {
-      const s=loadGame()!;
-      expect(s.nodes.eu_alp.owner).toBe('human');
-      expect(s.units).toEqual(old.units);
-      for(let i=0;i<24;i++)tick(s);
-      expect(s.autoCount).toBeUndefined();
+      expect(loadGame()).toEqual(old);
+      old.version--;
+      expect(loadGame()).toBeNull();
+      old.version++;
+      delete old.nodes.eu_kent;
+      expect(loadGame()).toBeNull();
     }finally{vi.unstubAllGlobals()}
   });
 });

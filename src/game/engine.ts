@@ -28,7 +28,7 @@ import type { Faction, GameState, Resources, Unit, UnitClass } from './types';
 
 export { addLog } from './core';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 export const PREP_HOURS = 120 * 24;
 export const WAVE_INTERVAL = 7 * 24;
 export const WAVE_NOTICE = 72 + 24 + 36; // Orbital tracking, doctrine and the best regional bonus
@@ -152,6 +152,11 @@ export function createGame(seed = 1, mode:'president'|'unified'='president'): Ga
 
 // ---------- economy ----------
 
+// Divide the old hinterland budget across the new districts. Cities retain full yields.
+const districts=LAND_NODES.filter(n=>n.kind==='region');
+const materialWeight=districts.reduce((sum,n)=>sum+(n.terrain==='plains'?4:n.terrain==='forest'?6:n.terrain==='mountains'?8:0),0);
+const deserts=districts.filter(n=>n.terrain==='desert').length;
+
 export function nodeYield(n: MapNode): Resources {
   const r: Resources = { credits: 0, manpower: 0, materials: 0, energy: 0, research: 0 };
   if (n.kind === 'sea') return r;
@@ -160,13 +165,17 @@ export function nodeYield(n: MapNode): Resources {
   } else if (n.kind === 'city') {
     r.credits = 9; r.manpower = 3; r.research = 2;
   } else {
-    r.manpower = 1;
+    r.manpower = 58/districts.length;
   }
   const big = n.kind === 'region' ? 2 : 1;
   if (n.terrain === 'plains') r.materials += 2 * big;
   if (n.terrain === 'forest') r.materials += 3 * big;
   if (n.terrain === 'mountains') r.materials += 4 * big;
   if (n.terrain === 'desert') r.energy += 4 * big;
+  if(n.kind==='region'){
+    r.materials*=272/materialWeight;
+    r.energy*=96/(8*deserts);
+  }
   if (n.terrain === 'urban' && n.kind === 'city') r.credits += 4;
   return r;
 }
@@ -559,6 +568,7 @@ export function destinations(units: Unit[],s:GameState): Set<string> {
   const group = groupInfo(units);
   reached.add(from);
   for (const id of reached) {
+    if(group.sea&&id!==from&&NODES[id].kind!=='sea')continue;
     for (const next of NODES[id].neighbors) {
       if (edgeOk(group, id, next)) reached.add(next);
     }
@@ -571,7 +581,7 @@ export function destinations(units: Unit[],s:GameState): Set<string> {
 }
 
 /** Shortest legal route from a territory to the nearest one matching goal. Excludes the start. */
-export function findPath(from: string, g: GroupInfo, goal: (id: string) => boolean,avoid?:(id:string)=>boolean): string[] | null {
+export function findPath(from: string, g: GroupInfo, goal: (id: string) => boolean,avoid?:(id:string)=>boolean,origin?:Pick<MapNode,"lon"|"lat">): string[] | null {
   const dist = new Map<string, number>([[from, 0]]);
   const prev = new Map<string, string>();
   const done = new Set<string>();
@@ -585,9 +595,13 @@ export function findPath(from: string, g: GroupInfo, goal: (id: string) => boole
       return path;
     }
     done.add(cur);
+    // A port can be a destination but never a shortcut between oceans.
+    if(g.sea&&cur!==from&&NODES[cur].kind!=='sea')continue;
     for (const nb of NODES[cur].neighbors) {
       if (done.has(nb) || !edgeOk(g, cur, nb)||avoid?.(nb)) continue;
-      const d = best + legCost(g.land > 0, cur, nb);
+      const cost=origin&&cur===from?distanceBetween(origin,NODES[nb])*
+        (g.land&&NODES[nb].kind!=='sea'?TERRAIN[NODES[nb].terrain].move:1):legCost(g.land>0,cur,nb);
+      const d = best + cost;
       if (d < (dist.get(nb) ?? Infinity)) { dist.set(nb, d); prev.set(nb, cur); }
     }
   }
@@ -633,7 +647,8 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   const start=prefix.at(-1)??from;
   const avoid=units[0].march==='move'?(id:string)=>id!==dest&&(s.nodes[id].owner==='elven'||s.units.some(u=>u.node===id&&u.faction==='elven'&&!inTransit(u))):undefined;
   const goal=(id:string)=>id===dest;
-  const path=start===dest?[]:findPath(start,g,goal,avoid)??(avoid?findPath(start,g,goal):null);
+  const origin=prefix.length?undefined:units[0].position;
+  const path=start===dest?[]:findPath(start,g,goal,avoid,origin)??(avoid?findPath(start,g,goal,undefined,origin):null);
   if (!path) {
     if (g.sea && NODES[dest].kind !== 'sea' && !NODES[dest].coastal) return 'Ships cannot go inland. Send the land units separately.';
     if (g.land > 0 && g.cargo < g.land) return 'No land route. Add transport ships (6 each) or airlifts (3 each) to cross the sea.';
@@ -759,7 +774,12 @@ function scheduleWave(s: GameState): void {
   const targets = MEGA_CITIES.filter((m) => s.nodes[m.id].owner === 'human');
   if (!targets.length) return;
   if(s.presidency&&!s.wavesSent){
-    const sites=LAND_NODES.filter(n=>n.kind!=='mega').map(n=>n.id);
+    // Keep the first expedition on land components that can reach an objective.
+    const approaches=new Set(MEGA_CITIES.map(n=>n.id));
+    for(const id of approaches)for(const next of NODES[id].neighbors){
+      if(NODES[next].kind!=='sea')approaches.add(next);
+    }
+    const sites=LAND_NODES.filter(n=>n.kind!=='mega'&&approaches.has(n.id)).map(n=>n.id);
     const total=firstWaveSize(s);
     for(let i=0;i<12;i++){
       const node=pick(s,sites);
@@ -772,8 +792,11 @@ function scheduleWave(s: GameState): void {
   const used = new Set<string>();
   for (let i = 0, tries = 0; i < count && tries < 20; tries++) {
     const mega = pick(s, targets);
-    // Land next to the target city where the defense is thinnest. Island cities are hit directly.
-    const options = mega.neighbors.filter((id) => NODES[id].kind !== 'sea' && !used.has(id));
+    // Prefer lightly defended approaches, alternating between inner and outer rings.
+    const inner=mega.neighbors.filter(id=>NODES[id].kind!=='sea');
+    const outer=[...new Set(inner.flatMap(id=>NODES[id].neighbors))].filter(id=>
+      NODES[id].kind==='region'&&!inner.includes(id)&&!used.has(id));
+    const options=i%2&&outer.length?outer:inner.filter(id=>!used.has(id));
     let site = mega.id;
     if (options.length) {
       const scored = options.map((id) => ({ id, n: unitsIn(s, id, 'human').length + rand(s) }));

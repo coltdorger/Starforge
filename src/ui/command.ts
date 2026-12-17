@@ -101,6 +101,7 @@ export function command(ui:UI,u:UIState,view:MapView,current:()=>GameState,refre
       const joined=[...new Set([...g,...target])],eff=efficiency(joined);
       if(eff<1&&prefs.confirm&&!confirm('Merge at '+Math.round(eff*100)+'% efficiency?'))return;
       if(merge(s,joined))select(ids(joined));
+      else ui.toast('Stop at the same position before merging.');
       return;
     }
     if(opts.mode==='hold')opts.mode='move';
@@ -114,7 +115,9 @@ export function command(ui:UI,u:UIState,view:MapView,current:()=>GameState,refre
   }
   function preview(chosen:number[],dest:string|null,e:PointerEvent){
     if(!chosen.length||!dest||ui.modalOpen){if(!ghost.hidden)clear();return}
-    const s=current(),p=plan(s,chosen,dest,{...opts,point:view.waterAt(e,dest),queue:e.shiftKey});
+    const s=current(),marker=(document.elementFromPoint(e.clientX,e.clientY) as HTMLElement|null)?.closest<HTMLElement>('[data-stack]');
+    const enemy=s.units.find(v=>v.id===Number(marker?.dataset.stack)&&v.faction==='elven');
+    const p=plan(s,chosen,dest,{...opts,point:marker?undefined:view.waterAt(e,dest),priority:enemy?.id,queue:e.shiftKey});
     const foes=s.units.filter(v=>v.node===dest&&v.faction==='elven');
     const routes=p.units.filter(v=>v.move);
     const danger=routes.some(v=>v.move!.path.slice(0,-1).some(k=>s.nodes[k].owner==='elven'));
@@ -138,7 +141,7 @@ export function command(ui:UI,u:UIState,view:MapView,current:()=>GameState,refre
   }
   function render(){
     const s=current();
-    if(s!==game){game=s;pool=[];groups.clear();last='';fallback=false;opts.mode='move';clear()}
+    if(s!==game){game=s;pool=[];groups.clear();last='';fallback=false;opts.mode='move';opts.fast=false;opts.together=false;clear()}
     const g=selected(),set=new Set(ids(g));
     tray.hidden=!g.length||s.phase==='won'||s.phase==='lost';
     document.body.style.setProperty('--tray',tray.hidden?'0px':'168px');

@@ -13,7 +13,7 @@ import { commission } from './game/city';
 import { NODES, NODE_LIST } from './data/map';
 import { buildFort, cancelBuild, createGame, orderMove, queueBuild, startResearch, tick } from './game/engine';
 import { adoptDoctrine, cancelDoctrine, resolveEvent } from './game/society';
-import { clearSave, loadGame, saveGame } from './game/save';
+import { clearSave, incompatibleSave, loadGame, saveGame } from './game/save';
 import type { GameState } from './game/types';
 import { loadFinalModels } from './render/models';
 import { MapView, ModelPreview } from './render/view';
@@ -233,19 +233,20 @@ document.addEventListener('keydown',e=>{
     if(air.mode){air.cancel();return}
     const close=document.querySelector<HTMLButtonElement>('#modal.show [data-a=close]');
     if(close)close.click();
-    else if(!ui.modalOpen){uiState.picks={};dirty=true;document.body.classList.remove('expanded')}
+    else if(!ui.modalOpen){commands.select([]);dirty=true;document.body.classList.remove('expanded')}
     return;
   }
 });
 
 function showStart(confirmNew = false): void {
-  const saved = loadGame();
+  const saved = loadGame(), incompatible=!saved&&incompatibleSave();
   uiState.speed = 0;
   ui.showModal(`<div class="title-art"><i class="emblem"></i><div>CHAPTER　01　 /　 DEFENSE OF EARTH</div><h1>STARFORGE</h1></div>
     <p><b>Washington, D.C.　/　120 days to first contact</b></p>
     <p>As President of the United States, you command 76 of Earth’s 300 formations. Eight foreign delegations control the rest. Open Intel to negotiate a coalition before the Elven fleet arrives. Automatic production is on.</p>
     <p class="dim">Prefer a united command? Unified Earth starts with 137 formations under your control and less technology.</p>
     <div class="actions">
+      ${incompatible?'<p class="warn">This save is damaged or uses an earlier map. Start a new campaign for map version 10.</p>':''}
       ${saved ? `<button id="continue">Continue (${clock(saved.hour)})</button>` : ''}
       <button id="fresh">US President</button><button id="unified">Unified Earth</button>
       ${confirmNew ? '<button data-a="close">Cancel</button>' : ''}
@@ -256,7 +257,7 @@ function showStart(confirmNew = false): void {
     uiState.newsSeen = state.news.at(-1)?.id ?? 0;
   });
   for(const mode of ['fresh','unified'])document.getElementById(mode)?.addEventListener('click', () => {
-    if(saved&&!confirm('Start over and replace this saved campaign?'))return;
+    if((saved||incompatible)&&!confirm('Start over and replace this saved campaign?'))return;
     clearSave();
     state = createGame((Date.now() & 0x7fffffff) || 1,mode==='unified'?'unified':'president');
     begin();

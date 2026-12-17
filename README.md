@@ -30,8 +30,9 @@ Then open the address it prints (usually http://localhost:5173).
 
 - Issue the first public statement. Intel updates as satellite observations turn suspected sightings into a confirmed fleet.
 - In **Intel → Coalition summit**, spend influence on negotiations. A delegation grants command of its industry and forces at 100% support. Automatic production only uses idle allied cities and protects resource reserves. Select Manual to stop new automatic contracts.
-- Select a stack or use **Split stack** to choose individual formations. Drag the stack to order the selected group, or drag a single row from the left panel. Stationary formations regroup automatically. Identical moving orders share one marker.
-- Orange borders show combat reach. Dashed cyan borders show 12 hours of air travel. Air travel and combat reach are separate. Use **Show range on map** in a deployed unit’s preview.
+- Select a stack or drag a box. In the bottom tray, set the count and drag the tile to detach. Lock keeps formations separate. Right-click to order and Shift-right-click to add a waypoint.
+- Select aircraft to see their combat and rebase ranges. Select a fleet to see eligible coastlines and right-click water to position it. Open F1 for controls and settings.
+- The expanded map requires a new campaign with save version 10. See [interface](docs/UI_SPEC.md) and [tuning](docs/COMMAND_BALANCE.md).
 - On first contact, 150–200 Elven formations arrive at 12 sites in the presidential campaign. Spires are counted separately. Occupied land produces new units after five uncontested days. Inspect captured regions for production timers.
 
 [Playtest report and screenshots](docs/CHAPTER_ONE_QA.md) · [Proposed story for Chapters 2 and 3](docs/AFTER_EARTH.md)
@@ -40,7 +41,7 @@ Then open the address it prints (usually http://localhost:5173).
 
 - Open **3D city** to inspect a district. Use **City buildings** to commission projects. Ordinary cities have two slots and mega cities have three. Naval yards require a coast.
 - Click morale or unity to open the Home Front. Check Operations for live battles and select a battle to see losses.
-- Left-click a territory to select it. Drag to pan, scroll to zoom.
+- Left-click a territory to select it. Middle-drag to pan, scroll to zoom.
 - Build units in your cities from the left panel. Start research on the right; the technology
   and military trees each research one project at a time.
 - To move units, choose how many with + or All, then right-click the destination.

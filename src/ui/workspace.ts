@@ -5,7 +5,7 @@ import {NODES} from '../data/map';
 const storage='starforge.interface.1';
 const settings={left:false,right:false,top:false,minimap:true,compass:true,controls:true,hints:true,
   edge:false,motion:matchMedia('(prefers-reduced-motion: reduce)').matches,safe:false,drag:true,confirm:true};
-const defaults={...settings,leftWidth:0,rightWidth:0,scale:100,tab:'intel' as UIState['tab'],keys:{} as Record<string,string>,seen:[] as string[]};
+const defaults={...settings,leftWidth:0,rightWidth:0,scale:100,tab:'intel' as UIState['tab'],keys:{} as Record<string,string>,codes:{} as Record<number,string>,seen:[] as string[]};
 export const prefs={...defaults};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(storage)??'{}'))}catch{}
 function save(){try{localStorage.setItem(storage,JSON.stringify(prefs))}catch{}}
@@ -62,25 +62,71 @@ export function workspace(ui:UI,u:UIState,refresh:()=>void){
       apply();
     };
   }
+  // Context keys reach generated controls, including choices inside dialogs.
+  const layer=document.createElement('div');
+  layer.id='access-keys';root.append(layer);
+  let targets:HTMLElement[]=[],prefix='';
+  function dismiss(){layer.replaceChildren();targets=[];prefix=''}
+  function controls(){
+    return [...(ui.modalOpen?byId('modal'):root).querySelectorAll<HTMLElement>('button:enabled,select:enabled,input:enabled,summary')].filter(el=>{
+      const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+      return r.width&&r.height&&el.contains(document.elementFromPoint(x,y));
+    });
+  }
+  const code=(i:number)=>prefs.codes?.[i]??String.fromCharCode(65+Math.floor(i/26),65+i%26);
+  function showKeys(){
+    dismiss();targets=controls();
+    targets.forEach((el,i)=>{
+      const r=el.getBoundingClientRect(),badge=document.createElement('kbd');
+      badge.textContent=code(i);
+      badge.style.left=Math.max(0,r.right-21)+'px';
+      badge.style.top=Math.max(0,r.top-5)+'px';
+      layer.append(badge);
+    });
+  }
+  bind('Show action keys','Z',showKeys);
+  window.addEventListener('blur',dismiss);
+  window.addEventListener('pointerdown',dismiss,true);
+  window.addEventListener('scroll',dismiss,true);
   bind('Clear view','V',()=>{clear=!clear;apply()});
   function options(){
+    const actions=controls();
     ui.showModal(`<h1>Controls & settings</h1><div class="preferences">
     ${(Object.keys(names) as (keyof typeof settings)[]).map(k=>`<label><input type="checkbox" data-pref="${k}" ${prefs[k]?'checked':''}> ${names[k]}</label>`).join('')}
     </div><label>Interface size <input id="scale" type="range" min="90" max="120" step="5" value="${prefs.scale}"></label>
     <h3>Shortcuts · select a key to rebind</h3>
     <div class="preferences">${[...bindings.keys()].map(name=>`<button data-bind="${name}">${name}　<kbd></kbd></button>`).join('')}</div>
+    <h3>Context keys</h3>
+    <p>Press <kbd id="leader"></kbd> to reveal two letters on each visible control. Type the letters to activate it. Scroll for more actions and reveal again. Choose a control below to rebind its slot. Slots follow visible control order.</p>
+    <div class="preferences" id="current-keys"></div>
     <p>Tab moves between controls. Enter activates. Shift adds a stack or queues a waypoint. Right-click orders. Drag empty ground to select, middle-drag to pan. Escape clears or cancels.</p>
     <div class="actions"><button id="resetKeys">Restore defaults</button><button data-a="close">Close</button></div>`,true);
+    byId('leader').textContent=keyFor('Show action keys');
+    actions.forEach((el,i)=>{
+      const line=document.createElement('button');
+      line.textContent=code(i)+' · '+(el.getAttribute('aria-label')||el.textContent?.trim()||el.id).slice(0,32);
+      line.onclick=()=>{
+        const chosen=prompt('Two letters for this control slot',code(i))?.toUpperCase();
+        if(!chosen||!/^[A-Z]{2}$/.test(chosen))return;
+        const previous=code(i);
+        for(let j=0;j<676;j++)if(code(j)===chosen){prefs.codes[j]=previous;break}
+        prefs.codes[i]=chosen;
+        save();ui.closeModal();options();
+      };
+      byId('current-keys').append(line);
+    });
     byId('scale').oninput=e=>{prefs.scale=Number((e.target as HTMLInputElement).value);apply()};
-    byId('resetKeys').onclick=()=>{prefs.keys={};prefs.seen=[];apply();options()};
+    byId('resetKeys').onclick=()=>{prefs.keys={};prefs.codes={};prefs.seen=[];apply();options()};
     document.querySelectorAll<HTMLInputElement>('[data-pref]').forEach(b=>b.onchange=()=>{prefs[b.dataset.pref as keyof typeof settings]=b.checked;apply()});
     document.querySelectorAll<HTMLButtonElement>('[data-bind]').forEach(b=>{
       const name=b.dataset.bind!;
       b.querySelector('kbd')!.textContent=keyFor(name);
       b.onclick=()=>{
         b.textContent='Press new key…';
-        window.addEventListener('keydown',e=>{
+        const listen=(e:KeyboardEvent)=>{
           e.preventDefault();e.stopImmediatePropagation();
+          if(['Control','Shift','Alt','Meta'].includes(e.key))return;
+          window.removeEventListener('keydown',listen,true);
           const key=normalize(e);
           if(key!=='ESCAPE'){
             const other=[...bindings.keys()].find(n=>keyFor(n)===key);
@@ -88,15 +134,34 @@ export function workspace(ui:UI,u:UIState,refresh:()=>void){
             prefs.keys[name]=key;
           }
           apply();options();
-        },{once:true,capture:true});
+        };
+        window.addEventListener('keydown',listen,true);
       };
     });
   }
   bind('Settings','F1',options);
   byId('shortcuts').onclick=options;
   byId('brief').onclick=options;
+  byId('left').addEventListener('click',e=>{
+    if((e.target as Element).closest('[data-a=settings]'))options();
+  });
   function normalize(e:KeyboardEvent){return (e.ctrlKey?'CTRL+':'')+(e.key===' '?'SPACE':e.key.toUpperCase())}
   document.addEventListener('keydown',e=>{
+    if(targets.length){
+      e.preventDefault();e.stopImmediatePropagation();
+      prefix+=e.key.toUpperCase();
+      if(/^[A-Z]$/.test(prefix)){
+        for(const b of layer.children)(b as HTMLElement).hidden=!b.textContent?.startsWith(prefix);
+        return;
+      }
+      const el=targets.find((_,i)=>code(i)===prefix);
+      dismiss();
+      if(el?.isConnected){el.focus();el.click()}
+      return;
+    }
+    if(normalize(e)===keyFor('Show action keys')&&!e.altKey&&!e.metaKey&&!(e.target instanceof HTMLInputElement)){
+      e.preventDefault();e.stopImmediatePropagation();showKeys();return;
+    }
     if(ui.modalOpen||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.metaKey||e.altKey)return;
     const key=normalize(e);
     for(const [name,b] of bindings)if(keyFor(name)===key){
@@ -112,10 +177,17 @@ export function workspace(ui:UI,u:UIState,refresh:()=>void){
     byId('fold-left').dataset.badge=prefs.left&&s.battles.length?s.battles.length+' battles':'';
     const hint=byId('hint');
     if(!prefs.hints)hint.hidden=true;
-    if(prefs.hints&&hint.hidden&&!ui.modalOpen){
+    if(prefs.hints&&hint.hidden&&!ui.modalOpen&&!clear){
       const item=[
         [s.battles.length,'Combat','Select a battle or press '+keyFor('Combat')+' to inspect the front.'],
         [Object.keys(u.picks).length,'Selection','Drag a tile to detach. Shift-right-click adds a stop.'],
+        [Object.values(s.research).includes(null),'Research','Choose research on the right. Both trees can run at once.'],
+        [!s.doctrine,'Doctrine','Choose a doctrine to begin training. Check exclusive branches first.'],
+        [u.node&&NODES[u.node].kind==='sea','Sea','Right-click open water to sail. Pick a station and use Assign for continuous orders.'],
+        [s.units.some(v=>v.node===u.node&&v.home),'Air','Choose Attack for a strike. The inner ring reserves fuel to return.'],
+        [u.node&&NODES[u.node].coastal,'Port','Use transports to cross water. Carriers repair aircraft outside combat.'],
+        [u.node&&['city','mega'].includes(NODES[u.node].kind),'City','Open city buildings for facilities. Radar adds warning time and supply trucks repair nearby troops.'],
+        [s.event,'Decision','Open the decision alert to review your choices.'],
         [u.node,'Map','Select a stack or box-drag across the map. Middle-drag pans.'],
       ].find(([ready,id])=>ready&&!prefs.seen.includes(String(id)));
       if(item){

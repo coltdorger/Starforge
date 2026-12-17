@@ -8,7 +8,9 @@ import type { GameState,Unit } from './types';
 // Fictional coalition blocs and scenario weights. All locations are game abstractions.
 export const US='United States';
 const bloc=(name:string,nodes:string[],strength:number,support:number)=>({name,nodes,strength,support});
-const region=(i:number)=>commandRegions[i].nodes;
+import { additions } from '../data/atlas';
+const extraIds=new Set(additions.map(a=>a.id));
+const region=(i:number)=>commandRegions[i].nodes.filter(id=>!extraIds.has(id));
 export const blocs=[
   bloc(US,region(0).filter(n=>n!=='na_can'),76,100),
   bloc('Russia',['eu_mos','eu_vol','as_sib','as_fe','as_ura','as_yak','as_kam','as_amur'],54,10),
@@ -20,6 +22,9 @@ export const blocs=[
   bloc('Americas',[...region(1),'na_can'],14,55),
   bloc('Sub-Saharan Africa',region(4),12,50),
 ];
+for(const a of additions) {
+  if(a.parent!=='-')blocs.find(b=>b.nodes.includes(a.parent))!.nodes.push(a.id);
+}
 export const commandOf:Record<string,string>=Object.fromEntries(blocs.flatMap(b=>b.nodes.map(n=>[n,b.name])));
 export const entitled=(s:GameState,name?:string)=>!s.presidency||!name||(s.presidency.support[name]??0)>=100;
 export const governs=(s:GameState,id:string)=>entitled(s,commandOf[id]);

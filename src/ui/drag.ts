@@ -53,7 +53,7 @@ export function bindDrag(ctx:Context){
     if(e.button!==0||e.altKey)return;
     const id=idAt(el)||ctx.view.unitAt(e);
     const unit=s.units.find(u=>commandsUnit(s,u)&&(row?u.node===ctx.origin()&&u.type===row:u.id===id));
-    if(!unit&&!tile&&el.closest('[data-node]'))return;
+    // Labels can start a selection rectangle too. A stationary click still selects the territory.
     const group=unit?s.units.filter(u=>stackKey(s,u)===stackKey(s,unit)&&UNITS[u.type].domain!=='static'):[];
     const ids=tile?s.units.filter(u=>u.type===tile&&selected.includes(u.id)).map(u=>u.id):
       row&&unit?[unit.id]:group.map(u=>u.id);

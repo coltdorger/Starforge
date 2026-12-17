@@ -87,6 +87,7 @@ export class MapView {
   }
   private departures=new WeakMap<object,number>();
   private lastFrame = 0;
+  private details=new THREE.Group();
   private reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private host: HTMLElement, private onPick: (node: string | null, button: number) => void) {
@@ -132,7 +133,7 @@ export class MapView {
 
     this.buildMap();
     this.routes.renderOrder=4;
-    this.scene.add(this.unitLayer,this.flightLayer,this.stacks,this.routes);
+    this.scene.add(this.details,this.unitLayer,this.flightLayer,this.stacks,this.routes);
 
     this.selection = new THREE.Mesh(
       new THREE.TorusGeometry(NODE_R + 0.9, 0.083, 8, 40).rotateX(Math.PI / 2),
@@ -177,7 +178,8 @@ export class MapView {
       }));
       disc.position.copy(p);
       disc.userData.node = n.id;
-      this.scene.add(disc);
+      if(sea||n.kind==='region')disc.scale.set(.34,1,.34);
+      this.details.add(disc);
       this.pickables.push(disc);
 
       if(sea||n.kind==='region'){
@@ -189,12 +191,14 @@ export class MapView {
             icon.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,.08,4),mat));
           }
         }else icon.add(new THREE.Mesh(new THREE.TorusGeometry(.81,.13,4,4).rotateX(Math.PI/2),mat));
-        icon.position.set(p.x,.28,p.z);this.scene.add(icon);
+        icon.scale.setScalar(.48);
+        icon.position.set(p.x,.28,p.z);this.details.add(icon);
       }
       if (!sea) {
         const ring = new THREE.Mesh(n.kind === 'mega' ? megaRingGeo : ringGeo, new THREE.MeshBasicMaterial({ color: OWNER_COLOR.human }));
         ring.position.set(p.x, 0.2, p.z);
-        this.scene.add(ring);
+        if(n.kind==='region')ring.scale.set(.34,1,.34);
+        this.details.add(ring);
         this.rings.set(n.id, ring);
       }
 
@@ -309,7 +313,7 @@ export class MapView {
     ctx.strokeStyle='#fff';ctx.lineWidth=2;
     ctx.strokeRect((180+this.controls.target.x)*440/360-ww/2,(90+this.controls.target.z)*220/180-hh/2,ww,hh);
     const boxes:number[][]=[];
-    const rank=(id:string)=>id===this.selected?0:this.alerts.get(id)?.visible?1:NODES[id].kind==='mega'?2:this.occupied.has(id)?3:4;
+    const rank=(id:string)=>id===this.selected?0:NODES[id].kind==='mega'?1:this.alerts.get(id)?.visible?2:this.occupied.has(id)?3:4;
     const nodes=[...this.names].sort(([a],[b])=>rank(a)-rank(b));
     for(const [id,obj] of nodes){
       const priority=rank(id);
@@ -324,11 +328,11 @@ export class MapView {
       const width=Math.max(36,n.name.length*(n.kind==='mega'?8.3:7.2)+28+(detail ? (el.querySelector("span")?.dataset.status?.length ?? 0)*7 : 0));
       const box=[x-width/2,y+r+1,x+width/2,y+r+27];
       const overlap=boxes.some(([l,t,r,b])=>l<box[2]&&box[0]<r&&t<box[3]&&box[1]<b);
-      const show=x>0&&y>0&&x<w&&y<h&&(!overlap||priority===0)&&(detail||priority<=3||d<250);
+      const show=x>0&&y>0&&x<w&&y<h&&(!overlap||priority===0)&&(priority<=2||d<(n.kind==='region'?66:190));
       if(show)boxes.push(box);
       el.classList.toggle('pin-only',!show);
       el.style.setProperty('--offset',Math.round(r+2)+'px');
-      el.style.setProperty('--pin',d>155?'9px':'0px');
+      el.style.setProperty('--pin',d>155?(n.kind==='mega'?'9px':d>=190?'0px':'5px'):'0px');
       obj.visible=x>-20&&y>-20&&x<w+20&&y<h+20;
       const city=this.cities.get(id);
       if(city)city.visible=d<195;
@@ -338,10 +342,11 @@ export class MapView {
       if(!obj.element.classList.contains('summary'))continue;
       const p=obj.position.clone().project(this.camera);
       const x=(1+p.x)*w/2,y=(1-p.y)*h/2;
-      const box=[x-22,y-10,x+22,y+10];
+      const box=[x-26,y-14,x+26,y+14];
       obj.visible=!boxes.some(([l,t,r,b])=>l<box[2]&&box[0]<r&&t<box[3]&&box[1]<b);
       if(obj.visible)boxes.push(box);
     }
+    this.details.visible=d<190;
     this.unitLayer.visible=d<55;
     this.flightLayer.visible=d<190;
     this.stacks.visible=d>=55;
@@ -481,7 +486,7 @@ export class MapView {
       let leg=0;
       for(const dest of u.move.path){
         leg++;
-        const key=from+'/'+dest;
+        const key=[from,dest,u.move.speed,u.wait,u.move.aim?.lon,u.move.aim?.lat].join('/');
         if(!drawn.has(key)){
           const origin=u.mission?.origin??(leg===1?u.position:undefined);
           const end=leg===u.move.path.length?(u.move.aim??u.mission?.aim):undefined;
@@ -492,7 +497,7 @@ export class MapView {
             const z=a.z+(b.z-a.z)*(edge-a.x)/(b.x+2*edge-a.x);
             lines.push(a.x,.52,a.z,edge,.52,z,-edge,.52,z,b.x,.52,b.z);
           }
-          const eta=remainingHours(s,{...u,move:{...u.move,path:u.move.path.slice(0,leg)}});
+          const eta=remainingHours(s,{...u,move:{...u.move,aim:leg===u.move.path.length?u.move.aim:undefined,path:u.move.path.slice(0,leg)}});
           for(const layer of [this.unitLayer,this.stacks]){
             const tag=label('+'+eta+'h','unit-label human');
             tag.position.copy(b).setY(4);layer.add(tag);
@@ -615,8 +620,12 @@ export class MapView {
           const t=THREE.MathUtils.clamp(clock-hour,0,1);
           const f=base+step*t*t*(3-2*t);
           const x=(a.lon+dx*f+540)%360-180,z=-a.lat+dz*f;
-          model.position.set(x,.32,z+index*2.6);
-          near.position.set(x,1.3,z+index*2.6-2);far.position.set(x,1,z+index*2.6);
+          // Blend the display offset into the route at departure and arrival.
+          const parked=(id:string)=>side*(NODES[id].kind==='mega'?4.35:3.55);
+          const depart=first.position?0:parked(node)*Math.max(0,1-5*f);
+          const arrive=m.path.length===1&&!m.aim?parked(next)*Math.max(0,5*f-4):0;
+          model.position.set(x+depart+arrive,.32,z+index*2.6);
+          near.position.set(model.position.x,1.3,z+index*2.6-2);far.position.set(x,1,z+index*2.6);
         });
       }else{
         const idle=clipPose(model,'idle');
@@ -629,7 +638,7 @@ export class MapView {
   frame(clock:number): void {
     this.edge();
     const now=performance.now();
-    if(!this.dirty && !this.impacts.length && ((!this.animated && !this.poses.length) || prefs.motion || now-this.lastFrame<25))return;
+    if(!this.dirty && !this.impacts.length && ((!this.animated && !this.poses.length) || prefs.motion || (!this.isOverview()&&now-this.lastFrame<25)))return;
     this.lastFrame=now;
     this.dirty=false;
     const t = prefs.motion?0:now/1000;

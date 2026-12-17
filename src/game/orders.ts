@@ -17,7 +17,13 @@ export function detach(s:GameState,group:Unit[],type?:string,count=Infinity){
 export function merge(s:GameState,group:Unit[]){
   const first=group[0];
   if(!first||group.some(u=>u.node!==first.node||u.move||!commandsUnit(s,u)))return false;
-  for(const u of group){delete u.lock;u.march=first.march}
+  if(group.some(u=>u.mission||u.position?.lon!==first.position?.lon||u.position?.lat!==first.position?.lat))return false;
+  for(const u of group){
+    delete u.lock;
+    for(const k of ['march','stance','retreat','fallback','priority','bombard','station'] as const)
+      Object.assign(u,{[k]:first[k]});
+    if(u.dig!==first.dig)for(const v of group)delete v.dig;
+  }
   return true;
 }
 export function halt(group:Unit[]){

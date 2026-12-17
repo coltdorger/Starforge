@@ -1,3 +1,4 @@
+import { additions } from './atlas';
 // Approximate regional shares from World Bank MS.MIL.TOTL.P1, 2020.
 // These are fictional formations, including support, not actual deployments.
 export const commands = [
@@ -31,5 +32,8 @@ export const opening: Record<string,string> = {
   as_gob:'armored_vehicle', as_bur:'infantry', as_yan:'airborne artillery',
 };
 
-export const commandRegions = commands.map(([name,ids,strength]) => ({name, nodes: ids.split(' '), strength}));
+export const commandRegions = commands.map(([name,ids,strength]) => {
+  const parents=ids.split(' ');
+  return {name,nodes:parents.concat(additions.filter(a=>parents.includes(a.parent)).map(a=>a.id)),strength};
+});
 export const openingCount = Object.values(opening).reduce((sum,types)=>sum+types.split(' ').length,0);

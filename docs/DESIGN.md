@@ -36,7 +36,18 @@ least one Spire stands, so destroying Spires early ends the war early.
 
 ## Map
 
-57 land territories and 13 sea zones.
+The atlas has 199 land territories and 71 sea zones. See [command rules and measured changes](COMMAND_BALANCE.md) and [controls](UI_SPEC.md).
+
+Stacks share a position and compatible orders. Direct selection replaces the split dialog.
+Players can lock detachments, queue stops, coordinate arrivals and set a tactical stance.
+Surface orders keep accumulated progress through the active link. Fleets use ocean links
+between zones and actual water coordinates within them. Coastal support, local engagement,
+escort and submarine contact depend on distance. Land offsets never affect combat.
+
+Battle forecasts simulate the engagement in isolation. The live panel reports actual damage,
+inbound forces, defense components and fallback orders. Digging rewards remaining stationary.
+The map stores two rings of approaches to each objective. Regional output shares the original
+world budget to keep opening recruitment and fortification affordable.
 
 - Mega cities (main capture points): New York, São Paulo, London, Lagos, Delhi, Tokyo.
 - Smaller cities produce resources and can build units. Regions produce raw resources only.
@@ -57,7 +68,7 @@ Each fortification level adds 10% defense. Mega cities add another 10%. The cap 
 
 ### Air operations
 
-Save version 6 includes air orders, fuel, fallout, automatic defenses, retaliation,
+Save version 10 requires the expanded map and includes air orders, fuel, fallout, automatic defenses, retaliation,
 battle history, Ministry decisions, meter changes, capstone costs and exile.
 Earlier saves cannot be resumed. The engine advances in hourly
 ticks. A direct flight takes great-circle kilometers divided by the unit's own

@@ -63,7 +63,7 @@ describe('movement and navy', () => {
     const inf = spawn(s, 'infantry', 'na_ny');
     const ship = spawn(s, 'transport', 'na_ny');
     expect(orderMove(s, [inf.id, ship.id], 'eu_lon')).toBeNull();
-    expect(inf.move!.path).toEqual(['sz_natl', 'eu_lon']);
+    expect(inf.move!.path).toEqual(['sz_bight','sz_natl','sz_celtic','sz_channel','eu_lon']);
     run(s, 24 * 14);
     expect(inf.node).toBe('eu_lon');
     expect(ship.node).toBe('eu_lon');

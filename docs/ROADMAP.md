@@ -5,7 +5,7 @@ See [Chapter 1 playtest results](CHAPTER_ONE_QA.md) for the current balance pass
 ## Built and playable
 
 - Chapter 1, Defense of Earth: 120-day preparation, Elven landings, Spires, win and lose.
-- 107 land territories and 13 sea zones, six mega cities, terrain, fortification.
+- 199 land territories and 71 sea zones, six mega cities, terrain, fortification.
 - 37 units with full stat blocks, land, air and naval movement, transports, stand-off fire.
 - Two progressive research trees (22 items).
 - Elven adaptation: no combined arms at first, escalating over four stages.
@@ -13,8 +13,8 @@ See [Chapter 1 playtest results](CHAPTER_ONE_QA.md) for the current balance pass
 - Morale and Alliance Unity, with strikes at low morale and capitulation at zero unless the pledge is active.
 - 21 random events with choices and consequences.
 - The Earth Dispatch: weekly editions and extras generated from what happened in the game.
-- Browser saves use version 6. See [balance and test evidence](BALANCE.md).
-- Global relief map with 120 territory polygons, stack portraits, route lines and a minimap.
+- Browser saves use version 10. See [balance and test evidence](BALANCE.md).
+- Global relief map with 270 territory polygons, framed stack counters, route lines and a minimap.
 - Individual panoramas and inspectable 3D districts in 49 cities.
 - Assembly works, research campuses, field hospitals and coastal naval yards.
 - Full-screen doctrine tree with exclusive choice confirmation, Home Front and combat reports.
@@ -30,7 +30,18 @@ See [Chapter 1 playtest results](CHAPTER_ONE_QA.md) for the current balance pass
 - Broadcast station, public reporting decisions and four additional events.
 - Never Surrender, both Society variants, resistance and government in exile.
 
+### Command interface
+
+- Resizable panels with fold tabs, critical alerts, clear view, first-use hints and configurable shortcuts.
+- Selection tray, locks, control groups, movement previews, waypoints and synchronized arrival.
+- Battle forecasts, stances, priority targets, digging, retreat and reinforcement.
+- Water coordinates, fleet stations, coastal support bands and point patrols.
+- [Campaign tuning and benchmark method](COMMAND_BALANCE.md) and [paired captures](../design/ui/).
+
 ## Future work
+
+- Check sustained frame pacing in a long-running campaign on additional laptop GPUs.
+- Refine water segments around islands and add inter-zone station handoff.
 
 See [After Earth](AFTER_EARTH.md) for the proposed branching story.
 

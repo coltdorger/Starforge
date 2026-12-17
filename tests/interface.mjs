@@ -32,6 +32,11 @@ try{
  });
  for(const [width,height] of [[2560,1440],[1366,768]]){
    await page.setViewportSize({width,height});await wait();
+   if(!before)await page.evaluate(()=>{
+     const [l,r,t]=['#left','#right','#topbar'].map(k=>document.querySelector(k).getBoundingClientRect());
+     if(l.right>=r.left||l.top<t.bottom||r.top<t.bottom||Math.max(l.bottom,r.bottom)>innerHeight+1)throw Error('Panel overlap');
+     for(const img of document.images)if(img.getClientRects().length&&img.complete&&!img.naturalWidth)throw Error('Broken image '+img.src);
+   });
    const result=await page.evaluate(()=>{
      const lum=rgb=>rgb.match(/[0-9]+/g).slice(0,3).map(x=>+x/255).reduce((a,x,i)=>a+[.2126,.7152,.0722][i]*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4),0);
      const panels=['#left','#right','#topbar'].map(k=>document.querySelector(k));
@@ -46,6 +51,11 @@ try{
  }
  await snap('main');
  if(!before){
+   await page.keyboard.press('z');
+   assert(await page.locator('#access-keys kbd').count()>0);
+   await page.keyboard.press('Escape');
+   await page.keyboard.press('F1');await wait();
+   assert(await page.isVisible('#current-keys'));await click('#modal [data-a=close]');
    for(const [key,side] of [['[','left'],[']','right'],['t','top']]){
      await page.keyboard.press(key);await wait();
      assert(await page.locator('body.fold-'+side).count());
@@ -92,6 +102,8 @@ try{
      await page.mouse.move(...a);await page.mouse.down();await page.mouse.move(...b,{steps:6});await page.mouse.up();await wait();
    };
    const [x,y]=await center('.stack[data-node=eu_ber]');
+   await page.keyboard.press('Escape');await wait();
+   assert.equal(await page.evaluate(()=>test.ui.selectedIds(starforge.state).length),0);
    await drag([x-55,y-35],[x+48,y+26]);
    assert.equal(await page.evaluate(()=>test.ui.selectedIds(starforge.state).length),4);
    await click('[data-pick=tank]');
@@ -125,7 +137,7 @@ try{
    await click('[data-a=all]');
    const coords=await page.evaluate(()=>{
      const v=test.view;
-     for(let dx=68;dx<180;dx+=8)for(let dy=-8;dy>=-96;dy-=9){
+     for(let dy=32;dy>=-80;dy-=8)for(let dx=-42;dx<=76;dx+=6){
        const x=innerWidth/2+dx,y=innerHeight/2+dy;
        if(document.elementFromPoint(x,y)!==v.renderer.domElement)continue;
        const e=new PointerEvent('pointermove',{clientX:x,clientY:y});
@@ -151,15 +163,15 @@ try{
    for(let i=0;i<360;i++)engine.spawn(s,i%3?'tank':'walker',nodes[i%nodes.length]);
    test.uiState.picks={};test.uiState.node=null;starforge.tick(0);test.view.focus(null);
  });
- await snap('world');
+ await page.waitForTimeout(5700);await snap('world');
  console.log('fps',await page.evaluate(async()=>{
    const v=test.view;
-   const start=performance.now();let n=0;
+   const start=performance.now(),frame=v.renderer.info.render.frame;let n=0;
    while(performance.now()-start<5000){
      await new Promise(requestAnimationFrame);
      v.controls.target.x+=.1;v.camera.position.x+=.1;v.dirty=true;n++;
    }
-   return n*1000/(performance.now()-start);
+   const seconds=(performance.now()-start)/1000;return {raf:n/seconds,draw:(v.renderer.info.render.frame-frame)/seconds};
  }));
  assert.deepEqual(errors,[]);
 }finally{await browser.close()}

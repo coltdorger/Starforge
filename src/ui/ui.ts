@@ -333,13 +333,11 @@ export class UI {
     const id = this.ui.node;
     if (!id) {
       return `<h2>Earth</h2><p class="dim">Chapter 1: Defense of Earth</p>
-        <h3>How to play</h3>
-        <p>Left-click a territory to select it. Drag to pan, scroll to zoom.</p>
-        <p>Build units in your cities and start research on the right. Both trees can research at once.</p>
-        <p>To move, choose units in a territory with + and All, then right-click the destination.</p>
-        <p>Cross seas with transports, airlifts or airborne infantry. Select a unit name to inspect its abilities.</p>
-        <p>Radar gives earlier landing alerts. Supply trucks repair troops and carriers repair aircraft outside battle. Use Attack at the launch site for a single-use missile strike.</p>
-        <p>Hold the six mega cities. Destroy every Spire and Elven unit to win. The longer the war lasts, the better the Elven get at fighting you.</p>`;
+        <h3>Mission</h3>
+        <p>Hold the six mega cities. Destroy every Spire and Elven unit. The longer the war lasts, the better the Elven get at fighting you.</p>
+        <h3>Map controls</h3>
+        <p>Select a stack or drag a box. Right-click to order. Middle-drag to pan and scroll to zoom.</p>
+        <button data-a="settings">Controls &amp; settings</button>`;
     }
     const n = NODES[id], ns = s.nodes[id], terrain = TERRAIN[n.terrain];
     const kind = { mega: 'Mega city', city: 'City', region: 'Region', sea: 'Sea zone' }[n.kind];
@@ -374,7 +372,7 @@ export class UI {
       if (ns.owner === 'human' && governs(s,id)) {
         const y = ns.fallout?{credits:0,manpower:0,materials:0,energy:0,research:0}:nodeYield(n);
         if(ns.recovery)for(const key of Object.keys(y) as (keyof typeof y)[])y[key]/=2;
-        html += `<p class="dim">Base / day　${y.credits}c · ${y.manpower} mp · ${y.materials} mat · ${y.energy} en · ${y.research+(!ns.fallout&&ns.facilities?.includes('lab')?(ns.recovery?3:6):0)} res</p>`;
+        html += `<p class="dim">Base / day　${y.credits}c · ${+y.manpower.toFixed(2)} mp · ${+y.materials.toFixed(2)} mat · ${+y.energy.toFixed(2)} en · ${y.research+(!ns.fallout&&ns.facilities?.includes('lab')?(ns.recovery?3:6):0)} res</p>`;
         const block = fortBlock(s, id);
         const fc = fortCost(s);
         const building = ns.fortHours > 0 ? ` (building, ${ns.fortHours}h)` : '';

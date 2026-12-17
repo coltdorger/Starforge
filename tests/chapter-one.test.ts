@@ -15,7 +15,7 @@ function arena(){
   s.units = [];
   return s;
 }
-const port='eu_lon', city='eu_par';
+const port='eu_ber', city='eu_par';
 describe('combat and recovery',()=>{
   it('combines infantry and armor without compounding per unit',()=>{
     function damage(...types:string[]){

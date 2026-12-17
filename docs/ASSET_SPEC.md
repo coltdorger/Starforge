@@ -124,3 +124,19 @@ a separate yellow-green overlay. Never let an effect advance the simulation.
 Use the broadcast mast with red bands in the city district. Battle outcomes
 and incoming asteroid timers use labels at both map scales. The capstone uses
 a raised flag for the Charter and a battlement for Mobilization.
+
+## Operational map and command assets
+
+The atlas pairs public/earth/territories.geojson with src/data/water.json. Generate both
+using design/atlas.py. Each MultiPolygon uses a unique map ID and longitude, latitude
+coordinates. Keep the same coastline and Pacific seam in both exports. All six objectives
+retain their own panorama and district. New rural and water regions use the relief texture.
+
+Counters use a rectangle for Earth and a diamond for the Elven with an internal unit glyph,
+count and strength rule. Preserve those differences in monochrome. Use the existing WebP
+portraits in the selection tray. Overview rendering culls crowded labels and hides district
+geometry. Keep route, arrival, fallback, battle progress and shore overlays separate from
+model materials. Surface motion follows the short wrapped heading and interpolates hourly
+progress with smooth easing. Land offsets provide visual separation only. Aircraft retain
+the idle, move, attack and destroyed clip contract. Reduced motion suppresses decorative
+updates. See [visual tokens](UI_SPEC.md) and [comparison images](../design/ui/).

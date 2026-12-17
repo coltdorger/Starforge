@@ -4,7 +4,7 @@ import {plan,commit} from '../src/game/orders';
 import {inside,coastReach,contact} from '../src/game/sea';
 import {airPosition} from '../src/game/air';
 
-const sea='sz_med',near={lon:12,lat:39},far={lon:18,lat:35};
+const sea='sz_sicily',near={lon:12,lat:39},far={lon:10,lat:35};
 function setup(){
   const s=createUnifiedGame(4);s.units=[];s.policy='manual';s.autoFortify=false;s.nextEventHour=1e5;
   return s;

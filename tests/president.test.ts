@@ -90,12 +90,12 @@ it('detaches one specific unit from a stack and merges it on arrival',()=>{
 it('distinguishes local combat, adjacent support and air travel',()=>{
   const s=createGame();
   const artillery=spawn(s,'artillery','na_ny');
-  expect(reach(s,[artillery]).support.has('na_chi')).toBe(true);
+  expect(reach(s,[artillery]).support.has('na_jersey')).toBe(true);
   const jet=spawn(s,'fighter','na_ny');
   expect(reach(s,[jet]).air.has('na_chi')).toBe(true);
   expect(reach(s,[jet]).support.has('na_chi')).toBe(false);
   expect(efficiency(Array(5).fill(jet))).toBe(1);
   expect(efficiency(Array(6).fill(jet))).toBeLessThan(1);
   const cruiser=spawn(s,'cruiser','na_ny');
-  expect(reach(s,[cruiser]).support.has('sz_natl')).toBe(true);
+  expect(reach(s,[cruiser]).support.has('sz_bight')).toBe(true);
 });
