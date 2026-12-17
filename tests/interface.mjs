@@ -41,6 +41,18 @@ try{
    for(const [,overflow,contrast] of result){assert(overflow<=1);assert(contrast>=4.5)}
  }
  await snap('main');
+ if(!before){
+   for(const [key,side] of [['[','left'],[']','right'],['t','top']]){
+     await page.keyboard.press(key);await wait();
+     assert(await page.locator('body.fold-'+side).count());
+     await click('#fold-'+side);
+     assert.equal(await page.locator('body.fold-'+side).count(),0);
+   }
+   await page.keyboard.press('v');await wait();
+   assert(!await page.isVisible('#left'));await page.keyboard.press('v');
+   assert(await page.isVisible('#left'));
+ }
+
  console.log('first landing',await page.evaluate(async()=>{
    const s=starforge.state,{spawn,orderMove,startResearch,buildFort,queueBuild}=engine;
    const {orderStrike}=await import('/src/game/strikes.ts');

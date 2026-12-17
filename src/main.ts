@@ -1,3 +1,4 @@
+import {prefs,workspace,bind} from './ui/workspace';
 import {ministryHtml,decisionHtml} from './ui/ministry';
 import {report as reportStory,startCampaign,stopCampaign} from './game/ministry';
 import { issueRelease, releases, type Release } from './game/contact';
@@ -18,7 +19,7 @@ import { MapView, ModelPreview } from './render/view';
 import { UI, clock, type UIState } from './ui/ui';
 
 let state: GameState = createGame((Date.now() & 0x7fffffff) || 1);
-const uiState: UIState = { node: null, picks: {}, tab: 'research', speed: 0, newsSeen: 0 };
+const uiState: UIState = { node: null, picks: {}, tab: prefs.tab, speed: 0, newsSeen: 0 };
 /** The pending event the player has already been shown, so it is not reopened every frame. */
 let eventShown = '';
 let dirty = true;
@@ -233,7 +234,11 @@ jump.onchange=()=>{if(jump.value){if(air.mode)air.pick(state,jump.value);else fo
 document.getElementById('world')!.onclick=()=>view.focus(null);
 document.getElementById('closer')!.onclick=()=>view.zoom(.7);
 document.getElementById('farther')!.onclick=()=>view.zoom(1.43);
-document.getElementById('brief')!.onclick=()=>ui.showModal(ui.guideHtml(),true);
+const layout=workspace(ui,uiState,()=>{dirty=true});
+bind('Pause','SPACE',()=>{uiState.speed=uiState.speed?0:1;dirty=true});
+bind('World','HOME',()=>view.focus(null));
+bind('Zoom in','=',()=>view.zoom(.75));
+bind('Zoom out','-',()=>view.zoom(1.33));
 document.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return;
   if(e.key==='Escape'){
@@ -243,11 +248,6 @@ document.addEventListener('keydown',e=>{
     else if(!ui.modalOpen){uiState.picks={};dirty=true;document.body.classList.remove('expanded')}
     return;
   }
-  if(endShown||ui.modalOpen||e.target instanceof HTMLSelectElement||e.target instanceof HTMLButtonElement)return;
-  if(e.key===' '){e.preventDefault();uiState.speed=uiState.speed?0:1;dirty=true}
-  if(e.key==='Home')view.focus(null);
-  if(e.key==='+'||e.key==='=')view.zoom(.75);
-  if(e.key==='-')view.zoom(1.33);
 });
 
 function showStart(confirmNew = false): void {
@@ -281,7 +281,7 @@ function begin(): void {
   toasted=0;
   focusNode(start);
   if(start==='eu_lon')view.europe();
-  uiState.tab='intel';
+  uiState.tab=prefs.tab;
   document.body.classList.remove('expanded');
   uiState.picks = {};
   uiState.newsSeen = 0;
@@ -356,7 +356,7 @@ function frame(now: number): void {
     if(envelope.radius)envelope.air=routes;
     if(envelope.attacking)envelope.support.clear();
     view.sync(state, uiState.node, envelope.attacking?new Set():routes,envelope);
-    ui.render(state);
+    ui.render(state);layout(state);
     dirty = false;
     lastDraw = now;
   }

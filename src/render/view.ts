@@ -9,6 +9,7 @@ import { stacks, type Reach } from '../game/formations';
 import { Earth } from './earth';
 import { district } from './district';
 import { UNITS } from '../data/units';
+import {prefs} from '../ui/workspace';
 import {captureHours} from '../game/resistance';
 import { moveFraction, visibleLandings } from '../game/engine';
 import type { GameState } from '../game/types';
@@ -234,8 +235,12 @@ export class MapView {
     // The tilted camera brings the south edge closer. Fit its corners at
     // their own depth, with a small margin for the territory markers.
     const halfFov=Math.tan(THREE.MathUtils.degToRad(this.camera.fov/2));
-    const world=83*.33+Math.max(86*.944,186/this.camera.aspect)/halfFov;
+    const w=this.host.clientWidth,h=this.host.clientHeight;
+    const margins=['left','right'].map(id=>document.body.classList.contains('fold-'+id)?28:document.getElementById(id)!.offsetWidth);
+    const width=Math.max(340,w-margins[0]-margins[1]);
+    const world=83*.33+Math.max(86*.944*h/Math.max(300,h-145),186*h/width)/halfFov;
     const distance=scale??(id?51:world);
+    target.x+=(margins[1]-margins[0])*distance*halfFov/h;
     this.controls.maxDistance=Math.max(world,420);
     this.controls.target.copy(target);
     this.camera.position.copy(target).add(new THREE.Vector3(0,.944,.33).multiplyScalar(distance));
@@ -535,10 +540,10 @@ export class MapView {
 
   frame(clock:number): void {
     const now=performance.now();
-    if(!this.dirty && !this.impacts.length && ((!this.animated && !this.poses.length) || this.reduceMotion.matches || now-this.lastFrame<25))return;
+    if(!this.dirty && !this.impacts.length && ((!this.animated && !this.poses.length) || prefs.motion || now-this.lastFrame<25))return;
     this.lastFrame=now;
     this.dirty=false;
-    const t = this.reduceMotion.matches?0:now/1000;
+    const t = prefs.motion?0:now/1000;
     this.impacts=this.impacts.filter(update=>update(now));
     this.labels.domElement.style.opacity=now<this.flashUntil?'.18':'1';
     for(const pose of this.poses)pose(clock,t);
