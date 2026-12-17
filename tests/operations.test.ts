@@ -74,7 +74,7 @@ it('tracks purchasing power and preserves the monetary record in JSON',()=>{
   expect(incomePerDay(s).materials).toBe(net.materials);
 });
 it('moves past a blocked production choice while protecting reserves',()=>{
-  const s=empty();s.policy='ground';s.techs.mil_tank=true;
+  const s=empty();s.policy='quantity';s.techs.mil_tank=true;
   s.resources.credits=380;
   manageProduction(s);
   expect(s.autoCount).toBe(1);
@@ -95,7 +95,7 @@ it('migrates an existing atlas save and grants retired transport capabilities',(
   vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify(old)});
   try{
     const s=loadGame()!;
-    expect(s.version).toBe(11);
+    expect(s.version).toBe(12);
     expect(s.units).toHaveLength(0);
     expect(s.techs).toMatchObject({airlift:true,sealift:true});
   }finally{vi.unstubAllGlobals()}

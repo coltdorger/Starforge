@@ -207,6 +207,7 @@ export function resolveEvent(s: GameState, index: number): string | null {
     for (const id of active) s.progress[id] = (s.progress[id] ?? 0) + e.research / active.length;
   }
   if (e.delayWave) {
+    s.orbit.delay += e.delayWave;
     s.nextWaveHour += e.delayWave;
     for (const l of s.landings) l.hour += e.delayWave;
   }
@@ -238,7 +239,7 @@ function eventTick(s: GameState): void {
 
 export function newWeek(s: { morale: number; unity: number }): WeekStats {
   return {
-    lost: [], freed: [], humanLosses: 0, elvenLosses: 0, spires: 0, techs: [], doctrines: [],
+    lost: [], freed: [], militaryDeaths: 0, civilianDeaths: 0, humanLosses: 0, elvenLosses: 0, spires: 0, techs: [], doctrines: [],
     stories: [], moraleStart: s.morale, unityStart: s.unity,
   };
 }
@@ -318,6 +319,8 @@ function weeklyEdition(s: GameState, stage: number): void {
     if (w.techs.length) text += `Laboratories and proving grounds delivered ${listNames(w.techs)}.`;
     stories.push({ title: 'Council and Science', text: text.trim() });
   }
+  if(w.militaryDeaths || w.civilianDeaths)stories.push({title:'Human toll',
+    text:`Estimated deaths this week · ${w.militaryDeaths.toLocaleString('en-US')} military and ${w.civilianDeaths.toLocaleString('en-US')} civilian. Total recorded · ${(s.deaths.military+s.deaths.civilian).toLocaleString('en-US')}.`});
   stories.push(...w.stories);
 
   publish(s, 'weekly', headline, deck, stories);
@@ -344,7 +347,7 @@ export function onInvasion(s: GameState, sites: string[]): void {
   changeMorale(s,-8,'Invasion');
   publish(s, 'extra', 'THEY ARE HERE', `Elven forces land at ${listNames(sites.map((id) => NODES[id].name))}`, [
     { title: 'The First Hours', text: 'Drop ships came down before dawn. At each landing site the invaders have raised a towering Spire, and more troops are arriving beside it by the hour.' },
-    { title: 'What Command Says', text: 'The Spires guide the enemy\'s landings. Destroy them, and no more can follow. Every day they stand, the enemy grows stronger and learns more about how we fight.' },
+    { title: 'What Command Says', text: 'Spires guide weekly reinforcements. Ten independent fleet assaults will follow every 21 days. Our orbital defenses are charging. Every day they stand, the enemy grows stronger and learns more about how we fight.' },
   ]);
 }
 
@@ -385,7 +388,7 @@ export function onSpireDestroyed(s: GameState, node: string): void {
   changeMorale(s,4,'Spire destroyed');
   if (s.spiresDestroyed === 1) {
     publish(s, 'extra', 'FIRST SPIRE DESTROYED', `The beacon at ${NODES[node].name} is brought down`, [
-      { title: 'Proof', text: 'For the first time since the landings, an Elven Spire lies in ruins. Without it, no new forces can land there.' },
+      { title: 'Proof', text: 'For the first time since the landings, an Elven Spire lies in ruins. Its local reinforcement link is down.' },
     ]);
   }
 }
@@ -406,9 +409,9 @@ export function onTech(s: GameState, name: string): void {
 
 export function onEnd(s: GameState): void {
   if (s.phase === 'won') {
-    publish(s, 'extra', 'EARTH IS FREE', 'The last Elven forces on the planet are destroyed', [
+    publish(s, 'extra', 'EARTH IS FREE', 'Humanity brings down the Elven command fleet', [
       { title: 'Victory', text: 'It is over. Not one Spire stands. Not one invader remains under arms on the soil of Earth.' },
-      { title: 'What Comes Next', text: 'The fleet that brought them is still out there, and so is wherever it came from. The Council has ordered every rocket program on Earth merged into one.' },
+      { title: 'What Comes Next', text: 'Salvage teams have recovered an interstellar drive from the last flagship. The Council has ordered every rocket program on Earth merged into one.' },
     ]);
   } else {
     publish(s, 'extra', s.endReason.includes('capitulat') ? 'GOVERNMENTS SUE FOR TERMS' : 'EARTH FALLS SILENT', 'This is the final edition', [

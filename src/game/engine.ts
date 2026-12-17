@@ -1,3 +1,5 @@
+import { assaultNumber, ASSAULTS, finalAssault, fleets, orbitalDefense } from './orbit';
+import { civilianLoss, removeDestroyed } from './casualties';
 // Starforge game rules. Plain TypeScript with no renderer or browser dependencies, so it can be
 // unit tested and later run on a server. The whole game is one JSON-serializable GameState that
 // advances one in-game hour per tick().
@@ -30,7 +32,7 @@ import type { Faction, GameState, Resources, Unit, UnitClass } from './types';
 
 export { addLog } from './core';
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 export const PREP_HOURS = 120 * 24;
 export const WAVE_INTERVAL = 7 * 24;
 export const WAVE_NOTICE = 72 + 24 + 36; // Orbital tracking, doctrine and the best regional bonus
@@ -117,6 +119,7 @@ export function createGame(seed = 1, mode:'president'|'unified'='president'): Ga
     landings: [],
     wavesSent: 0,
     waveScheduled: false,
+    orbit:{charge:0,delay:0,wrecks:[]},
     nextWaveHour: PREP_HOURS,
     spiresDestroyed: 0,
     battles: [],
@@ -131,6 +134,7 @@ export function createGame(seed = 1, mode:'president'|'unified'='president'): Ga
     eventsSeen: [],
     news: [],
     nextNewsId: 1,
+    deaths: { military:0, civilian:0, since:0 },
     week: newWeek({ morale: START_MORALE, unity: START_UNITY }),
     lastStage: 0,
     endReason: '',
@@ -355,27 +359,34 @@ export function buildFort(s: GameState, node: string): string | null {
 
 export const productionPlans = {
   balanced: ['mechanized','fighter','infantry','artillery','fighter','airborne','tank','mechanized','supply_truck','fighter','destroyer'],
-  ground: ['tank','mechanized','artillery','infantry','supply_truck','mechanized'],
-  air: ['fighter','helicopter','fighter','stealth_fighter','heavy_bomber'],
-  naval: ['destroyer','marines','submarine','cruiser','carrier'],
+  quantity: ['tank','infantry','fighter','infantry','tank','infantry'],
+  quality: ['stealth_fighter','carrier','nuclear_missile','rocket_artillery','stealth_fighter','heavy_bomber','theater_defense','cruise_missile','special_forces','rocket_artillery','airborne','cruise_missile'],
 };
 export const autoReserve = { credits:320, manpower:90, materials:120, energy:50 };
 export const forceGoal = 195;
 
-/** Once a day, offer up to four contracts to idle cities. Never displace a player order. */
+export const dailyContracts=(s:GameState)=>s.policy==='quantity'?6:s.policy==='quality'?2:4;
+export const productionGoal=(s:GameState)=>(s.commander?60:0)+(s.policy==='quantity'?40:0)+
+  (s.presidency ? blocs.reduce((n,b)=>n+(entitled(s,b.name)?b.strength:0),45) : forceGoal);
+
+/** Never displace a player order. */
 export function manageProduction(s:GameState):void {
   const policy = s.policy;
   if (!policy || policy === 'manual' || s.phase==='won' || s.phase==='lost') return;
-  const mix=s.commander&&policy==='balanced'
-    ? ['cruise_missile','tank','cruise_missile','mechanized','rocket_artillery','cruise_missile','airborne','cruise_missile']
-    : productionPlans[policy];
+  const forces = s.units.filter(u=>commandsUnit(s,u));
+  const batteries=forces.filter(u=>u.type==='cruise_missile'&&!u.projectile).length;
+  const delegatedMix=batteries>=(s.presidency?42:32)
+    ? ['tank','mechanized','tank','rocket_artillery','airborne','tank','mechanized']
+    : ['cruise_missile','tank','cruise_missile','mechanized','rocket_artillery','cruise_missile','airborne','cruise_missile'];
+  const mix=s.commander&&policy==='balanced'?delegatedMix:productionPlans[policy];
   const plan = mix.filter(t=>!UNITS[t].requires || s.techs[UNITS[t].requires!]);
   if (!plan.length) {
-    s.productionNote = policy==='air' ? 'Research Air Wings to start air production.' : 'Research Naval Yards to start shipbuilding.';
+    s.productionNote = 'Research Advanced Aviation, Capital Ships, Orbital Defense, Special Operations or Rocket Artillery.';
     return;
   }
-  const forces = s.units.filter(u=>commandsUnit(s,u));
-  const target=(s.commander?60:0)+(s.presidency ? blocs.reduce((n,b)=>n+(entitled(s,b.name)?b.strength:0),45) : forceGoal);
+  const target=productionGoal(s);
+  let nukes=forces.filter(u=>u.type==='nuclear_missile').length;
+  let carriers=forces.filter(u=>u.type==='carrier').length;
   let total = forces.filter(u=>!u.projectile).length;
   const income = incomePerDay(s);
   const reserved = new Set<string>();
@@ -384,6 +395,8 @@ export function manageProduction(s:GameState):void {
     for (const item of s.nodes[n.id].queue) {
       const d=UNITS[item.type];
       total++;
+      if(item.type==='nuclear_missile')nukes++;
+      if(item.type==='carrier')carriers++;
       income.credits-=d.upkeep*strain(s);
       income.energy-=d.cost.energy/10*strain(s);
     }
@@ -395,31 +408,34 @@ export function manageProduction(s:GameState):void {
   const candidates=LAND_NODES.filter(n=>{
     const ns=s.nodes[n.id];
     return governs(s,n.id) && n.kind!=='region' && ns.owner==='human' && !ns.strike && !ns.queue.length && !ns.capture &&
-      !s.battles.includes(n.id) && (policy!=='naval'||n.coastal);
+      !s.battles.includes(n.id);
   }).map(n=>{
     const local=forces.filter(u=>u.node===n.id&&!u.move).length;
     const urgent=alerts.some(id=>id===n.id||n.neighbors.includes(id));
     return {n,score:(priority?.nodes.includes(n.id)?50:0)+(urgent?20:0)+(n.kind==='mega'?3:0)-local};
   }).sort((a,b)=>b.score-a.score);
   const placed:string[]=[];
-  for(let slot=0;slot<4 && total<target;slot++){
+  for(let slot=0;slot<dailyContracts(s) && total<target;slot++){
     const liberation = policy==='balanced' && s.wavesSent && !s.landings.length &&
       !s.units.some(u=>u.faction==='elven'||u.type==='airborne') && s.techs.mil_special_forces &&
       LAND_NODES.some(n=>s.nodes[n.id].owner==='elven') && !LAND_NODES.some(n=>s.nodes[n.id].queue.some(q=>q.type==='airborne'));
     const start=(s.autoCount??0)%plan.length;
     const options=liberation?['airborne',...plan]:[...plan.slice(start),...plan.slice(0,start)];
     const type=options.find(id=>{
+      if(id==='nuclear_missile'&&nukes>=3||id==='carrier'&&carriers>=4)return false;
       const d=UNITS[id];
       return income.credits>=d.upkeep*strain(s)&&income.energy>=d.cost.energy/10*strain(s)&&
         (Object.keys(autoReserve) as (keyof typeof autoReserve)[]).every(k=>
           s.resources[k]-(k==='manpower'?manpower(s,d.cost[k]):d.cost[k])>=autoReserve[k])&&
         candidates.some(({n})=>!reserved.has(n.id)&&!buildBlock(s,n.id,id));
     });
-    if(!type){s.productionNote='Waiting for available cities, reserves or upkeep.';break}
+    if(!type){s.productionNote='Waiting for eligible cities, stockpile space, reserves or upkeep.';break}
     const d=UNITS[type];
     const city=candidates.find(({n})=>!reserved.has(n.id)&&!buildBlock(s,n.id,type))!.n;
     if (queueBuild(s,city.id,type)) break;
     s.nodes[city.id].queue[0].auto=true;
+    if(type==='nuclear_missile')nukes++;
+    if(type==='carrier')carriers++;
     reserved.add(city.id);
     total++;
     s.autoCount=(s.autoCount??0)+1;
@@ -788,7 +804,7 @@ function movement(s: GameState): void {
     for (const u of here) {
       if (excess > 0 && u.type !== 'airborne' && UNITS[u.type].domain === 'land') { u.hp = 0; excess--; }
     }
-    s.units = s.units.filter((u) => u.hp > 0);
+    removeDestroyed(s);
     addLog(s, `Troops were lost at sea in the ${n.name} when their transports sank.`, 'bad');
     }
   }
@@ -829,7 +845,8 @@ function scheduleWave(s: GameState): void {
     }
     return;
   }
-  const count = s.wavesSent === 0 ? 4 : stage < 2 ? 2 : stage + 1;
+  const assault=assaultNumber(s,s.nextWaveHour);
+  const count = assault ? (assault===ASSAULTS?5:3) : s.wavesSent === 0 ? 4 : stage < 2 ? 2 : 3;
   const used = new Set<string>();
   for (let i = 0, tries = 0; i < count && tries < 20; tries++) {
     const mega = pick(s, targets);
@@ -846,7 +863,13 @@ function scheduleWave(s: GameState): void {
     }
     if (used.has(site)) continue; // never two landings on the same site in one wave
     used.add(site);
-    s.landings.push({ hour: s.nextWaveHour, node: site, units: reinforcement(s,stage) });
+    const units=reinforcement(s,stage);
+    if(assault){
+      const size=(s.presidency?14:11)+Math.floor(Math.min(ASSAULTS,assault)/3)+(assault%5===0?6:0);
+      const base=landingForce(stage);
+      while(units.length<size)units.push(base[units.length%base.length]);
+    }else if(s.wavesSent)units.splice(6);
+    s.landings.push({ hour: s.nextWaveHour, node: site, units });
     i++;
   }
 }
@@ -883,6 +906,8 @@ export function landingDefense(s: GameState, node: string): number {
     else if (u.type === 'theater_defense' && NODES[node].neighbors.includes(u.node)) total += .08;
   }
   if (hasTech(s, 'orbital_tracking')) total *= 1.4;
+  if(s.orbit.wrecks.length)total+=.15;
+  if(s.orbit.wrecks.length>=2)total+=.10;
   return Math.min(0.75, total);
 }
 
@@ -911,13 +936,15 @@ function invasion(s: GameState): void {
     addLog(s, 'The Elven fleet is in orbit. The invasion has begun.', 'bad');
   }
   const spires = s.units.some((u) => u.type === 'spire');
+  // The expeditionary fleet navigates independently of local Spires.
+  const assault=assaultNumber(s,s.nextWaveHour);
   // A reinforcement wave commits in its final 72 hours.
-  if (s.wavesSent && !spires && s.waveScheduled && s.nextWaveHour - s.hour > 72) {
+  if (s.wavesSent && !assault && !spires && s.waveScheduled && s.nextWaveHour - s.hour > 72) {
     s.landings = [];
     s.waveScheduled = false;
     addLog(s, 'The last Spire fell. Incoming reinforcements have lost their beacon.', 'good');
   }
-  if (!s.waveScheduled && s.hour >= s.nextWaveHour - (s.presidency&&!s.wavesSent?240:WAVE_NOTICE+24) && (s.wavesSent === 0 || spires)) {
+  if (!s.waveScheduled && s.hour >= s.nextWaveHour - (s.presidency&&!s.wavesSent?240:WAVE_NOTICE+24) && (s.wavesSent === 0 || assault || (spires && s.nextWaveHour<finalAssault(s)))) {
     scheduleWave(s);
     s.waveScheduled = true;
   }
@@ -929,6 +956,10 @@ function invasion(s: GameState): void {
   let slots = Math.max(0, enemyCap(s) - s.units.filter(u => u.faction === 'elven').length);
   const due = s.landings.filter((l) => l.hour <= s.hour);
   s.landings = s.landings.filter((l) => l.hour > s.hour);
+  if(assault&&due.length){
+    const title=assault>ASSAULTS?'Command fleet reserves':'Fleet assault '+assault+'/'+ASSAULTS;
+    addLog(s,title+' · '+due.reduce((sum,l)=>sum+l.units.length,0)+' formations approaching '+due.length+' fronts.','bad');
+  }
   if(begins&&s.presidency&&due.length){
     const total=firstWaveSize({...s,landings:due});
     s.presidency.firstWave=total;
@@ -1196,6 +1227,11 @@ export function combat(s: GameState): void {
     for (const [dest,group] of missions) fire(s,group,byNode.get(dest)![enemy],dest,efficiency(sides[side]),stage,damage);
   }
 
+  // Count fighting once per affected territory per hour, including stand-off fire.
+  if(damage.size){
+    const struck=new Set(s.units.filter(u=>(damage.get(u.id)??0)>0).map(u=>u.node));
+    for(const id of struck)civilianLoss(s,id,'battle');
+  }
   applyDamage(s,damage);
   finishBattles(s,byNode);
 }
@@ -1227,7 +1263,7 @@ function applyDamage(s:GameState,damage:Map<number,number>){
     }
   }
   if (humanDead || elvenDead) onLosses(s, humanDead, elvenDead);
-  s.units = s.units.filter((u) => u.hp > 0);
+  removeDestroyed(s);
 }
 
 function recordSpireLoss(s: GameState, node: string): void {
@@ -1276,6 +1312,7 @@ function capture(s: GameState): void {
     const defenders = h ? (invader === 'human' ? h.elven : h.human) : 0;
     if (!invaders || defenders) { ns.capture = 0; continue; }
     if (++ns.capture < captureHours(s,n.id)) continue;
+    if(invader==='elven')civilianLoss(s,n.id,'capture');
     ns.owner = invader;
     delete ns.occupationHours;
     ns.capture = 0;
@@ -1315,10 +1352,12 @@ function checkEnd(s: GameState): void {
   }
   const elvenLeft = s.units.some((u) => u.faction === 'elven');
   const occupied = LAND_NODES.some((n) => s.nodes[n.id].owner === 'elven');
-  if (s.wavesSent >= 1 && !s.landings.length && !elvenLeft && !occupied && !s.asteroids?.length) {
+  const cleared=s.hour>=finalAssault(s) && s.nextWaveHour>finalAssault(s) && s.wavesSent >= 1 && !s.landings.length && !elvenLeft && !occupied && !s.asteroids?.length;
+  orbitalDefense(s,cleared);
+  if(cleared&&s.orbit.wrecks.length===fleets.length){
     s.phase = 'won';
-    s.endReason = 'The last Elven forces on Earth are destroyed.';
-    addLog(s, 'The last Elven forces on Earth are destroyed. Earth is ours again.', 'good');
+    s.endReason = 'The last Elven fleet has crashed. Earth is secure.';
+    addLog(s, 'The ground war is over and Earth controls its skies.', 'good');
     onEnd(s);
   }
 }

@@ -155,6 +155,8 @@ export interface NewsIssue {
 export interface WeekStats {
   lost: string[];
   freed: string[];
+  militaryDeaths: number;
+  civilianDeaths: number;
   humanLosses: number;
   elvenLosses: number;
   spires: number;
@@ -179,7 +181,7 @@ export interface LogEntry {
 
 export type Phase = 'prep' | 'invasion' | 'won' | 'lost';
 
-export type Policy = 'manual' | 'balanced' | 'ground' | 'air' | 'naval';
+export type Policy = 'manual' | 'balanced' | 'quantity' | 'quality';
 export interface Story {text:string;loss:number;hour:number;leaked?:number;node?:string}
 export interface Battle {node:string;start:number;human:number;elven:number;odds:boolean;landing:boolean;spire:boolean}
 export interface GameState {
@@ -204,7 +206,7 @@ export interface GameState {
   escalation?:number;
   nuclearUses?:number; successes?:number; impacts?:number;
   asteroids?:{node:string;hour:number}[];
-  effects?:{hour:number;node:string;kind:'impact'|'intercept'|'nuclear'|'asteroid'|'fragments';from:Point}[];
+  effects?:{hour:number;node:string;kind:'impact'|'intercept'|'nuclear'|'asteroid'|'fragments'|'wreck';from:Point}[];
   autoFortify: boolean;
   policy?: Policy;
   productionFocus?: string;
@@ -224,6 +226,7 @@ export interface GameState {
   nextUnitId: number;
   nodes: Record<string, NodeState>;
   landings: Landing[];
+  orbit:{charge:number;delay:number;wrecks:{node:string;hour:number;tech:string}[]};
   wavesSent: number;
   waveScheduled: boolean;
   nextWaveHour: number;
@@ -246,6 +249,7 @@ export interface GameState {
   eventsSeen: string[];
   news: NewsIssue[];
   nextNewsId: number;
+  deaths: { military:number; civilian:number; since:number };
   week: WeekStats;
   lastStage: number;
   endReason: string;

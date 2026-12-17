@@ -44,6 +44,16 @@ export function loadGame(): GameState | null {
       }
       s.version=11;
     }
+    if(s.version===11){
+      s.orbit={charge:0,delay:((s.nextWaveHour-s.invasionHour)%168+168)%168,wrecks:[]};
+      s.deaths={military:0,civilian:0,since:s.hour};
+      s.week.militaryDeaths=s.week.civilianDeaths=0;
+      if(s.policy && !['balanced','manual'].includes(s.policy)){
+        s.policy='balanced';
+        delete s.productionNote;
+      }
+      s.version=12;
+    }
     if(s.version!==SAVE_VERSION)return null;
     return s;
   } catch {

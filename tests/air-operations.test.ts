@@ -142,6 +142,8 @@ it('charges a larger price for a mega city, destroys infrastructure and expires 
   expect(ns.fallout).toBe(FALLOUT_HOURS);
   expect(buildBlock(s,home,'infantry')).toMatch(/fallout/);
   expect(s.escalation).toBe(10);
+  expect(s.deaths.civilian).toBeGreaterThanOrEqual(500000);
+  expect(s.deaths.military).toBe(0);
   run(s,FALLOUT_HOURS-1);
   expect(ns.fallout).toBe(1);
   tick(s);

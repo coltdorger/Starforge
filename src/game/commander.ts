@@ -23,7 +23,9 @@ function prepare(s:GameState){
       if(!negotiate(s,b.name,gap<=20?'talks':gap<=35?'aid':'summit'))break;
     }
   }
-  for(const id of [...techOrder,...TECH_LIST.map(t=>t.id)]){
+  const priorities=s.policy==='quality'?['mil_fighter','mil_helicopter','mil_artillery','mil_rocket_artillery','mil_special_forces','mil_naval','mil_cruiser','mil_aa','mil_orbital_battery']:
+    s.policy==='quantity'?['mil_tank','mil_fighter']:[];
+  for(const id of [...priorities,...techOrder,...TECH_LIST.map(t=>t.id)]){
     const tech=TECHS[id];
     if(!s.research[tech.tree]&&!researchBlock(s,id))startResearch(s,id);
   }
@@ -72,7 +74,8 @@ export function commandTurn(s:GameState){
   for(const id of objectives){
     const foes=enemies.filter(u=>u.node===id);
     const warning=warnings.find(w=>w.node===id);
-    defend(id,warning?Math.min(12,warning.units.length+3):foes.length?Math.min(12,foes.length+4):2);
+    const limit=s.hour>s.invasionHour?34:12;
+    defend(id,warning?Math.min(limit,warning.units.length*(s.hour>s.invasionHour?2:1)+3):foes.length?Math.min(limit,foes.length+4):2);
     for(const u of defenders)if(u.node===id&&!u.move){
       u.dig??=0;
       u.priority='spire';

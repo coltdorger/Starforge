@@ -1,3 +1,4 @@
+import { civilianLoss, removeDestroyed } from './casualties';
 import {casualtyAward,rewardVictory} from './battles';
 import { NODES } from '../data/map';
 import { UNITS } from '../data/units';
@@ -130,6 +131,7 @@ function detonate(s:GameState,u:Unit,damage:Damage,stage:number,warning:number){
   const victims=present(s,id).filter(v=>v.hp>(damage.get(v.id)??0));
   const {reward,risk,points}=strikeReward(s,id,victims,stage);
   for(const v of victims)hit(damage,v,blast(v));
+  const deaths=civilianLoss(s,id,'nuclear');
   devastate(s,id);
   s.nodes[id].fallout=FALLOUT_HOURS;
   changeMorale(s,reward,'Strike victory');
@@ -149,7 +151,7 @@ function detonate(s:GameState,u:Unit,damage:Damage,stage:number,warning:number){
   if(reward)s.successes=(s.successes??0)+1;
   const headline=cost.label==='mega city'?'A MEGA CITY GOES DARK':cost.label==='occupied city'?
     'OCCUPIED CITY DEVASTATED':cost.label==='Earth-held city'?'EARTH STRIKES ITS OWN CITY':'NUCLEAR STRIKE ON THE FRONT';
-  announce(s,headline,name+' · '+cost.label+' · Fallout for 72 hours. Strike bonus +'+reward+', civic losses −'+cost.morale+' morale, −'+cost.unity+' unity.',!!reward&&!cost.morale);
+  announce(s,headline,name+' · '+cost.label+' · '+deaths.toLocaleString('en-US')+' estimated civilian deaths · Fallout for 72 hours. Strike bonus +'+reward+', civic losses −'+cost.morale+' morale, −'+cost.unity+' unity.',!!reward&&!cost.morale);
   if(rand(s)>=risk)return;
   const pool=Object.values(NODES).filter(n=>['mega','city'].includes(n.kind)&&s.nodes[n.id].owner==='human'&&!s.nodes[n.id].capture&&!s.units.some(v=>v.node===n.id&&v.faction==='elven'&&!inTransit(v)&&v.hp>(damage.get(v.id)??0)));
   const weight=(k:string)=>k===(u.home??u.mission!.originId)?100:NODES[k].kind==='mega'?12:
@@ -169,13 +171,14 @@ function impacts(s:GameState,damage:Damage){
       (u.type==='orbital_battery'||u.type==='theater_defense')&&rand(s)<(u.type==='orbital_battery'?.45:.25));
     if(broken)announce(s,'BATTERIES BREAK THE ASTEROID',n.name+' spared the worst by local defenders.',true);
     for(const v of present(s,id))hit(damage,v,blast(v)*(broken?.2:1));
+    const deaths=civilianLoss(s,id,broken?'fragments':'asteroid');
     if(!broken)devastate(s,id);
     ns.recovery=Math.max(ns.recovery??0,broken?96:240);
     changeMorale(s,broken?-3:n.kind==='mega'?-36:-24,'Asteroid');
     if(s.presidency&&commandOf[id]!==US)changeUnity(s,broken?-1:-6,'Asteroid');
     (s.effects??=[]).push({node:id,hour,kind:broken?'fragments':'asteroid',from:{lon:n.lon,lat:n.lat}});
     s.impacts=(s.impacts??0)+1;
-    announce(s,broken?'FRAGMENTS FALL':'ASTEROID IMPACT',n.name+' hit. Half output for '+ns.recovery+' hours. No radiation.');
+    announce(s,broken?'FRAGMENTS FALL':'ASTEROID IMPACT',n.name+' hit. '+deaths.toLocaleString('en-US')+' estimated civilian deaths. Half output for '+ns.recovery+' hours. No radiation.');
   }
   if(s.asteroids)s.asteroids=s.asteroids.filter(a=>a.hour>s.hour);
 }
@@ -215,6 +218,6 @@ export function resolveStrikes(s:GameState,arrivals:Unit[],stage:number,damage:D
       launch(u,u.home!,'return');
     }
   }
-  s.units=s.units.filter(u=>u.hp>0);
+  removeDestroyed(s);
   return raids;
 }

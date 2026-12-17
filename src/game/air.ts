@@ -1,3 +1,4 @@
+import { removeDestroyed } from './casualties';
 import { distanceBetween, distKm, NODES, NODE_LIST } from '../data/map';
 import { UNITS } from '../data/units';
 import { addLog } from './core';
@@ -123,7 +124,7 @@ export function checkBases(s:GameState){
     }else if(u.mission?.order==='rebase'&&!base(s,u.move!.path[0],u.faction))divert(s,u);
   }
   syncCargo(s);
-  s.units=s.units.filter(u=>u.hp>0);
+  removeDestroyed(s);
 }
 
 // Called before ground movement. Combat resolves all arriving strikes together.
@@ -172,6 +173,6 @@ export function advanceAir(s:GameState){
     }
   }
   syncCargo(s);
-  s.units=s.units.filter(u=>u.hp>0);
+  removeDestroyed(s);
   return arrivals;
 }

@@ -239,12 +239,12 @@ describe('the invasion', () => {
     expect(s.phase).toBe('lost');
   });
 
-  it('destroying everything the Elven land wins the war early', () => {
+  it('destroying the first landing leaves the orbital fleets intact', () => {
     const s = createGame(9);
     run(s, PREP_HOURS + 1);
     s.units = s.units.filter((u) => u.faction === 'human');
     tick(s);
-    expect(s.phase).toBe('won');
+    expect(s.phase).toBe('invasion');
   });
 });
 

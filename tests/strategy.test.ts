@@ -38,9 +38,9 @@ describe('command and maneuver',()=>{
     vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify(old)});
     try {
       expect(loadGame()).toEqual(old);
-      old.version-=2;
+      old.version-=3;
       expect(loadGame()).toBeNull();
-      old.version+=2;
+      old.version+=3;
       delete old.nodes.eu_kent;
       expect(loadGame()).toBeNull();
     }finally{vi.unstubAllGlobals()}
@@ -66,12 +66,12 @@ describe('automatic production',()=>{
     expect(s.nodes.eu_lon.queue).toHaveLength(1);
     expect(s.nodes.eu_lon.queue[0].auto).toBeUndefined();
   });
-  it('waits for research, reserves and positive upkeep, and never queues strategic weapons',()=>{
+  it('waits for research, reserves and positive upkeep, and only orders unlocked advanced units',()=>{
     const s=createGame();
-    s.policy='air';
+    s.policy='quality';
     manageProduction(s);
-    expect(s.productionNote).toMatch(/Air Wings/);
-    s.techs.mil_fighter=true;
+    expect(s.productionNote).toMatch(/Advanced Aviation/);
+    s.techs.mil_helicopter=true;
     s.resources={...autoReserve,research:0};
     manageProduction(s);
     expect(s.autoCount).toBeUndefined();
@@ -86,8 +86,9 @@ describe('automatic production',()=>{
   });
   it('uses coastal cities for naval orders and respects manual mode and cancellation',()=>{
     const s=createGame();
-    s.policy='naval';
-    s.techs.mil_naval=true;
+    s.policy='quality';
+    s.techs.mil_cruiser=true;
+    s.resources.materials=800;
     const credits=s.resources.credits;
     manageProduction(s);
     expect(s.autoCount).toBeGreaterThan(0);
