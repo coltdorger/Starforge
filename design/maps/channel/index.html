@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starforge · Western Europe</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1319;color:#eef3f6;font:15px/1.4 "Segoe UI",sans-serif;overflow:hidden}
+header,nav,footer{display:flex;align-items:center;gap:12px}
+header{height:68px;padding:0 22px;border-bottom:1px solid #405568;background:#151d25}
+b,small{font:600 13px "Segoe UI",sans-serif;letter-spacing:1.4px;color:#81ceff;text-transform:uppercase}
+header b{font-size:17px;letter-spacing:3px}
+i{display:block;width:30px;height:30px;background:#81ceff;clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,39% 61%,0 50%,39% 39%)}
+h1{font-size:20px;font-weight:500;margin:0 12px;padding-left:24px;border-left:1px solid #405568}
+nav{margin-left:auto;gap:4px}
+button{color:inherit;font:600 14px "Segoe UI",sans-serif;background:#22303c;border:1px solid #405568;padding:7px 15px;border-radius:2px;cursor:pointer}
+button[aria-pressed=true]{background:#81ceff;color:#0d1319}
+button:hover{border-color:#81ceff}
+main{position:relative;height:calc(100vh - 106px)}
+canvas{width:100%;height:100%;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+aside,#info{position:absolute;left:18px;bottom:18px;background:#101922f5;border:1px solid #405568;padding:16px 18px;width:211px;pointer-events:none}
+#info{bottom:auto;top:18px;width:245px}
+#info h2{margin:4px 0;font-size:21px}
+#info div{color:#c2d1dd}
+#info p{margin:12px 0 0;border-top:1px solid #405568;padding-top:10px}
+.row{display:flex;align-items:center;gap:10px;margin-top:7px;font-size:14px}
+span{display:inline-block;width:23px;height:12px;background:var(--col)}
+hr{border:none;border-top:1px solid #405568;margin:12px 0}
+footer{height:38px;background:#151d25;border-top:1px solid #405568;padding:0 20px;color:#c2d1dd;font-size:14px}
+footer div{margin-left:auto}
+@media(max-width:950px){header small,footer div,aside{display:none}header{padding:0 8px;gap:5px}button{padding:6px}h1{font-size:16px;padding-left:8px}}
+</style>
+<header><i></i><b>Starforge</b><h1>Western Europe</h1><small>Terrain study &nbsp; / &nbsp; 01</small>
+<nav><button>World</button><button>Theater</button><button>Channel</button><button>London</button></nav></header>
+<main><canvas aria-label="Western European provinces and rivers"></canvas>
+<aside><small>Terrain</small><section></section><hr>
+<div class="row"><span style="height:3px;background:#6cd3ff"></span>Major river</div>
+<div class="row"><span style="height:1px;background:#7fc9e5"></span>Minor river</div>
+<div class="row"><span style="height:2px;background:#f2d7a1"></span>State border</div>
+<div class="row"><span style="height:1px;background:#b4c7c3"></span>Province border</div></aside>
+<div id="info" hidden></div></main>
+<footer><small>229 provinces</small> &nbsp; 216 land &nbsp; / &nbsp; 13 sea &nbsp; · &nbsp; 20 rivers<div>Hover for details &nbsp; · &nbsp; Drag to pan &nbsp; · &nbsp; Scroll to zoom</div></footer>
+<script type="module" src="./viewer.js"></script></html>
