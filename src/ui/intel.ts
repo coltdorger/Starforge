@@ -17,7 +17,7 @@ export function diplomacyHtml(s:GameState){
     <div class="row"><strong class="human">WHITE HOUSE　/　FOREIGN AFFAIRS</strong><button data-a="close">Return to map</button></div>
     <h1>Coalition summit</h1>
     <p>Win 100% support to bring each delegation’s forces and industry under US leadership. Independent forces defend their own positions. Each agreement adds 3 unity.</p>
-    <div class="row"><b>${members} of ${blocs.length} members</b><strong class="human">${p.influence} influence · +${influencePerDay(s)}/day</strong><span>${Math.floor(s.resources.credits)} credits</span></div>
+    <div class="row"><b>${members} of ${blocs.length} members</b><strong class="human">${p.influence} influence · +${influencePerDay(s)}/day</strong><span>${Math.floor(s.resources.credits)} dollars</span></div>
     <p>Each offer starts 48 hours of consultations unless the delegation joins. Influence grows with unity and caps at 100.</p>
     <div class="delegates">${blocs.slice(1).map(b=>{
       const name=b.name, joined=entitled(s,name), wait=(p.cooldown[name]??0)-s.hour;
@@ -26,14 +26,14 @@ export function diplomacyHtml(s:GameState){
         <meter min="0" max="100" value="${p.support[name]}" aria-label="${name} support"></meter>
         <p>${worldResponse(name,s.hour)}</p><small>${count} standing formations · ${joined?'US command':wait>0?'Consulting for '+wait+'h':'Independent'}</small>
         ${joined||wait>0?'':Object.entries(offers).map(([key,o])=>`<button data-a="offer" data-v="${key}|${name}" ${p.influence<o.cost||s.resources.credits<o.credits?'disabled':''}>
-        <span>${o.name}</span><span>${o.cost} inf${o.credits?' + '+o.credits+'c':''} · +${o.gain}%</span></button>`).join('')}</section>`;
+        <span>${o.name}</span><span>${o.cost} inf${o.credits?' + $'+o.credits:''} · +${o.gain}%</span></button>`).join('')}</section>`;
     }).join('')}</div>
     <button data-a="close">Return to map</button></div>`;
 }
 
 export function intelHtml(s:GameState,expanded:string){
-  const human=s.units.filter(u=>u.faction==='human');
-  const enemy=s.units.length-human.length;
+  const human=s.units.filter(u=>u.faction==='human'&&!u.projectile);
+  const enemy=s.units.filter(u=>u.faction==='elven').length;
   const queues=NODE_LIST.flatMap(n=>s.nodes[n.id].queue.map(q=>({...q,id:n.id})));
   const policy=s.policy??'manual';
   const warnings=visibleLandings(s);
@@ -50,8 +50,20 @@ export function intelHtml(s:GameState,expanded:string){
     ${s.phase==='prep'?`<p class="human">Satellite desk · ${contactStage(s).title}</p>
     <p>${s.hour>=2160?'Estimated landing strength · '+firstWaveSize(s)+' formations':contactStage(s).text}</p>`:`<p>First landing · ${s.presidency.firstWave??'—'} formations</p>`}
     `:'';
-  let html=`<div class="intel">${council}<h3>Force overview <small>${human.length} Earth · ${enemy} Elven</small></h3>
-    <div class="strength">${(['land','air','sea','static'] as const).map(d=>`<div><b>${human.filter(u=>UNITS[u.type].domain===d).length}</b>${d==='static'?'Sites':d}</div>`).join('')}</div>
+  const inflation=s.treasury?.inflation??0;
+  let html=`<div class="intel"><h3>Auto commander <small>${s.commander?'Active':'Off'}</small></h3>
+    <div class="policies">${[['manual','Off'],['defense','Guard cities'],['offense','Counterattack']].map(([key,label])=>
+      '<button data-a="commander" data-v="'+key+'" aria-pressed="'+((s.commander??'manual')===key)+'">'+label+'</button>').join('')}</div>
+    <p><small>${s.commander?'Handles research, doctrine, diplomacy, events and battles. Lock units for manual control.':'Delegate the war or command units yourself. Drag a counter to move. Drag the map to pan.'}</small></p>
+    ${s.commander?`<div class="city-priority"><small>Protect · ${s.priorityCity?NODES[s.priorityCity].name:'All mega cities'} · Reserve 8 in one city</small><br>
+      <button data-a="city-priority" data-v="">All cities</button>
+      ${MEGA_CITIES.map(n=>'<button data-a="city-priority" data-v="'+n.id+'" aria-pressed="'+(s.priorityCity===n.id)+'">'+n.name+'</button>').join(' ')}</div>
+      ${s.briefing?'<button data-a="focus" data-v="'+s.briefing.node+'">'+NODES[s.briefing.node].name+' · '+(s.briefing.kind==='lost'?'Fallen':'Liberated')+'</button>':''}`:''}
+    <div class="row"><b class="grow">Inflation ${inflation}%</b><button data-a="print">Print $1,000 · +4 pts</button></div>
+    <small>Printed $${s.treasury?.printed??0} · Revenue retained ${(10000/(100+inflation)).toFixed(1)}%</small>
+    ${s.event&&!s.commander?'<button data-a="event">Review pending decision</button>':''}
+    ${council}<h3>Force overview <small>${human.length} Earth · ${enemy} Elven</small></h3>
+    <div class="strength">${(['land','air','sea','missile','static'] as const).map(d=>`<div><b>${human.filter(u=>UNITS[u.type].domain===d).length}</b>${d==='static'?'Sites':d==='missile'?'Missiles':d}</div>`).join('')}</div>
     <p>${movement} moving · ${damaged} below half strength</p>
     ${gaps.length?'<p class="warn">Mega cities without resting ground forces</p>'+gaps.map(n=>`<button data-a="focus" data-v="${n.id}">${n.name}</button>`).join(' '):''}
     ${Object.values(s.research).includes(null)?'<button class="link" data-a="tab" data-v="research">Research slot available →</button>':''}
@@ -62,7 +74,7 @@ export function intelHtml(s:GameState,expanded:string){
       <p class="human">${s.productionFocus||'Worldwide'} · Review in ${next}h</p>
       <p>${s.productionNote??'Up to four orders daily at idle cities. Open a region below to prioritize it.'}</p>
       <details><summary>Budget and orders · ${s.autoCount??0} issued</summary>
-      <p>${s.presidency?'Replenish the coalition’s starting strength plus 45 reinforcements':'Target '+forceGoal+' formations'} including queues. Keep ${autoReserve.credits} credits, ${autoReserve.manpower} manpower, ${autoReserve.materials} materials and ${autoReserve.energy} energy in reserve. Manual orders remain available.</p>
+      <p>${s.presidency?'Replenish the coalition’s starting strength plus '+(s.commander?105:45)+' reinforcements':'Target '+(forceGoal+(s.commander?60:0))+' formations'} including queues. Keep ${autoReserve.credits} dollars, ${autoReserve.manpower} manpower, ${autoReserve.materials} materials and ${autoReserve.energy} energy in reserve. Manual orders remain available.</p>
       ${queues.filter(q=>q.auto).map(q=>`<button data-a="focus" data-v="${q.id}">${NODES[q.id].name} · ${UNITS[q.type].name}</button>`).join(' ')}
       </details>`}
     <h3>Regional commands <small>Earth / Elven</small></h3>`;

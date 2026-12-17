@@ -1,6 +1,7 @@
+import {mobileUnit} from './game/formations';
 import {command} from './ui/command';
 import {prefs,workspace,bind,isHeld} from './ui/workspace';
-import {ministryHtml,decisionHtml} from './ui/ministry';
+import {ministryHtml} from './ui/ministry';
 import {report as reportStory,startCampaign,stopCampaign} from './game/ministry';
 import { issueRelease, releases, type Release } from './game/contact';
 import { AirSelection } from './ui/air';
@@ -11,7 +12,7 @@ import { UNITS } from './data/units';
 import { commandsUnit, negotiate, type Offer } from './game/presidency';
 import { commission } from './game/city';
 import { NODES, NODE_LIST } from './data/map';
-import { buildFort, cancelBuild, createGame, orderMove, queueBuild, startResearch, tick } from './game/engine';
+import { printDollars,buildFort, cancelBuild, createGame, orderMove, queueBuild, startResearch, tick } from './game/engine';
 import { adoptDoctrine, cancelDoctrine, resolveEvent } from './game/society';
 import { clearSave, incompatibleSave, loadGame, saveGame } from './game/save';
 import type { GameState } from './game/types';
@@ -22,7 +23,7 @@ import { UI, clock, type UIState } from './ui/ui';
 let state: GameState = createGame((Date.now() & 0x7fffffff) || 1);
 const uiState: UIState = { node: null, picks: {}, tab: prefs.tab, speed: 0, newsSeen: 0 };
 /** The pending event the player has already been shown, so it is not reopened every frame. */
-let eventShown = '';
+
 let dirty = true;
 let preview: ModelPreview | null = null;
 let endShown = false;
@@ -34,6 +35,28 @@ const ui = new UI(uiState, {
     if(a==='target')air.review(state,v);
     if(a==='launch')air.confirm(state);
     if(a==='abort')air.cancel();
+  },
+  strategy:(action,value)=>{
+    if(endShown)return;
+    if(action==='city-priority'){
+      state.priorityCity=NODES[value]?.kind==='mega'?value:undefined;
+      dirty=true;return;
+    }
+    if(action==='print'){
+      const next=(state.treasury?.inflation??0)+4;
+      if(!confirm('Print $1,000? Inflation rises to '+next+'%. This reduces future purchasing power and carries into reconstruction.'))return;
+      printDollars(state);
+    }else{
+      delete state.briefing;
+      state.commander=value==='offense'||value==='defense'?value:undefined;
+      if(action==='briefing')ui.closeModal()
+      if(state.commander){
+        if(state.policy==='manual')state.policy='balanced';
+        if(!uiState.speed)uiState.speed=10;
+      }
+      ui.toast(state.commander?'Commander active · '+value+' · Lock a stack for manual control':'Manual command');
+    }
+    dirty=true;
   },
   speed: (v) => { uiState.speed = v; },
   save: () => { ui.toast(saveGame(state)?'Game saved in this browser.':'Save failed. Browser storage is unavailable.'); },
@@ -63,7 +86,7 @@ const ui = new UI(uiState, {
     if(!saveGame(state))ui.toast('Save failed. Browser storage is unavailable.');
     dirty=true;
   },
-  split:()=>commands.select(state.units.filter(v=>v.node===uiState.node&&commandsUnit(state,v)&&UNITS[v.type].domain!=='static').map(v=>v.id)),
+  split:()=>commands.select(state.units.filter(v=>v.node===uiState.node&&commandsUnit(state,v)&&mobileUnit(v)).map(v=>v.id)),
   adjust:(type,delta)=>ui.adjust(state,type,delta),
   halt:()=>{
     const ids=ui.selectedIds(state);
@@ -128,7 +151,7 @@ function showPaper(id: number): void {
   ui.showModal(ui.paperHtml(issue), true);
 }
 
-/** Opens decisions and extra editions as they arrive. The game is paused while a modal is open. */
+/** News is passive. Only the opening and manual mega-city decisions interrupt play. */
 function showArrivals(): void {
   if (ui.modalOpen) return;
   if(state.presidency&&!state.presidency.release&&state.phase==='prep'){
@@ -138,19 +161,15 @@ function showArrivals(): void {
       ${Object.entries(releases).map(([key,r])=>`<button data-a="release" data-v="${key}"><b>${r.title}</b><p>“${r.body}”</p><small>${r.impact}</small></button>`).join('')}</div>`,true);
     return;
   }
-  if(state.press.pending.length){ui.showModal(decisionHtml(state));return}
-  if (state.event) {
-    const key = `${state.event.id}@${state.event.hour}`;
-    if (key !== eventShown) {
-      eventShown = key;
-      ui.showModal(ui.eventHtml(state));
-      return;
-    }
+  if(state.briefing&&!state.commander){
+    const b=state.briefing;
+    ui.showModal('<h1>'+NODES[b.node].name+(b.kind==='lost'?' has fallen':' liberated')+'</h1>'+
+      '<p>Choose your response. Automatic command handles research, diplomacy, events and conventional orders.</p>'+
+      '<div class="actions"><button data-a="briefing" data-v="manual">Stay in control</button><button data-a="briefing" data-v="defense">Defend cities</button><button data-a="briefing" data-v="offense">Counterattack</button></div>');
+    return;
   }
-  const extra = state.news.find((n) => n.kind === 'extra' && n.id > uiState.newsSeen);
-  if (extra) { showPaper(extra.id); return; }
   const weekly = state.news.find((n) => n.id > uiState.newsSeen);
-  if (weekly && uiState.tab !== 'news' && weekly.id !== toasted) {
+  if (weekly && !state.commander && uiState.tab !== 'news' && weekly.id !== toasted) {
     toasted = weekly.id;
     ui.toast(`${weekly.headline} — new edition in the News tab.`);
   }
@@ -200,8 +219,8 @@ const dragging=bindDrag({
   selected:()=>ui.selectedIds(state),
   origin:()=>uiState.node,
   select:ids=>commands.select(ids),
-  preview:commands.preview,
-  order:(ids,node,e,drop)=>commands.order(node,ids,e,drop),
+  preview:commands.preview,clear:commands.clear,
+  order:(ids,node,e,drop,direct)=>commands.order(node,ids,e,drop,direct),
   info:type=>document.querySelector<HTMLButtonElement>('#left [data-drag-type="'+type+'"]')?.click(),
 });
 
@@ -251,7 +270,7 @@ function showStart(confirmNew = false): void {
     <p>As President of the United States, you command 76 of Earth’s 300 formations. Eight foreign delegations control the rest. Open Intel to negotiate a coalition before the Elven fleet arrives. Automatic production is on.</p>
     <p class="dim">Prefer a united command? Unified Earth starts with 137 formations under your control and less technology.</p>
     <div class="actions">
-      ${incompatible?'<p class="warn">This save is damaged or uses an earlier map. Start a new campaign for map version 10.</p>':''}
+      ${incompatible?'<p class="warn">This save is damaged or uses an earlier map. Start a new campaign for map version 11.</p>':''}
       ${saved ? `<button id="continue">Continue (${clock(saved.hour)})</button>` : ''}
       <button id="fresh">US President</button><button id="unified">Unified Earth</button>
       ${confirmNew ? '<button data-a="close">Cancel</button>' : ''}
@@ -279,7 +298,7 @@ function begin(): void {
   document.body.classList.remove('expanded');
   uiState.picks = {};
   uiState.newsSeen = 0;
-  eventShown = '';
+
   acc=0;
   endShown = false;
   dirty = true;
@@ -297,7 +316,7 @@ function showEnd(): void {
     <p>${won
       ? `The last Elven forces were destroyed on ${clock(state.hour)}. Now we take the fight to them. Chapter 2, the solar system, comes next.`
       : state.endReason}</p>
-    ${saved?'':'<p class="bad">Final save failed. Check browser storage.</p>'}<p>Waves faced　${state.wavesSent}　 ·　 Spires destroyed　${state.spiresDestroyed}</p>
+    ${saved?'':'<p class="bad">Final save failed. Check browser storage.</p>'}<p>Wartime printing　$${state.treasury?.printed??0} · Inflation　${state.treasury?.inflation??0}%</p><p>Waves faced　${state.wavesSent}　 ·　 Spires destroyed　${state.spiresDestroyed}</p>
     ${state.presidency?`<p>US-led coalition　${Object.values(state.presidency.support).filter(v=>v===100).length} of 9 members</p>`:''}
     <p>Morale　${Math.round(state.morale)}%　 ·　 Unity　${Math.round(state.unity)}%</p>
     <div class="actions"><button id="fresh">New game</button><button data-a="paper" data-v="${state.news.at(-1)?.id}">Final edition</button><button data-a="close">Review map</button></div>`);
@@ -327,13 +346,13 @@ function frame(now: number): void {
       acc -= 1;
       const previous=state.battles;
       step();
-      if(state.phase==='invasion'&&uiState.speed===24){uiState.speed=1;acc=0}
+      if(!state.commander&&state.phase==='invasion'&&uiState.speed===24){uiState.speed=1;acc=0}
       dirty = true;
       const battle=state.battles.find(id=>!previous.includes(id));
       if(battle)ui.toast('Battle · '+NODES[battle].name);
       if (state.hour % 24 === 0 && !saveGame(state)) ui.toast("Autosave failed. Check browser storage.");
-      if(holdUntil>now||state.press.pending.length){acc=0;break}
-      if(state.phase==='won'||state.phase==='lost'||(state.event && state.event.id+'@'+state.event.hour!==eventShown))break;
+      if(holdUntil>now||state.briefing&&!state.commander){acc=0;break}
+      if(state.phase==='won'||state.phase==='lost')break;
     }
   }
   if(now>=holdUntil&&!air.mode&&!endShown){
@@ -347,7 +366,7 @@ function frame(now: number): void {
     const routes=air.mode?air.valid:ui.availableRoutes(state);
     const envelope=reach(state,selection);
     envelope.attacking=!!air.mode&&air.mode!=='rebase';
-    if(envelope.radius)envelope.air=routes;
+    if(envelope.radius||envelope.attacking)envelope.air=routes;
     if(envelope.attacking)envelope.support.clear();
     view.sync(state, uiState.node, envelope.attacking?new Set():routes,envelope,selected);
     ui.render(state);layout(state);commands.render();

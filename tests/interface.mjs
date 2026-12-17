@@ -67,14 +67,14 @@ try{
    const end=await position();
    assert(end[0]>tap[0]&&tap[0]>start[0]&&end[2]<tap[2]&&tap[2]<start[2]);
    await page.waitForTimeout(150);
-   assert.deepEqual(await position(),end);
+   assert((await position()).every((value,i)=>Math.abs(value-end[i])<1e-8));
    await page.keyboard.press('ArrowLeft');
    await page.keyboard.press('ArrowDown');
    const reverse=await position();
    assert(reverse[0]<end[0]&&reverse[2]>end[2]);
    await page.focus('#jump');
    await page.keyboard.press('ArrowUp');
-   assert.deepEqual(await position(),reverse);
+   assert((await position()).every((value,i)=>Math.abs(value-reverse[i])<1e-8));
    await page.locator('#jump').blur();
    await page.keyboard.press('z');
    assert(await page.locator('#access-keys kbd').count()>0);
@@ -90,6 +90,45 @@ try{
    await page.keyboard.press('v');await wait();
    assert(!await page.isVisible('#left'));await page.keyboard.press('v');
    assert(await page.isVisible('#left'));
+   await click('[data-a=commander][data-v=offense]');
+   assert(await page.evaluate(()=>starforge.state.commander==='offense'&&test.uiState.speed>0));
+   await click('[data-a=speed][data-v="0"]');
+   await click('[data-a=city-priority][data-v=eu_lon]');
+   assert.equal(await page.evaluate(()=>starforge.state.priorityCity),'eu_lon');
+   await click('[data-a=city-priority][data-v=""]');
+   await click('[data-a=commander][data-v=manual]');
+   page.once('dialog',dialog=>dialog.accept());
+   await click('[data-a=print]');
+   assert.equal(await page.evaluate(()=>starforge.state.treasury.inflation),4);
+   await page.evaluate(()=>{
+     const s=starforge.state;Object.assign(s,engine.createUnifiedGame(7));
+     s.units=[];engine.spawn(s,'destroyer','eu_lon');engine.spawn(s,'cruise_missile','eu_lon');
+     engine.spawn(s,'walker','eu_par');test.focusNode('eu_lon');starforge.tick(0);
+   });
+   await wait();
+   assert.match(await page.locator('.strength').innerText(),/1\s*Missiles/i);
+   assert.equal(await page.locator('[data-a=air]').count(),2);
+   await click('[data-a=air]');
+   await click('.node-label[data-node=eu_par] span');
+   await click('[data-a=target]');
+   await click('[data-a=launch]');
+   assert(await page.evaluate(()=>starforge.state.units.some(u=>u.type==='destroyer'&&u.reloadUntil===36)));
+   await page.evaluate(()=>{Object.assign(starforge.state,engine.createUnifiedGame(7));starforge.tick(0)});
+   await wait();
+   await click('#wide');assert(!await page.isVisible('#left'));await click('#wide');
+   const beforePan=await position();
+   await page.mouse.move(685,220);await page.mouse.down();await page.mouse.move(730,245,{steps:6});await page.mouse.up();
+   assert(Math.abs((await position())[0]-beforePan[0])>1);
+   await focus('eu_lon');
+   const london=page.locator('.stack[data-node=eu_lon]').first();
+   const paris=page.locator('.node-label[data-node=eu_par] span');
+   await london.hover();await page.mouse.down();await paris.hover();await wait();
+   assert.match(await page.locator('.move-preview').innerText(),/Staying behind.*Destroyer/);
+   await page.mouse.up();await wait();
+   assert.deepEqual(await page.evaluate(()=>starforge.state.units.filter(u=>u.node==='eu_lon'&&u.move).map(u=>u.type)),['infantry','armored_vehicle','fighter']);
+   await page.keyboard.press('Escape');
+   await page.evaluate(()=>{Object.assign(starforge.state,engine.createUnifiedGame(7));starforge.tick(0)});
+   await wait();
  }
 
  console.log('first landing',await page.evaluate(async()=>{
@@ -129,7 +168,9 @@ try{
    const [x,y]=await center('.stack[data-node=eu_ber]');
    await page.keyboard.press('Escape');await wait();
    assert.equal(await page.evaluate(()=>test.ui.selectedIds(starforge.state).length),0);
+   await page.keyboard.down('Shift');
    await drag([x-55,y-35],[x+48,y+26]);
+   await page.keyboard.up('Shift');
    assert.equal(await page.evaluate(()=>test.ui.selectedIds(starforge.state).length),4);
    await click('[data-pick=tank]');
    const dest=await center('.node-label[data-node=eu_rom] span');
@@ -150,6 +191,7 @@ try{
  if(!before){
    const ghost=page.locator('.move-preview');
    console.log('forecast',await ghost.innerText());assert.match(await ghost.innerText(),/Decisive|Favorable|Even|Unfavorable|Hopeless/);
+   await click('#options');
    await page.selectOption('[data-stance]','assault');await wait();
    assert(await page.evaluate(()=>starforge.state.units.some(u=>u.stance==='assault')));
    await page.hover(target);await wait();

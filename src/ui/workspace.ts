@@ -36,8 +36,9 @@ export function workspace(ui:UI,u:UIState,refresh:()=>void){
       root.classList.toggle('fold-'+side,prefs[side]);
       const b=byId('fold-'+side);
       b.setAttribute('aria-expanded',String(!prefs[side]));
-      b.textContent=(prefs[side]?'+':'−')+' '+keyFor(names[side]);
+      b.textContent=(prefs[side]?'Show ':'Hide ')+({left:'Territory',right:'Intel',top:'Budget'})[side]+' '+keyFor(names[side]);
     }
+    byId('wide').textContent=prefs.left&&prefs.right?'Restore panels':'More map';
     byId('shortcuts').textContent=keyFor('Settings');
     for(const [id,show] of [['overview',prefs.minimap],['compass',prefs.compass],['chart',prefs.controls]] as const)
       byId(id).style.display=show?'':'none';
@@ -90,6 +91,16 @@ export function workspace(ui:UI,u:UIState,refresh:()=>void){
   window.addEventListener('blur',dismiss);
   window.addEventListener('pointerdown',dismiss,true);
   window.addEventListener('scroll',dismiss,true);
+  const wide=byId('wide');
+  let prior:[boolean,boolean]|undefined;
+  wide.onclick=()=>{
+    if(prefs.left&&prefs.right){
+      [prefs.left,prefs.right]=prior??[false,false];prior=undefined;
+    }else{
+      prior=[prefs.left,prefs.right];prefs.left=prefs.right=true;
+    }
+    root.classList.remove('expanded');apply();
+  };
   bind('Clear view','V',()=>{clear=!clear;apply()});
   function options(){
     const actions=controls();
@@ -101,7 +112,7 @@ export function workspace(ui:UI,u:UIState,refresh:()=>void){
     <h3>Context keys</h3>
     <p>Press <kbd id="leader"></kbd> to reveal two letters on each visible control. Type the letters to activate it. Scroll for more actions and reveal again. Choose a control below to rebind its slot. Slots follow visible control order.</p>
     <div class="preferences" id="current-keys"></div>
-    <p>Tab moves between controls. Enter activates. Shift adds a stack or queues a waypoint. Right-click orders. Drag empty ground to select, middle-drag to pan. Escape clears or cancels.</p>
+    <p>Tab moves between controls. Enter activates. Shift adds a stack or queues a waypoint. Right-click orders. Drag a counter to order. Drag the map to pan. Shift-drag empty ground to select. Escape clears or cancels.</p>
     <div class="actions"><button id="resetKeys">Restore defaults</button><button data-a="close">Close</button></div>`,true);
     byId('leader').textContent=keyFor('Show action keys');
     actions.forEach((el,i)=>{
@@ -196,15 +207,15 @@ export function workspace(ui:UI,u:UIState,refresh:()=>void){
     if(prefs.hints&&hint.hidden&&!ui.modalOpen&&!clear){
       const item=[
         [s.battles.length,'Combat','Select a battle or press '+keyFor('Combat')+' to inspect the front.'],
-        [Object.keys(u.picks).length,'Selection','Drag a tile to detach. Shift-right-click adds a stop.'],
+        [Object.keys(u.picks).length,'Selection','Drag a tile to detach. Open Tactics & splits for combat orders. Shift-right-click adds a stop.'],
         [Object.values(s.research).includes(null),'Research','Choose research on the right. Both trees can run at once.'],
         [!s.doctrine,'Doctrine','Choose a doctrine to begin training. Check exclusive branches first.'],
         [u.node&&NODES[u.node].kind==='sea','Sea','Right-click open water to sail. Pick a station and use Assign for continuous orders.'],
         [s.units.some(v=>v.node===u.node&&v.home),'Air','Choose Attack for a strike. The inner ring reserves fuel to return.'],
-        [u.node&&NODES[u.node].coastal,'Port','Use transports to cross water. Carriers repair aircraft outside combat.'],
+        [u.node&&NODES[u.node].coastal,'Port','Research Strategic Sealift for automatic crossings. Airlift connects friendly cities.'],
         [u.node&&['city','mega'].includes(NODES[u.node].kind),'City','Open city buildings for facilities. Radar adds warning time and supply trucks repair nearby troops.'],
         [s.event,'Decision','Open the decision alert to review your choices.'],
-        [u.node,'Map','Select a stack or box-drag across the map. Middle-drag pans.'],
+        [u.node,'Map','Drag a counter to move. Drag the map to pan. Shift-drag a box to select.'],
       ].find(([ready,id])=>ready&&!prefs.seen.includes(String(id)));
       if(item){
         hint.textContent=String(item[2]);hint.hidden=false;

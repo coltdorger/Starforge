@@ -1,3 +1,4 @@
+import {mobileUnit} from '../game/formations';
 import {commandsUnit} from '../game/presidency';
 import {stacks,stackKey} from '../game/formations';
 import {UNITS} from '../data/units';
@@ -8,15 +9,16 @@ import {prefs} from './workspace';
 interface Context {
   view:MapView;current():GameState;enabled():boolean;selected():number[];
   select(ids:number[]):void;
-  order(ids:number[],dest:string,e:PointerEvent,drop?:number):void;
-  preview(ids:number[],dest:string|null,e:PointerEvent):void;
+  order(ids:number[],dest:string,e:PointerEvent,drop?:number,direct?:boolean):void;
+  clear():void;
+  preview(ids:number[],dest:string|null,e:PointerEvent,direct?:boolean):void;
   info(type:string):void;
   origin():string|null;
 }
 export function bindDrag(ctx:Context){
   const map=document.getElementById('map')!;
   const box=document.createElement('div');box.id='box';document.body.append(box);
-  let drag:{x:number;y:number;ids:number[];moved:boolean;row?:string;type?:string;tile?:boolean;box:boolean}|undefined;
+  let drag:{x:number;y:number;ids:number[];clickIds?:number[];moved:boolean;pan:boolean;row?:string;type?:string;tile?:boolean;box:boolean}|undefined;
   let last='',time=0;
   const idAt=(el:Element|null)=>Number(el?.closest<HTMLElement>('[data-stack]')?.dataset.stack);
   function over(e:PointerEvent){
@@ -30,10 +32,12 @@ export function bindDrag(ctx:Context){
       if(!el)return [];
       const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
       if(!map.contains(document.elementFromPoint(x,y)))return [];
-      return [{x,y,group:g.filter(u=>commandsUnit(s,u)&&UNITS[u.type].domain!=='static')}];
+      return [{x,y,group:g.filter(u=>commandsUnit(s,u)&&mobileUnit(u))}];
     });
   }
-  function end(){drag=undefined;box.hidden=true;document.body.classList.remove('dragging')}
+  function end(){
+    if(drag)ctx.clear();
+    drag=undefined;box.hidden=true;document.body.classList.remove('dragging')}
   end();
   map.addEventListener('contextmenu',e=>{
     if(ctx.enabled()&&ctx.selected().length){e.preventDefault();e.stopImmediatePropagation()}
@@ -52,12 +56,17 @@ export function bindDrag(ctx:Context){
     }
     if(e.button!==0||e.altKey)return;
     const id=idAt(el)||ctx.view.unitAt(e);
-    const unit=s.units.find(u=>commandsUnit(s,u)&&(row?u.node===ctx.origin()&&u.type===row:u.id===id));
+    const unit=s.units.find(u=>mobileUnit(u)&&commandsUnit(s,u)&&(row?u.node===ctx.origin()&&u.type===row:u.id===id));
     // Labels can start a selection rectangle too. A stationary click still selects the territory.
-    const group=unit?s.units.filter(u=>stackKey(s,u)===stackKey(s,unit)&&UNITS[u.type].domain!=='static'):[];
+    const group=unit?s.units.filter(u=>stackKey(s,u)===stackKey(s,unit)&&mobileUnit(u)):[];
     const ids=tile?s.units.filter(u=>u.type===tile&&selected.includes(u.id)).map(u=>u.id):
       row&&unit?[unit.id]:group.map(u=>u.id);
-    drag={x:e.clientX,y:e.clientY,ids,row,type:tile??unit?.type,tile:!!tile,moved:false,box:!unit&&!tile};
+    const pan=!unit&&!tile&&!e.shiftKey;
+    // Dragging a selected counter respects an existing split or multi-selection.
+    const takeSelection=!tile&&!row&&ids.some(id=>selected.includes(id));
+    drag={x:e.clientX,y:e.clientY,ids:takeSelection?selected:ids,row,type:tile??unit?.type,
+      tile:!!tile,moved:false,box:!unit&&!tile&&!pan,pan};
+    if(takeSelection)drag.clickIds=ids;
     e.preventDefault();e.stopPropagation();document.body.setPointerCapture(e.pointerId);
   },true);
   window.addEventListener('pointermove',e=>{
@@ -65,36 +74,46 @@ export function bindDrag(ctx:Context){
     if(!drag){ctx.preview(ctx.selected(),over(e),e);return}
     const d=drag;
     if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<5&&!d.moved)return;
+    if(d.pan){
+      d.moved=true;
+      ctx.view.panPixels(d.x,d.y,e.clientX,e.clientY);
+      d.x=e.clientX;d.y=e.clientY;
+      ctx.preview([],null,e);
+      document.body.classList.add('dragging');
+      return;
+    }
     if(!prefs.drag&&!d.box)return;
+    document.body.classList.add('dragging');
     d.moved=true;
     if(d.box){
       box.hidden=false;
       Object.assign(box.style,{left:Math.min(d.x,e.clientX)+'px',top:Math.min(d.y,e.clientY)+'px',
         width:Math.abs(d.x-e.clientX)+'px',height:Math.abs(d.y-e.clientY)+'px'});
-    }else ctx.preview(d.ids,over(e),e);
+    }else ctx.preview(d.ids,over(e),e,true);
   },true);
   window.addEventListener('pointerup',e=>{
     if(!drag)return;
     const d=drag;end();e.stopPropagation();
     if(!ctx.enabled())return;
     const selected=ctx.selected();
+    if(d.pan&&d.moved)return;
     if(d.moved&&!d.box){
       const dest=over(e);
-      if(dest)ctx.order(d.ids,dest,e,idAt(document.elementFromPoint(e.clientX,e.clientY)));
+      if(dest)ctx.order(d.ids,dest,e,idAt(document.elementFromPoint(e.clientX,e.clientY)),true);
     }else if(d.row)ctx.info(d.row);
-    else if(d.box&&!d.moved){
+    else if(d.pan||d.box&&!d.moved){
       const node=over(e);
       if(node&&!prefs.drag&&selected.length)ctx.order(selected,node,e);
       else ctx.view.choose(node);
     }else{
-      let ids=d.ids;
+      let ids=d.clickIds??d.ids;
       if(d.box)ids=visible().filter(({x,y})=>(x-d.x)*(x-e.clientX)<=0&&(y-d.y)*(y-e.clientY)<=0).flatMap(g=>g.group.map(u=>u.id));
       if(d.tile){
         document.querySelector<HTMLButtonElement>('[data-pick="'+d.type+'"]')?.dispatchEvent(new MouseEvent('click',{shiftKey:e.shiftKey}));return;
       }
       if(!d.box&&d.type===last&&performance.now()-time<350)ids=visible().flatMap(g=>g.group.filter(u=>u.type===d.type).map(u=>u.id));
       time=performance.now();last=d.type??'';
-      ctx.select(e.shiftKey?[...selected.filter(id=>!ids.includes(id)),...ids.filter(id=>!selected.includes(id))]:ids);
+      ctx.select(e.shiftKey&&!d.box?[...selected.filter(id=>!ids.includes(id)),...ids.filter(id=>!selected.includes(id))]:ids);
     }
     ctx.preview([],null,e);
   },true);

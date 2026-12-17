@@ -18,14 +18,14 @@ export function breakdown(s:GameState,key:Meter){
 export function ministryHtml(s:GameState){
   const p=s.press;
   return `<h1>Ministry of Information</h1>
-    <p>Credibility <meter min="0" max="100" value="${p.cred}"></meter> ${p.cred} / ${ceiling(s)} · ${s.resources.credits.toFixed()} credits</p>
+    <p>Credibility <meter min="0" max="100" value="${p.cred}"></meter> ${p.cred} / ${ceiling(s)} · ${s.resources.credits.toFixed()} dollars</p>
     <p>Honesty restores ${s.doctrines.free_press_charter?2:1} daily. Each hidden report has a ${Math.round(leakRisk(s)*100)}% daily leak risk. Benefits scale with credibility.</p>
-    <h3>Daily funding</h3><div class="actions">${funding.map(([level,cost,gain],i)=>`<button data-a="fund" data-v="${i}" ${p.funding===i?'disabled':''}>${level} · ${cost} cr · +${(gain*p.cred/100).toFixed(2)}</button>`).join('')}</div>
+    <h3>Daily funding</h3><div class="actions">${funding.map(([level,cost,gain],i)=>`<button data-a="fund" data-v="${i}" ${p.funding===i?'disabled':''}>${level} · $${cost} · +${(gain*p.cred/100).toFixed(2)}</button>`).join('')}</div>
     <h3>Campaigns · ${p.active.length} of 2</h3>
     <p>7 days, 9 with a broadcast station. Pay daily in advance. Rest each campaign for 3 days to avoid a cumulative 35% reduction. ${s.presidency?'Partner effects at 35% except outreach.':''}</p>
     ${Object.entries(campaigns).filter(([id])=>s.presidency||id!=='allies').map(([id,c])=>{
       const a=p.active.find(x=>x.id===id),tired=p.fatigue[id]?.until>s.hour;
-      return `<div class="row"><span class="grow"><b>${c.name}</b> · ${price(s,id)} cr/day<br><small>${c.effect}</small>
+      return `<div class="row"><span class="grow"><b>${c.name}</b> · $${price(s,id)}/day<br><small>${c.effect}</small>
       ${a?'<br>'+ (a.end-s.hour)+'h left · '+Math.round(power(s,id)*100)+'% effective':tired?' · Fatigued':''}</span>
       <button data-a="${a?'stop-campaign':'campaign'}" data-v="${id}" ${!a&&p.active.length>=2?'disabled':''}>${a?'Stop':'Start'}</button></div>`;
     }).join('')}

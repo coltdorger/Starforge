@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { UNITS, UNIT_LIST } from '../data/units';
+import { UNITS } from '../data/units';
 
 export const MODEL_SIZE = 1.5;
 const FINAL_DIR = 'models/final/';
@@ -156,14 +156,14 @@ function normalize(obj: THREE.Object3D, clearance: number, clips:THREE.Animation
 export async function loadFinalModels(): Promise<string[]> {
   const loader = new GLTFLoader();
   const found: string[] = [];
-  await Promise.all(UNIT_LIST.map(async (u) => {
+  await Promise.all(Object.values(UNITS).map(async (u) => {
     const url = `${FINAL_DIR}${u.id}.glb`;
     try {
       const head = await fetch(url, { method: 'HEAD' });
       const type = head.headers.get('content-type') ?? '';
       if (!head.ok || type.includes('text/html')) return;
       const gltf = await loader.loadAsync(url);
-      const model=normalize(gltf.scene, u.domain === 'air' ? .48 : u.id === 'skimmer' ? .09 : 0, gltf.animations);
+      const model=normalize(gltf.scene, u.domain === 'air' || u.domain === 'missile' ? .48 : u.id === 'skimmer' ? .09 : 0, gltf.animations);
       finals.set(u.id,model);
       cache.delete(u.id);
       found.push(u.id);

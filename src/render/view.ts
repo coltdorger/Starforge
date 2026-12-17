@@ -1,3 +1,5 @@
+import {legSpeed} from '../game/engine';
+import {mobileUnit} from '../game/formations';
 // Top-down 3D view of the Earth map. Reads GameState and draws it; never changes it.
 
 import * as THREE from 'three';
@@ -25,6 +27,7 @@ function symbol(type:string,foe:boolean){
   const frame=foe?'M16 1L31 12 16 23 1 12Z':'M2 4H30V20H2Z';
   const icon=d.range?'M13 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0':
     d.domain==='sea'?'M8 11H24L20 16H12ZM16 7V11':
+    d.domain==='missile'?'M12 17L14 13L13 10L20 7L18 14L15 15ZM11 18L14 15':
     d.domain==='air'?'M8 14L16 8L24 14M16 8V17':
     d.class==='armor'?'M12 9H20A3 3 0 0 1 20 15H12A3 3 0 0 1 12 9':
     d.domain==='static'?'M10 15L16 8L22 15Z':'M9 8L23 16M9 16L23 8';
@@ -286,6 +289,22 @@ export class MapView {
   }
 
   isOverview(){return this.controls.getDistance()>=190}
+
+  panPixels(x:number,y:number,toX:number,toY:number){
+    const ray=new THREE.Raycaster();
+    const plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+    const ground=(x:number,y:number)=>{
+      ray.setFromCamera(new THREE.Vector2(2*x/this.host.clientWidth-1,1-2*y/this.host.clientHeight),this.camera);
+      return ray.ray.intersectPlane(plane,new THREE.Vector3());
+    };
+    const a=ground(x,y),b=ground(toX,toY);
+    if(!a||!b)return;
+    const delta=a.sub(b);
+    this.controls.target.add(delta);
+    this.camera.position.add(delta);
+    this.camera.updateMatrixWorld();
+    this.dirty=true;
+  }
 
   pan(x:number,z:number,fraction:number){
     const delta=new THREE.Vector3(x,0,z).normalize().multiplyScalar(this.controls.getDistance()*fraction);
@@ -557,7 +576,7 @@ export class MapView {
     for(const group of stacks(s)){
       const first=group[0], node=first.node, next=first.move?.path[0];
       const owned=commandsUnit(s,first);
-      const mobile=group.filter(u=>UNITS[u.type].domain!=='static');
+      const mobile=group.filter(u=>mobileUnit(u));
       const aircraft=group.find(u=>u.mission);
       const lead=aircraft || (mobile.length?mobile:group).reduce((a,b)=>UNITS[a.type].hp>=UNITS[b.type].hp?a:b);
       const side=first.faction==='human'?1:-1;
@@ -578,7 +597,9 @@ export class MapView {
       if(!next&&!first.position)p.x+=side*(NODES[node].kind==='mega'?4.35:3.55);
       p.z+=index*2.6;
       p.y=.32;
-      const model=getModel(lead.type);
+      const lift=first.move?.lift;
+      const sailing=lift==='sea'&&(NODES[node].kind==='sea'||next&&NODES[next].kind==='sea');
+      const model=getModel(lift==='air'?'airlift':sailing?'transport':lead.type);
       model.scale.setScalar(1.88);
       model.position.copy(p);
       model.rotation.y=next?Math.atan2(NODES[next].lon-NODES[node].lon,NODES[node].lat-NODES[next].lat):side*2.36;
@@ -619,7 +640,7 @@ export class MapView {
       }else if(next&&first.move){
         const m=first.move,{a,b}=surfaceLeg(first),base=moveFraction(first);
         const dx=((b.lon-a.lon+540)%360)-180,dz=a.lat-b.lat;
-        const rate=m.speed*(m.rough&&s.nodes[node].owner==='human'&&s.nodes[next].owner==='human'&&!s.battles.includes(node)?1.8:1);
+        const rate=legSpeed(s,first);
         const step=first.wait||first.march==='advance'&&s.battles.includes(node)?0:moveFraction({...first,move:{...m,progress:m.progress+rate}})-base;
         model.rotation.y=Math.atan2(dx,dz);
         const hour=s.hour;
@@ -631,7 +652,7 @@ export class MapView {
           const parked=(id:string)=>side*(NODES[id].kind==='mega'?4.35:3.55);
           const depart=first.position?0:parked(node)*Math.max(0,1-5*f);
           const arrive=m.path.length===1&&!m.aim?parked(next)*Math.max(0,5*f-4):0;
-          model.position.set(x+depart+arrive,.32,z+index*2.6);
+          model.position.set(x+depart+arrive,m.lift==='air'?.32+3*Math.sin(Math.PI*f):.32,z+index*2.6);
           near.position.set(model.position.x,1.3,z+index*2.6-2);far.position.set(x,1,z+index*2.6);
         });
       }else{

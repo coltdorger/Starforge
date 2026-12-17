@@ -1,6 +1,6 @@
 import { NODES, NODE_LIST } from '../data/map';
 import { UNITS } from '../data/units';
-import { airBlock, base, missile, recall, SERVICE, serviceRate } from '../game/air';
+import { launcher,airBlock, base, missile, recall, SERVICE, serviceRate } from '../game/air';
 import { elvenStage, orderMove } from '../game/engine';
 import { CRUISE_DAMAGE, forecast, canTarget, interception, nuclearCapable, nuclearCost, orderStrike, present, targets } from '../game/strikes';
 import type { GameState, Target, Unit } from '../game/types';
@@ -10,8 +10,13 @@ export function airRow(s:GameState,u:Unit){
   const d=UNITS[u.type],order=u.mission?.order;
   const button=(mode:string,title:string,disabled=false)=>
     `<button data-a="air" data-v="${mode}/${u.id}" ${disabled?'disabled':''}>${title}</button>`;
+  if(launcher(u)){
+    const wait=Math.max(0,(u.reloadUntil??0)-s.hour);
+    return '<div class="row"><small class="grow">'+(wait?'Reloading · '+wait+'h':'Cruise ready · 4,000 km')+'</small>'+
+      button('attack','Launch missile',!!wait||!!u.move)+'</div>';
+  }
   if(missile(u))return `<div class="row"><small class="grow">${order?'Striking':'Ready'} · ${missile(u)} km</small>
-    ${button(u.type==='nuclear_missile'?'nuclear':'attack','Attack',!!order)}</div>`;
+    ${button(u.type==='nuclear_missile'?'nuclear':'attack',u.type==='nuclear_missile'?'Review strike':'Target',!!order)}</div>`;
   const left=Math.ceil((1-u.fuel!/d.flightRangeKm!)*SERVICE/serviceRate(s,u)-1e-8);
   const status=order==='return'?'Returning':order==='station'?'On station':order==='strike'?'Striking':
     order?'Outbound':left>0?'Refuelling · '+left+'h':'Parked';
@@ -46,7 +51,10 @@ export class AirSelection {
     const [mode,key]=value.split('/');
     const id=Number(key),picked=this.ui.selectedIds(s);
     const ids=mode!=='nuclear'&&picked.includes(id)?picked:[id];
-    const force=s.units.filter(u=>ids.includes(u.id)&&UNITS[u.type].domain==='air');
+    const source=s.units.find(u=>u.id===id);
+    if(!source)return;
+    const force=missile(source)||launcher(source)?[source]:s.units.filter(u=>ids.includes(u.id)&&UNITS[u.type].domain==='air');
+    if(!force.length)return;
     if(mode==='recall'){
       const error=recall(s,force.map(u=>u.id));
       if(!error)this.depart(force);
@@ -87,7 +95,7 @@ export class AirSelection {
     const title=NODES[id].name;
     const probability=interception(s,id,elvenStage(s));
     const chance=Math.round(probability*100);
-    const missileDamage=this.force.filter(missile).length*CRUISE_DAMAGE;
+    const missileDamage=this.force.filter(u=>missile(u)||launcher(u)).length*CRUISE_DAMAGE;
     const expected=(damage:number)=>Math.max(0,damage-probability*missileDamage).toFixed(1);
     const rows=this.mode==='nuclear'?
       '<button data-a="target" data-v="nuclear">Whole territory · Review consequences</button>':
@@ -95,7 +103,7 @@ export class AirSelection {
       ${r.name} ×${r.count} · ${Math.ceil(r.hp)} HP · ${expected(r.damage)} expected damage</button>`).join('');
     this.ui.showModal(`<h2>Attack · ${title}</h2>
       <p>${this.mode==='nuclear'?'Area effect applies to both sides.':'One target per strike. HP shows the weakest member. Damage includes interception risk. Excess damage is lost.'}</p>
-      ${this.force.some(missile)?'<p>Interception chance per missile · '+chance+'% before impact</p>':''}
+      ${this.force.some(u=>missile(u)||launcher(u))?'<p>Interception chance per missile · '+chance+'% before impact</p>':''}
       <div class="flight-targets">${rows}</div><button data-a="abort">Cancel</button>`);
   }
 

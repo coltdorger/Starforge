@@ -1,3 +1,4 @@
+import {mobileUnit} from '../game/formations';
 // DOM interface: top bar, territory panel, research and event panel, and modals.
 // It reads GameState and reports clicks through the handlers; it never changes state itself.
 
@@ -41,6 +42,7 @@ export interface UIState {
 }
 
 export interface Handlers {
+  strategy(action:string,value:string):void;
   air(a:string,v:string):void;
   speed(v: number): void;
   save(): void;
@@ -89,7 +91,7 @@ function duration(hours: number): string {
 
 function costText(d: UnitDef,s:GameState): string {
   const c = {...d.cost,manpower:manpower(s,d.cost.manpower)};
-  return [`${c.credits}c`, c.manpower && `${c.manpower} mp`, c.materials && `${c.materials} mat`, c.energy && `${c.energy} en`].filter(Boolean).join(' · ');
+  return [`$${c.credits}`, c.manpower && `${c.manpower} mp`, c.materials && `${c.materials} mat`, c.energy && `${c.energy} en`].filter(Boolean).join(' · ');
 }
 
 export class UI {
@@ -122,6 +124,7 @@ export class UI {
     const u = this.ui;
     switch (a) {
       case 'air':case 'target':case 'launch':case 'abort':this.h.air(a,v);break;
+      case 'city-priority':case 'commander':case 'print':case 'briefing':this.h.strategy(a,v);break;
       case 'speed': this.h.speed(Number(v)); break;
       case 'save': this.h.save(); break;
       case 'new': this.h.newGame(); break;
@@ -218,7 +221,7 @@ export class UI {
     this.right.dataset.tab=this.ui.tab;
     if(s.phase==='won'||s.phase==='lost'){
       for(const button of document.querySelectorAll<HTMLButtonElement>('button[data-a]')){
-        if(['air','summit','offer','auto-fort','exclude-fort','policy','priority','speed','build','strike','cancel','adopt','research','project','fort','order','halt','split','range','domain','minus','plus','all','none','cancel-doctrine','event'].includes(button.dataset.a!))button.disabled=true;
+        if(['commander','print','city-priority','air','summit','offer','auto-fort','exclude-fort','policy','priority','speed','build','strike','cancel','adopt','research','project','fort','order','halt','split','range','domain','minus','plus','all','none','cancel-doctrine','event'].includes(button.dataset.a!))button.disabled=true;
       }
     }
     this.right.querySelector('[data-a=expand]')?.setAttribute('aria-expanded',String(document.body.classList.contains('expanded')));
@@ -243,14 +246,14 @@ export class UI {
     const inc = incomePerDay(s), r = s.resources;
     const res = (name: string, have: number, per: number) =>
       `<span class="res"><label>${name}</label> <b>${fmt(have)}</b> <small class="${per < 0 ? 'neg' : ''}">${per >= 0 ? '+' : ''}${Math.round(per)}/d</small></span>`;
-    const speeds = [0, 1, 2, 5, 10, ...(s.phase==='prep'?[24]:[])].map((v) =>
+    const speeds = [0, 1, 2, 5, 10, ...(s.phase==='prep'||s.commander?[24]:[])].map((v) =>
       `<button data-a="speed" data-v="${v}" class="${this.ui.speed === v ? 'on' : ''}">${v === 0 ? 'Pause' : v + 'x'}</button>`).join('');
     let status: string;
     if (s.phase === 'prep') status = `<span class="status prep">${s.presidency?contactStage(s).title:'Elven fleet'} · ${duration(s.invasionHour - s.hour)}</span>`;
     else status = `<span class="status invasion">Elven: ${esc(STAGE_NAMES[elvenStage(s)])} · Mega cities held ${megaCount(s, 'human')}/${MEGA_CITIES.length}</span>`;
     if(s.phase==='won'||s.phase==='lost')status=`<span class="status">${s.phase==='won'?'Earth is retaken':'Earth has fallen'} · Map review</span>`;
     return `<div class="economy"><span class="brand"><i class="emblem"></i>STARFORGE</span>
-      ${res('Credits', r.credits, inc.credits)}${res('Manpower', r.manpower, inc.manpower)}
+      ${res('Dollars', r.credits, inc.credits)}${res('Manpower', r.manpower, inc.manpower)}
       ${res('Materials', r.materials, inc.materials)}${res('Energy', r.energy, inc.energy)}
       <span class="res"><label>Research</label> <b>${Math.round(inc.research)}</b><small>/d</small></span>
       ${this.meter('Morale', s.morale, moraleLabel(s.morale)+trend(s,'morale'))}${this.meter('Unity', s.unity, unityLabel(s.unity)+trend(s,'unity'))}
@@ -273,7 +276,7 @@ export class UI {
   selectedIds(s: GameState): number[] {
     if (!this.ui.node) return [];
     const mine = unitsIn(s, this.ui.node, 'human').filter(u=>commandsUnit(s,u));
-    if (this.ui.picks['*']) return mine.filter((u) => UNITS[u.type].domain !== 'static').map((u) => u.id);
+    if (this.ui.picks['*']) return mine.filter((u) => mobileUnit(u)).map((u) => u.id);
     const ids: number[] = [];
     for (const [type, n] of Object.entries(this.ui.picks)) {
       if(type.startsWith('@')){
@@ -318,7 +321,7 @@ export class UI {
     return `<h1>Home front</h1><button data-a="ministry">Ministry of Information</button>
       <h3>Morale · ${Math.round(s.morale)}% · ${moraleLabel(s.morale)}</h3>
       ${breakdown(s,'morale')}
-      <p>Combat ${delta(moraleCombat(s))}　·　Credits and manpower ${delta(moraleEconomy(s))}</p>
+      <p>Combat ${delta(moraleCombat(s))}　·　Dollars and manpower ${delta(moraleEconomy(s))}</p>
       <p>Current target ${Math.round(moraleTarget(s))}%. Hold mega cities and liberate occupied territories to raise it. Strikes can begin below 25%. ${pledged(s)?'The pledge prevents capitulation.':'Zero morale ends the war.'}</p>
       <h3>Unity · ${Math.round(s.unity)}% · ${unityLabel(s.unity)}</h3>
       ${breakdown(s,'unity')}
@@ -336,7 +339,7 @@ export class UI {
         <h3>Mission</h3>
         <p>Hold the six mega cities. Destroy every Spire and Elven unit. The longer the war lasts, the better the Elven get at fighting you.</p>
         <h3>Map controls</h3>
-        <p>Select a stack or drag a box. Right-click to order. Middle-drag to pan and scroll to zoom.</p>
+        <p>Drag a counter to move. Drag empty ground to pan. Shift-drag to select a group. Scroll to zoom.</p>
         <button data-a="settings">Controls &amp; settings</button>`;
     }
     const n = NODES[id], ns = s.nodes[id], terrain = TERRAIN[n.terrain];
@@ -372,12 +375,12 @@ export class UI {
       if (ns.owner === 'human' && governs(s,id)) {
         const y = ns.fallout?{credits:0,manpower:0,materials:0,energy:0,research:0}:nodeYield(n);
         if(ns.recovery)for(const key of Object.keys(y) as (keyof typeof y)[])y[key]/=2;
-        html += `<p class="dim">Base / day　${y.credits}c · ${+y.manpower.toFixed(2)} mp · ${+y.materials.toFixed(2)} mat · ${+y.energy.toFixed(2)} en · ${y.research+(!ns.fallout&&ns.facilities?.includes('lab')?(ns.recovery?3:6):0)} res</p>`;
+        html += `<p class="dim">Base / day　$${y.credits} · ${+y.manpower.toFixed(2)} mp · ${+y.materials.toFixed(2)} mat · ${+y.energy.toFixed(2)} en · ${y.research+(!ns.fallout&&ns.facilities?.includes('lab')?(ns.recovery?3:6):0)} res</p>`;
         const block = fortBlock(s, id);
         const fc = fortCost(s);
         const building = ns.fortHours > 0 ? ` (building, ${ns.fortHours}h)` : '';
         html += `<div class="row"><span class="grow">Fortification ${ns.fort}/${fortCap(s, id)}${building}</span>
-          <button data-a="fort" ${block ? 'disabled' : ''} title="${esc(block ?? '')}">${ns.autoFort?'Take over':'Fortify '+fc.credits+'c · '+fc.materials+' mat'}</button></div>`;
+          <button data-a="fort" ${block ? 'disabled' : ''} title="${esc(block ?? '')}">${ns.autoFort?'Take over':'Fortify $'+fc.credits+' · '+fc.materials+' mat'}</button></div>`;
         html+=`<div class="row"><small class="grow">${fortStatus(s,id)}</small>
           <button data-a="exclude-fort">${ns.excludeFort?'Include':'Exclude'} auto fort</button></div>`;
         if (block && !building)html+=`<small class="dim">${esc(block)}</small>`;
@@ -387,14 +390,14 @@ export class UI {
           if(this.buildings)for(const [key,f] of Object.entries(facilities)){
             if(key==='dock'&&!n.coastal)continue;
             const reason=projectBlock(s,id,key),done=ns.facilities?.includes(key);
-            html+=`<div class="tech ${done?'done':''}"><div class="row"><b class="grow">${f.name}</b>${done?'✓ Built':`<button data-a="project" data-v="${key}" ${reason?'disabled':''}>${f.credits}c · ${f.materials} mat</button>`}</div>
+            html+=`<div class="tech ${done?'done':''}"><div class="row"><b class="grow">${f.name}</b>${done?'✓ Built':`<button data-a="project" data-v="${key}" ${reason?'disabled':''}>$${f.credits} · ${f.materials} mat</button>`}</div>
               <small>${done?'':duration(f.hours)+' · '}${f.effect}</small>${reason&&!done?`<small class="warn">${reason}</small>`:''}</div>`;
           }
         }
       }
     }
 
-    const locals=unitsIn(s,id,'human');
+    const locals=unitsIn(s,id,'human').filter(u=>!u.projectile);
     const mine = locals.filter(u=>commandsUnit(s,u)), foes = unitsIn(s, id, 'elven');
     const count = (list: typeof mine) => {
       const m = new Map<string, { n: number; hp: number; moving: number }>();
@@ -422,7 +425,7 @@ export class UI {
     }
     if (!mine.length) html += `<p class="dim">None here.</p>`;
     else {
-      const mobile=mine.filter(u=>UNITS[u.type].domain!=='static');
+      const mobile=mine.filter(u=>mobileUnit(u));
       const group=pickedUnits.length?pickedUnits:mobile;
       if(group.length){
         const envelope=reach(s,pickedUnits);
@@ -441,7 +444,8 @@ export class UI {
       const all = !!this.ui.picks['*'];
       const domains=['land','air','sea'].filter(d=>mine.some(u=>UNITS[u.type].domain===d));
       if(domains.length>1)html+=`<div class="policies">${domains.map(d=>`<button data-a="domain" data-v="${d}">Select ${d} · ${mine.filter(u=>UNITS[u.type].domain===d).length}</button>`).join('')}</div>`;
-      for (const [type, e] of count(mine)) {
+      const missiles=mine.filter(u=>missile(u)&&!u.projectile);
+      for (const [type, e] of count(mine.filter(u=>!missile(u)))) {
         const d = UNITS[type];
         const fixed = d.domain === 'static';
         const picked = fixed ? 0 : all ? e.n : pickedUnits.filter(u=>u.type===type).length;
@@ -449,15 +453,19 @@ export class UI {
           <small class="health" style="--hp:${pct(e.hp / e.n)}">${pct(e.hp / e.n)}${e.moving ? ' · moving' : ''}</small>
           ${fixed ? '<small>fixed</small>' : `<button aria-label="Remove ${d.name} from selection" data-a="minus" data-v="${type}" ${all || !picked ? 'disabled' : ''}>−</button>
           <span class="num">${picked}</span><button aria-label="Select ${d.name}" data-a="plus" data-v="${type}" ${all || picked >= e.n ? 'disabled' : ''}>+</button>`}</div>`;
-        if(d.domain==='air')for(const u of mine.filter(u=>u.type===type))html+=airRow(s,u);
+        if(d.domain==='air'||d.id==='destroyer')for(const u of mine.filter(u=>u.type===type))html+=airRow(s,u);
       }
-      html += `<div class="row"><button data-a="all" class="${all ? 'on' : ''}">All</button><button data-a="none">None</button>
+      if(mobile.length)html += `<div class="row"><button data-a="all" class="${all ? 'on' : ''}">All</button><button data-a="none">None</button>
         <small>Drag or right-click to move</small></div>`;
       if(selected&&!pickedUnits.some(u=>missile(u)||u.mission)) {
         const routes = this.availableRoutes(s);
         html += routes.size ? `<div class="orders"><button data-a="routes">All destinations (${routes.size})</button>
           ${n.neighbors.filter(nb=>routes.has(nb)).map(nb=>`<button data-a="order" data-v="${nb}">${NODES[nb].name}</button>`).join(' ')}</div>`
-          : '<p class="warn">No routes available. Try a smaller group or add transports.</p>';
+          : '<p class="warn">No shared route. Drag the map counter to move compatible units, or select one branch above.</p>';
+      }
+      if(missiles.length){
+        html+='<h3>Missiles <small>'+missiles.length+' total</small></h3>';
+        for(const u of missiles)html+='<button class="link" data-a="info" data-v="'+u.type+'">'+UNITS[u.type].name+' #'+u.id+'</button>'+airRow(s,u);
       }
     }
     if (foes.length) {
@@ -474,9 +482,9 @@ export class UI {
         html += `<div class="row"><span class="grow">${UNITS[q.type].name}${q.auto?' · Auto':''}</span><small>${i === 0 ? duration(Math.ceil(q.remaining / factoryRate(s,id,q.type) / (1+getMods(s).buildSpeed) / (n.kind === 'mega' ? 2 : 1))) : 'queued'}</small>
           <button aria-label="Cancel ${UNITS[q.type].name}" data-a="cancel" data-v="${i}">✕</button></div>`;
       });
-      const group = (d: UnitDef) => d.id.endsWith('_missile') ? 'Strategic'
+      const group = (d: UnitDef) => d.domain==='missile' ? 'Missiles'
         : d.domain === 'air' ? 'Air' : d.domain === 'sea' ? 'Sea' : 'Land';
-      const categories = ['All', 'Land', 'Air', ...(n.coastal ? ['Sea'] : []), 'Strategic'];
+      const categories = ['All', 'Land', 'Air', ...(n.coastal ? ['Sea'] : []), 'Missiles'];
       const selected = categories.includes(this.category) ? this.category : 'All';
       html += `<div class="categories" role="group" aria-label="Production filter">${categories.map(c =>
         `<button data-a="category" data-v="${c}" aria-pressed="${selected === c}" class="${selected === c ? 'on' : ''}">${c}</button>`).join('')}</div>`;
@@ -630,7 +638,7 @@ export class UI {
     const d = UNITS[type];
     const a = d.attack;
     const rows: [string, string][] = [
-      ['Class', d.class], ['Health', String(d.hp)], ['Armor', pct(d.armor)],
+      ['Class', d.domain==='missile'?'missile':d.class], ['Health', String(d.hp)], ['Armor', pct(d.armor)],
       ['Attack vs infantry', String(a.infantry)], ['Attack vs armor', String(a.armor)],
       ['Attack vs air', String(a.air) + (d.adaptAir ? ` (${d.adaptAir} once adapted)` : '')],
       ['Attack vs ships', String(a.ship)], ['Attack vs structures', String(a.structure)],
@@ -643,7 +651,7 @@ export class UI {
     if (d.cargo) rows.push(['Cargo', `${d.cargo} land units`]);
     if (d.landingDefense) rows.push(['Landing defense', `${pct(d.landingDefense)} shot down`]);
     if (d.faction === 'human') {
-      rows.push(['Cost', costText(d,s)], ['Build time', `${d.buildHours}h`], ['Upkeep', `${+(d.upkeep*strain(s)).toFixed(2)}c per day`]);
+      rows.push(['Cost', costText(d,s)], ['Build time', `${d.buildHours}h`], ['Upkeep', `$${+(d.upkeep*strain(s)).toFixed(2)} per day`]);
       if (d.requires) rows.push(['Unlocked by', TECHS[d.requires].name]);
       if (d.upgradesTo) rows.push(['Upgrade path', d.upgradesTo.map((u) => UNITS[u].name).join(', ')]);
     } else if(['thorn_guard','sun_weaver','shard_engine'].includes(d.id)){
