@@ -51,6 +51,26 @@ try{
  }
  await snap('main');
  if(!before){
+   const position=()=>page.evaluate(()=>test.view.controls.target.toArray());
+   const start=await position();
+   await page.keyboard.down('ArrowRight');
+   await page.keyboard.down('ArrowUp');
+   const tap=await position();
+   await page.waitForTimeout(300);
+   await page.keyboard.up('ArrowRight');
+   await page.keyboard.up('ArrowUp');
+   const end=await position();
+   assert(end[0]>tap[0]&&tap[0]>start[0]&&end[2]<tap[2]&&tap[2]<start[2]);
+   await page.waitForTimeout(150);
+   assert.deepEqual(await position(),end);
+   await page.keyboard.press('ArrowLeft');
+   await page.keyboard.press('ArrowDown');
+   const reverse=await position();
+   assert(reverse[0]<end[0]&&reverse[2]>end[2]);
+   await page.focus('#jump');
+   await page.keyboard.press('ArrowUp');
+   assert.deepEqual(await position(),reverse);
+   await page.locator('#jump').blur();
    await page.keyboard.press('z');
    assert(await page.locator('#access-keys kbd').count()>0);
    await page.keyboard.press('Escape');

@@ -1,5 +1,5 @@
 import {command} from './ui/command';
-import {prefs,workspace,bind} from './ui/workspace';
+import {prefs,workspace,bind,isHeld} from './ui/workspace';
 import {ministryHtml,decisionHtml} from './ui/ministry';
 import {report as reportStory,startCampaign,stopCampaign} from './game/ministry';
 import { issueRelease, releases, type Release } from './game/contact';
@@ -224,6 +224,11 @@ document.getElementById('closer')!.onclick=()=>view.zoom(.7);
 document.getElementById('farther')!.onclick=()=>view.zoom(1.43);
 const layout=workspace(ui,uiState,()=>{dirty=true});
 bind('Pause','SPACE',()=>{uiState.speed=uiState.speed?0:1;dirty=true});
+const panKeys=[
+  ['Pan left','ARROWLEFT',-1,0],['Pan right','ARROWRIGHT',1,0],
+  ['Pan up','ARROWUP',0,-1],['Pan down','ARROWDOWN',0,1]
+] as const;
+for(const [name,key,x,y] of panKeys)bind(name,key,()=>view.pan(x,y,.02));
 bind('World','HOME',()=>view.focus(null));
 bind('Zoom in','=',()=>view.zoom(.75));
 bind('Zoom out','-',()=>view.zoom(1.33));
@@ -348,6 +353,11 @@ function frame(now: number): void {
     ui.render(state);layout(state);commands.render();
     dirty = false;
     lastDraw = now;
+  }
+  if(!ui.modalOpen){
+    let dx=0,dz=0;
+    for(const [name,,x,z] of panKeys)if(isHeld(name)){dx+=x;dz+=z}
+    if(dx||dz)view.pan(dx,dz,.55*Math.min(dt,.08));
   }
   view.frame(state.hour+Math.min(acc,1));
   if (ui.modalOpen && document.getElementById('preview')) preview?.frame();

@@ -41,7 +41,7 @@ Then open the address it prints (usually http://localhost:5173).
 
 - Open **3D city** to inspect a district. Use **City buildings** to commission projects. Ordinary cities have two slots and mega cities have three. Naval yards require a coast.
 - Click morale or unity to open the Home Front. Check Operations for live battles and select a battle to see losses.
-- Left-click a territory to select it. Middle-drag to pan, scroll to zoom.
+- Left-click a territory to select it. Use the arrow keys or middle-drag to pan. Scroll to zoom.
 - Build units in your cities from the left panel. Start research on the right; the technology
   and military trees each research one project at a time.
 - To move units, choose how many with + or All, then right-click the destination.

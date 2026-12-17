@@ -13,7 +13,7 @@ Settings live in browser storage under starforge.interface.1, separate from the 
 - **Top** shows daily rates and stocks, research, morale, unity, date, campaign countdown, pause, speeds of 1, 2, 5, 10 or 24, Save and New game. The social meters open Home Front details and trend records.
 - **Territory** shows place, terrain, ownership, defense, warning, local output, capture and special conditions. Inspect the district, commission buildings, set fortification participation, queue or cancel production, inspect unit capabilities, choose types and issue orders. Independent commands link to the coalition summit. Selecting a fight brings live battle information to the top of the column.
 - **Command** has Intel, Research, Doctrine, News and Log. Intel includes alerts, force totals, unattended objectives, recruitment policy, automatic defenses, regional priorities and reports. Use research slots concurrently. Inspect dependencies, exclusivity and cancellation in the doctrine tree. Editions, decisions, diplomacy and Ministry choices retain their own detail views.
-- **Map** uses light solid land routes and dashed sea links. Middle-drag pans, the wheel zooms, the minimap jumps and the territory selector searches the atlas. Region names disappear at camera distance 66, ordinary names at 190 except alerts and selection. Nearby models switch to counters at 55. At 190 the overview suppresses local geometry. Occlusion prioritizes the selection, mega cities and alerts. Zoom in to resolve overlapping counters.
+- **Map** uses light solid land routes and dashed sea links. Hold the arrow keys to pan, including diagonally, or tap for a small step. Middle-drag also pans, the wheel zooms, the minimap jumps and the territory selector searches the atlas. Region names disappear at camera distance 66, ordinary names at 190 except alerts and selection. Nearby models switch to counters at 55. At 190 the overview suppresses local geometry. Occlusion prioritizes the selection, mega cities and alerts. Zoom in to resolve overlapping counters.
 - **Dialogs** hold reading, inspection, settings and consequential choices. Map orders stay on the map. The preview gives occupants, route, obstacles, time, date and arrival efficiency. The territory column also provides destinations and a route action without hovering.
 
 ## Selection and orders
@@ -35,6 +35,7 @@ Open Keys or F1 to inspect and change bindings. Press Z to overlay two letters o
 | Default | Action |
 |---|---|
 | [ / ] / T / V | Fold left, right, top or clear view |
+| ← / → / ↑ / ↓ | Pan left, right, up or down |
 | Space / Home / = / - | Pause or resume, world, zoom in, zoom out |
 | Ctrl + 0–9 / 0–9 | Store or recall |
 | I / C / B | Idle, combat, battle list |

@@ -287,6 +287,13 @@ export class MapView {
 
   isOverview(){return this.controls.getDistance()>=190}
 
+  pan(x:number,z:number,fraction:number){
+    const delta=new THREE.Vector3(x,0,z).normalize().multiplyScalar(this.controls.getDistance()*fraction);
+    this.controls.target.add(delta);
+    this.camera.position.add(delta);
+    this.dirty=true;
+  }
+
   zoom(factor:number){
     const at=this.controls.target;
     this.camera.position.sub(at).multiplyScalar(factor).add(at);

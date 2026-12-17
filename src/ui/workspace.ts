@@ -10,6 +10,8 @@ export const prefs={...defaults};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(storage)??'{}'))}catch{}
 function save(){try{localStorage.setItem(storage,JSON.stringify(prefs))}catch{}}
 const bindings=new Map<string,{key:string;run:()=>void}>();
+const held=new Map<string,string>();
+export const isHeld=(name:string)=>held.has(name);
 export function bind(name:string,key:string,run:()=>void){bindings.set(name,{key,run})}
 export const keyFor=(name:string)=>prefs.keys[name]??bindings.get(name)?.key??'';
 const byId=(id:string)=>document.getElementById(id)!;
@@ -145,6 +147,14 @@ export function workspace(ui:UI,u:UIState,refresh:()=>void){
   byId('left').addEventListener('click',e=>{
     if((e.target as Element).closest('[data-a=settings]'))options();
   });
+  // Release by physical key even if modifiers changed while it was held.
+  window.addEventListener('keyup',e=>{
+    for(const [name,code] of held)if(code===(e.code||e.key))held.delete(name);
+  },true);
+  const release=()=>held.clear();
+  window.addEventListener('blur',release);
+  document.addEventListener('visibilitychange',release);
+  document.addEventListener('focusin',release);
   function normalize(e:KeyboardEvent){return (e.ctrlKey?'CTRL+':'')+(e.key===' '?'SPACE':e.key.toUpperCase())}
   document.addEventListener('keydown',e=>{
     if(targets.length){
@@ -165,11 +175,17 @@ export function workspace(ui:UI,u:UIState,refresh:()=>void){
     if(ui.modalOpen||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.metaKey||e.altKey)return;
     const key=normalize(e);
     for(const [name,b] of bindings)if(keyFor(name)===key){
-      e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)b.run();return;
+      e.preventDefault();e.stopImmediatePropagation();
+      if(!e.repeat){
+        held.set(name,e.code||e.key);
+        b.run();
+      }
+      return;
     }
   },true);
   apply();
   return (s:GameState)=>{
+    if(ui.modalOpen)release();
     if(!ui.modalOpen&&prefs.tab!==u.tab){prefs.tab=u.tab;save()}
     for(const side of ['left','right'] as const)byId(side).inert=prefs[side];
     const attention=[s.event?'Decision':'',!s.doctrine?'Doctrine':'',Object.values(s.research).includes(null)?'Research':'',s.news.at(-1)?.id!>u.newsSeen?'News':''].filter(Boolean);
