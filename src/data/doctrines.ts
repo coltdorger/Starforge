@@ -175,7 +175,7 @@ export const DOCTRINE_LIST: DoctrineDef[] = [
   {
     id: 'war_economy', branch: 'Society', name: 'War Economy', days: 8,
     requires: ['total_mobilization'], excludes: [],
-    effect: 'Credits +15%. Materials +20%.',
+    effect: 'Dollars +15%. Materials +20%.',
     desc: 'Car plants build tanks. Shipyards never close.',
     mods: { credits: 0.15, materials: 0.2 }, col: 5, row: 2,
   },
@@ -189,7 +189,7 @@ export const DOCTRINE_LIST: DoctrineDef[] = [
   {
     id: 'war_bonds', branch: 'Society', name: 'War Bonds Drive', days: 8,
     requires: ['free_press_charter'], excludes: [],
-    effect: 'Credits +20%. Morale +3.',
+    effect: 'Dollars +20%. Morale +3.',
     desc: 'A public that believes in the war will pay for it.',
     mods: { credits: 0.2 }, morale: 3, col: 6, row: 2,
   },

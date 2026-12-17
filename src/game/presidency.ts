@@ -33,7 +33,7 @@ export const startingTech=['industrial_surge','fortifications_1','early_warning'
   'mil_infantry','mil_armored','mil_artillery','mil_aa','mil_fighter','mil_naval','mil_special_forces',
   'mil_tank','mil_rocket_artillery','mil_helicopter','mil_cruiser'];
 
-const core='infantry tank fighter mechanized destroyer artillery tank helicopter infantry airlift marines transport fighter armored_vehicle supply_truck submarine'.split(' ');
+const core='infantry tank fighter mechanized destroyer artillery tank helicopter infantry fighter marines marines fighter armored_vehicle supply_truck submarine'.split(' ');
 const advanced='tank stealth_fighter carrier awacs heavy_bomber nuclear_missile fighter cruiser rocket_artillery airborne tank theater_defense special_forces fighter submarine cruise_missile'.split(' ');
 export function inaugurate(s:GameState,spawn:(s:GameState,t:string,n:string)=>Unit){
   s.presidency={influence:45,support:Object.fromEntries(blocs.map(b=>[b.name,b.support])),cooldown:{}};
@@ -63,7 +63,7 @@ export function negotiate(s:GameState,name:string,key:Offer){
   if(!p||!Object.hasOwn(p.support,name)||!Object.hasOwn(offers,key)||entitled(s,name))return 'No pending negotiations.';
   if(s.phase==='won'||s.phase==='lost')return 'Campaign ended.';
   if((p.cooldown[name]??0)>s.hour)return 'Delegation in consultation.';
-  if(p.influence<offer.cost||s.resources.credits<offer.credits)return 'Insufficient influence or credits.';
+  if(p.influence<offer.cost||s.resources.credits<offer.credits)return 'Insufficient influence or dollars.';
   p.influence-=offer.cost;
   s.resources.credits-=offer.credits;
   p.cooldown[name]=s.hour+48;

@@ -16,9 +16,9 @@ function empty() {
 }
 
 describe('Earth reinforcements', () => {
-  it('all 28 human units can be produced at a coastal mega city after research', () => {
+  it('all 26 human units can be produced at a coastal mega city after research', () => {
     const s = empty();
-    expect(HUMAN_UNITS).toHaveLength(28);
+    expect(HUMAN_UNITS).toHaveLength(26);
     for (const d of HUMAN_UNITS) {
       expect(TECHS[d.requires!]).toBeDefined();
       s.techs[d.requires!] = true;
@@ -94,7 +94,7 @@ describe('Earth reinforcements', () => {
     expect(tank.hp).toBeLessThanOrEqual(66);
   });
 
-  it('requires explicit single-use orders, applies morale cost and records the Spire once', () => {
+  it('requires explicit strike orders, applies morale cost and records the Spire once', () => {
     const s = empty();
     s.phase = 'invasion';
     const spire = spawn(s, 'spire', port);
@@ -108,7 +108,7 @@ describe('Earth reinforcements', () => {
     expect(orderStrike(s,[nuclear.id],port,'nuclear')).toBeNull();
     tick(s);
     expect(s.units).toHaveLength(0);
-    expect(s.morale).toBeCloseTo(30.04+1/24);
+    expect(s.morale).toBeCloseTo(30.04+1/24-.1);
     expect(s.spiresDestroyed).toBe(1);
     expect(s.week.spires).toBe(1);
   });

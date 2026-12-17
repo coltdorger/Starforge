@@ -12,23 +12,23 @@ export const commands = [
 ] as const;
 
 export const opening: Record<string,string> = {
-  na_ny:'infantry airlift', na_la:'stealth_fighter', na_chi:'mechanized', na_tex:'tank', na_sea:'carrier', na_rock:'heavy_bomber',
+  na_ny:'infantry fighter', na_la:'stealth_fighter', na_chi:'mechanized', na_tex:'tank', na_sea:'carrier', na_rock:'heavy_bomber',
   sa_sp:'infantry armored_vehicle fighter supply_truck', na_mex:'infantry helicopter', sa_bog:'infantry special_forces',
   sa_lim:'infantry', sa_ba:'mechanized infantry', sa_scl:'marines destroyer', ca_pan:'infantry',
   eu_lon:'infantry armored_vehicle fighter destroyer', eu_par:'mechanized artillery', eu_ber:'tank supply_truck',
-  eu_mos:'infantry tank rocket_artillery helicopter', eu_rom:'marines transport', eu_kyi:'infantry mechanized',
+  eu_mos:'infantry tank rocket_artillery helicopter', eu_rom:'marines marines', eu_kyi:'infantry mechanized',
   eu_ist:'infantry artillery', eu_mad:'airborne', eu_sto:'fighter', as_ala:'infantry', as_sib:'armored_vehicle',
   as_fe:'infantry submarine', eu_vis:'mobile_radar',
-  af_cai:'infantry infantry tank artillery fighter transport', as_riy:'mechanized fighter theater_defense airlift',
+  af_cai:'infantry infantry tank artillery fighter marines', as_riy:'mechanized fighter theater_defense fighter',
   as_teh:'infantry infantry armored_vehicle rocket_artillery helicopter mobile_radar',
   af_cas:'infantry marines fighter destroyer', af_sah:'armored_vehicle supply_truck', as_lev:'infantry mechanized',
   af_lag:'infantry armored_vehicle helicopter', af_nai:'infantry', af_jnb:'mechanized', af_kin:'infantry', af_add:'infantry', af_dak:'infantry',
   as_del:'infantry infantry tank artillery fighter awacs', as_kar:'infantry mechanized fighter destroyer',
-  as_mum:'infantry marines helicopter transport', as_gan:'infantry infantry', as_him:'special_forces', as_ind:'tank supply_truck',
+  as_mum:'infantry marines helicopter marines', as_gan:'infantry infantry', as_him:'special_forces', as_ind:'tank supply_truck',
   as_tok:'infantry mechanized fighter carrier awacs', as_bei:'infantry infantry tank rocket_artillery stealth_fighter radar_station',
-  as_sha:'marines destroyer submarine transport fighter', as_seo:'infantry tank artillery theater_defense',
-  as_ban:'infantry helicopter', as_chq:'infantry mechanized supply_truck heavy_bomber', as_jak:'infantry marines transport',
-  as_man:'infantry fighter', as_sin:'airlift', oc_syd:'mechanized destroyer', oc_per:'fighter', oc_akl:'infantry',
+  as_sha:'marines destroyer submarine marines fighter', as_seo:'infantry tank artillery theater_defense',
+  as_ban:'infantry helicopter', as_chq:'infantry mechanized supply_truck heavy_bomber', as_jak:'infantry marines marines',
+  as_man:'infantry fighter', as_sin:'fighter', oc_syd:'mechanized destroyer', oc_per:'fighter', oc_akl:'infantry',
   as_gob:'armored_vehicle', as_bur:'infantry', as_yan:'airborne artillery',
 };
 

@@ -107,15 +107,18 @@ it('focuses one attack on one unit, wastes excess and returns under defensive fi
   expect(jet.ordnance).toBe(1);
 });
 
-it('launches a cruise missile only by strike order and consumes it even on interception',()=>{
+it('launches a separate cruise round and reloads the battery even on interception',()=>{
   for(const defended of [false,true]){
     const s=game(),m=spawn(s,'cruise_missile',home),victim=spawn(s,'walker',away);
     if(defended)for(let i=0;i<20;i++)spawn(s,'spire',away);
     expect(interception(s,away,0)).toBe(defended ? .75 : 0);
     expect(orderMove(s,[m.id],away)).toMatch(/Attack/);
     expect(orderStrike(s,[m.id],away,victim.id)).toBeNull();
-    run(s,remainingHours(s,m));
-    expect(s.units).not.toContain(m);
+    const shot=s.units.find(u=>u.projectile)!;
+    run(s,remainingHours(s,shot));
+    expect(s.units).not.toContain(shot);
+    expect(s.units).toContain(m);
+    expect(m.reloadUntil).toBe(24);
     expect(victim.hp).toBe(UNITS.walker.hp-(defended?0:180));
     expect(s.effects?.[0].kind).toBe(defended?'intercept':'impact');
   }

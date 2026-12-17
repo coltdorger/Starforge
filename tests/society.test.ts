@@ -196,8 +196,8 @@ describe('events', () => {
     const s = createGame();
     s.event = { id: 'factory_strike', hour: 0 };
     s.resources.credits = 50;
-    expect(optionBlock(s, EVENTS.factory_strike.options[0])).toMatch(/credits/);
-    expect(resolveEvent(s, 0)).toMatch(/credits/);
+    expect(optionBlock(s, EVENTS.factory_strike.options[0])).toMatch(/dollars/);
+    expect(resolveEvent(s, 0)).toMatch(/dollars/);
     expect(s.event).not.toBeNull();
     expect(resolveEvent(s, 1)).toBeNull();
   });

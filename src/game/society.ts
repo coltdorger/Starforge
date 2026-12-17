@@ -32,7 +32,7 @@ export function getMods(s: GameState): Mods {
   return m;
 }
 
-// Both meters are neutral at 60. Morale swings combat by -18% to +12% and credits and
+// Both meters are neutral at 60. Morale swings combat by -18% to +12% and dollars and
 // manpower by -24% to +16%. Unity swings combat by -12% to +8% and materials and research
 // by -24% to +16%.
 export const moraleCombat = (s: GameState) => 1 + ((s.morale-60)*(pledged(s)&&s.morale<60?.55:1)) * 0.003;
@@ -156,18 +156,18 @@ function eligible(s: GameState, e: EventDef): boolean {
 export function optionBlock(s: GameState, o: EventOption): string | null {
   if(pledged(s)&&o.effects.delayWave)return 'Never Surrender rules out negotiations.';
   const e = o.effects, r = s.resources;
-  if (e.credits && e.credits < 0 && r.credits < -e.credits) return 'Not enough credits.';
+  if (e.credits && e.credits < 0 && r.credits < -e.credits) return 'Not enough dollars.';
   if (e.materials && e.materials < 0 && r.materials < -e.materials) return 'Not enough materials.';
   if (e.energy && e.energy < 0 && r.energy < -e.energy) return 'Not enough energy.';
   return null;
 }
 
-/** Player-facing summary of what an option does, such as "Credits -150 · Unity +8". */
+/** Player-facing summary of what an option does, such as "Dollars -150 · Unity +8". */
 export function effectsText(o: EventOption): string {
   const e = o.effects;
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
   const parts: string[] = [];
-  if (e.credits) parts.push(`Credits ${sign(e.credits)}`);
+  if (e.credits) parts.push(`Dollars ${sign(e.credits)}`);
   if (e.manpower) parts.push(`Manpower ${sign(e.manpower)}`);
   if (e.materials) parts.push(`Materials ${sign(e.materials)}`);
   if (e.energy) parts.push(`Energy ${sign(e.energy)}`);
@@ -355,6 +355,7 @@ export function onLandingRepelled(s: GameState): void {
 export function onCapture(s: GameState, node: string, invader: 'human' | 'elven'): void {
   const n = NODES[node];
   const mega = n.kind === 'mega';
+  if(mega)s.briefing={node,hour:s.hour,kind:invader==='elven'?'lost':'saved'};
   if (invader === 'elven') {
     s.quietSince=s.hour;s.defeatUntil=s.hour+120;
     const hit=changeMorale(s,(mega?-10:-1.5)*(1-.35*power(s,'know',node)),'Territory lost');

@@ -17,7 +17,7 @@ export function startCampaign(s:GameState,id:string){
   const p=s.press;
   if(!Object.hasOwn(campaigns,id)||id==='allies'&&!s.presidency)return 'Campaign unavailable.';
   if(p.active.length>=2||p.active.some(a=>a.id===id))return 'Two slots, one per campaign.';
-  if(s.resources.credits<price(s,id))return 'Insufficient credits.';
+  if(s.resources.credits<price(s,id))return 'Insufficient dollars.';
   s.resources.credits-=price(s,id);
   const repeat=p.fatigue[id];
   const extended=Object.entries(s.nodes).some(([k,n])=>n.owner==='human'&&governs(s,k)&&n.facilities?.includes('station'));

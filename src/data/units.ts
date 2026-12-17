@@ -59,7 +59,7 @@ const LIST: UnitDef[] = [
   unit('transport', 'Transport Ship', 'human', 'ship', 'sea', 'Carries 6 land units across sea zones. Unarmed.',
     150, 0.05, [0, 0, 0, 0, 0], 35, [120, 10, 70, 10], 30, 4,
     { requires: 'mil_naval', cargo: 6 }),
-  unit('destroyer', 'Destroyer', 'human', 'ship', 'sea', 'Escort. Protects transports from ships and aircraft.',
+  unit('destroyer', 'Destroyer', 'human', 'ship', 'sea', 'Escort. Launches a conventional cruise missile every 36 hours while stationary.',
     220, 0.2, [0, 0, 8, 16, 0], 45, [200, 15, 120, 20], 48, 8,
     { requires: 'mil_naval', upgradesTo: ['cruiser'] }),
   unit('cruiser', 'Cruiser', 'human', 'ship', 'sea', 'Bombards adjacent coastal territories from the sea.',
@@ -92,9 +92,9 @@ const LIST: UnitDef[] = [
     165, .16, [14, 9, 2, 0, 7], 48, [135, 18, 52, 5], 28, 5, { requires: 'mil_armored' }),
   unit('marines', 'Marine Infantry', 'human', 'infantry', 'land', 'Deals 40% extra damage on coasts and another 20% with friendly ships.',
     135, .06, [13, 9, 1, 4, 11], 30, [95, 18, 18, 5], 20, 4, { requires: 'mil_naval' }),
-  unit('cruise_missile', 'Cruise Missile', 'human', 'air', 'air', 'Single use. Deals 180 HP to one selected target if it arrives.',
+  unit('cruise_missile', 'Cruise Missile Battery', 'human', 'air', 'missile', 'Fires a 180 HP missile and reloads automatically in 24 hours.',
     45, 0, [0, 0, 0, 0, 0], 550, [170, 0, 85, 25], 26, 2, { missileRangeKm: 4000, requires: 'mil_rocket_artillery' }),
-  unit('nuclear_missile', 'Nuclear Missile', 'human', 'air', 'air', 'Single use. Devastates a territory, leaves fallout and risks Elven retaliation.',
+  unit('nuclear_missile', 'Nuclear Missile', 'human', 'air', 'missile', 'Single use. Devastates a territory, leaves fallout and risks Elven retaliation.',
     50, 0, [0, 0, 0, 0, 0], 550, [650, 0, 260, 125], 108, 18, { missileRangeKm: 12000, requires: 'mil_orbital_battery' }),
 
   // ---- Elven ----
@@ -119,6 +119,8 @@ const LIST: UnitDef[] = [
 ];
 
 export const UNITS: Record<string, UnitDef> = Object.fromEntries(LIST.map((u) => [u.id, u]));
-export const UNIT_LIST = LIST;
-export const HUMAN_UNITS = LIST.filter((u) => u.faction === 'human');
+// Retain legacy definitions for loading version 10 orders and model assets.
+export const retiredLift=(id:string)=>id==='airlift'||id==='transport';
+export const UNIT_LIST = LIST.filter(u=>!retiredLift(u.id));
+export const HUMAN_UNITS = UNIT_LIST.filter((u) => u.faction === 'human');
 export const ELVEN_UNITS = LIST.filter((u) => u.faction === 'elven');

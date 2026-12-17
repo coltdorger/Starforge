@@ -8,7 +8,7 @@ import type { AirOrder, Faction, GameState, Point, Target, Unit } from './types'
 export const RESERVE=200, HOLD=100, SERVICE=6;
 export const combatRadius=(fuel:number)=>Math.max(0,(fuel-RESERVE)/2);
 export const missile=(u:Unit)=>UNITS[u.type].missileRangeKm;
-export const inTransit=(u:Unit)=>!!u.carriedBy||!!u.mission&&!!u.move;
+export const inTransit=(u:Unit)=>u.move?.lift==='air'||!!u.carriedBy||!!u.mission&&!!u.move;
 
 export function base(s:GameState,id:string,side:Faction){
   const kind=NODES[id].kind;
@@ -33,7 +33,16 @@ export function reachError(u:Unit,dest:string,oneWay:boolean){
     (enough?'Refuelling will put it in reach.':'Beyond full range. Refuelling will not help.');
 }
 
+export const launcher=(u:Unit)=>u.type==='destroyer'||u.type==='cruise_missile';
+export const reloadHours=(u:Unit)=>u.type==='destroyer'?36:24;
 export function airBlock(s:GameState,u:Unit,dest:string,order:AirOrder){
+  if(launcher(u)){
+    if(u.projectile||u.move||u.mission)return 'Stop to launch a missile.';
+    if(order!=='strike')return 'Select a strike target.';
+    if((u.reloadUntil??0)>s.hour)return 'Reloading for '+(u.reloadUntil!-s.hour)+'h.';
+    const distance=distanceBetween(u.position??NODES[u.node],NODES[dest]);
+    return distance<=4000?null:Math.ceil(distance)+' km away. Missile range 4,000 km.';
+  }
   if(u.mission||u.move)return 'Already airborne. Recall the flight first.';
   if(missile(u))return order==='strike'?reachError(u,dest,true):'Missiles require an Attack order.';
   if(!u.home||u.home!==u.node||!base(s,u.node,u.faction))return 'No friendly base here.';
@@ -49,7 +58,7 @@ export function longitudeDelta(from:number,to:number){
 
 export function airPosition(u:Unit):Point{
   const m=u.mission;
-  if(!m||!u.move||!m.distance)return m?.aim??NODES[u.node];
+  if(!m||!u.move||!m.distance)return m?.aim??u.position??NODES[u.node];
   const b=m.aim??NODES[u.move.path[0]],a=m.origin,f=u.move.progress/m.distance;
   return {lon:(a.lon+longitudeDelta(a.lon,b.lon)*f+540)%360-180,lat:a.lat+(b.lat-a.lat)*f};
 }

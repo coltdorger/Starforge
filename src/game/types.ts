@@ -3,7 +3,7 @@
 export type Faction = 'human' | 'elven';
 export type Owner = Faction | 'none';
 export type UnitClass = 'infantry' | 'armor' | 'air' | 'ship' | 'structure';
-export type Domain = 'land' | 'air' | 'sea' | 'static';
+export type Domain = 'land' | 'missile' | 'air' | 'sea' | 'static';
 export type Terrain = 'plains' | 'forest' | 'mountains' | 'desert' | 'urban' | 'ocean';
 export type TechTree = 'technology' | 'military';
 
@@ -39,7 +39,7 @@ export interface UnitDef {
   sight: number;
   cost: { credits: number; manpower: number; materials: number; energy: number };
   buildHours: number;
-  /** Credits per day. */
+  /** Dollars per day. */
   upkeep: number;
   /** Land units this ship can carry. */
   cargo: number;
@@ -82,6 +82,8 @@ export interface AirMission {
 export type March='move'|'advance'|'hold';
 export type Stance='standard'|'assault'|'probe'|'bombard'|'hold'|'defend'|'delay'|'ambush';
 export interface Unit {
+  reloadUntil?:number;
+  projectile?:boolean;
   position?:Point;
   station?:{kind:'patrol'|'guard'|'escort'|'blockade'|'screen'|'shadow'|'close'|'avoid';target?:number;coast?:string;step?:number};
   stance?:Stance;
@@ -107,7 +109,7 @@ export interface Unit {
   hp: number;
   /** Territory the unit is in (its origin while it is moving along a leg). */
   node: string;
-  move?: { aim?:Point; path: string[]; progress: number; speed: number; rough: boolean };
+  move?: { lift?:'air'|'sea'; aim?:Point; path: string[]; progress: number; speed: number; rough: boolean };
 }
 
 export interface NodeState {
@@ -181,6 +183,10 @@ export type Policy = 'manual' | 'balanced' | 'ground' | 'air' | 'naval';
 export interface Story {text:string;loss:number;hour:number;leaked?:number;node?:string}
 export interface Battle {node:string;start:number;human:number;elven:number;odds:boolean;landing:boolean;spire:boolean}
 export interface GameState {
+  commander?:'defense'|'offense';
+  priorityCity?:string;
+  treasury?:{printed:number;inflation:number;peak:number};
+  briefing?:{node:string;hour:number;kind:'lost'|'saved'};
   exileUntil?:number;
   defeatUntil?:number;
   nextLock?:number;

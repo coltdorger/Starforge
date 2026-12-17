@@ -3,7 +3,7 @@ import {stackKey,efficiency} from './formations';
 import {commandsUnit} from './presidency';
 import {UNITS} from '../data/units';
 import {inside,sail,point} from './sea';
-import {combatRadius} from './air';
+import {missile,combatRadius} from './air';
 import type {Point} from './types';
 import {distanceBetween,NODES} from '../data/map';
 import type {GameState,Unit,March} from './types';
@@ -95,6 +95,30 @@ export function plan(s:GameState,ids:number[],dest:string,opts:Options={}):Plan{
   }
   const arriving=temp.units.filter(u=>commandsUnit(s,u)&&!u.lock&&(u.move?.path.at(-1)??u.node)===dest);
   return {units,hours,efficiency:efficiency(arriving)};
+}
+
+// A port marker may combine several branches with incompatible routes.
+// Only a direct drag of a single mixed formation can leave a branch behind.
+// Preserve embarked groups, explicit queued orders and command restrictions.
+export function planDrag(s:GameState,ids:number[],dest:string,opts:Options={}):Plan{
+  const full=plan(s,ids,dest,opts);
+  if(!full.error||opts.queue||!NODES[dest])return full;
+  const group=s.units.filter(u=>ids.includes(u.id));
+  if(!group.length||NODES[group[0].node].kind==='sea'||group.some(u=>
+    !commandsUnit(s,u)||u.move||u.mission||u.carriedBy||stackKey(s,u)!==stackKey(s,group[0])))return full;
+  const mobile=group.filter(u=>!missile(u));
+  const preferred=NODES[dest].kind==='sea'?'sea':'land';
+  const sets=['land sea air','land sea',preferred+' air',preferred,'sea air','sea','air'];
+  const tried=new Set([ids.slice().sort().join()]);
+  for(const branches of sets){
+    const subset=mobile.filter(u=>branches.split(' ').includes(UNITS[u.type].domain)).map(u=>u.id);
+    const key=subset.sort().join();
+    if(!subset.length||tried.has(key))continue;
+    tried.add(key);
+    const result=plan(s,subset,dest,opts);
+    if(!result.error)return result;
+  }
+  return full;
 }
 
 export function commit(s:GameState,p:Plan){

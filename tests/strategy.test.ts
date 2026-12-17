@@ -38,9 +38,9 @@ describe('command and maneuver',()=>{
     vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify(old)});
     try {
       expect(loadGame()).toEqual(old);
-      old.version--;
+      old.version-=2;
       expect(loadGame()).toBeNull();
-      old.version++;
+      old.version+=2;
       delete old.nodes.eu_kent;
       expect(loadGame()).toBeNull();
     }finally{vi.unstubAllGlobals()}

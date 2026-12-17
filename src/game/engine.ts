@@ -2,6 +2,8 @@
 // unit tested and later run on a server. The whole game is one JSON-serializable GameState that
 // advances one in-game hour per tick().
 
+import {report as publishReport} from './ministry';
+import {commandTurn} from './commander';
 import {point,ENGAGE,surfaceLeg,contact,coastReach,stations,blockaded} from './sea';
 import {distanceBetween} from '../data/map';
 import {stacks} from './formations';
@@ -17,7 +19,7 @@ import { opening, commandRegions } from '../data/forces';
 import { LAND_NODES, MEGA_CITIES, NODES, NODE_LIST, distKm, type MapNode } from '../data/map';
 import { FORT_DEFENSE_PER_LEVEL, MAX_DEFENSE, MEGA_DEFENSE, TERRAIN } from '../data/terrain';
 import { TECHS, TECH_LIST } from '../data/tech';
-import { UNITS } from '../data/units';
+import { UNITS, retiredLift } from '../data/units';
 import { facilities, factoryRate } from './city';
 import { addLog, pick, rand } from './core';
 import {
@@ -28,7 +30,7 @@ import type { Faction, GameState, Resources, Unit, UnitClass } from './types';
 
 export { addLog } from './core';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 export const PREP_HOURS = 120 * 24;
 export const WAVE_INTERVAL = 7 * 24;
 export const WAVE_NOTICE = 72 + 24 + 36; // Orbital tracking, doctrine and the best regional bonus
@@ -104,7 +106,7 @@ export function createGame(seed = 1, mode:'president'|'unified'='president'): Ga
     hour: 0,
     phase: 'prep',
     invasionHour: PREP_HOURS,
-    resources: { credits: 800, manpower: 400, materials: 300, energy: 150, research: 0 },
+    resources: { credits: 1500, manpower: 400, materials: 300, energy: 150, research: 0 },
     shortage: false,
     techs: {},
     research: { technology: null, military: null },
@@ -181,6 +183,16 @@ export function nodeYield(n: MapNode): Resources {
 }
 
 /** Net income per day: territory yields with tech bonuses, minus unit upkeep. */
+export function printDollars(s:GameState){
+  if(s.phase==='won'||s.phase==='lost')return;
+  const t=s.treasury??={printed:0,inflation:0,peak:0};
+  s.resources.credits+=1000;
+  t.printed+=1000;
+  t.inflation+=4;
+  t.peak=Math.max(t.peak,t.inflation);
+  addLog(s,'Issued $1,000. Inflation '+t.inflation+'%.','info');
+}
+
 export function incomePerDay(s: GameState): Resources {
   const r: Resources = { credits: 0, manpower: 0, materials: 0, energy: 0, research: 0 };
   for (const n of LAND_NODES) {
@@ -195,10 +207,10 @@ export function incomePerDay(s: GameState): Resources {
   if (hasTech(s, 'industrial_surge')) r.materials *= 1.25;
   if (hasTech(s, 'research_network')) r.research *= 1.25;
   if (hasTech(s, 'grid_hardening')) { r.energy *= 1.25; r.credits *= 1.15; }
-  // Doctrines, then the home front: morale drives credits and manpower, unity drives
+  // Doctrines, then the home front: morale drives dollars and manpower, unity drives
   // materials and research.
   const m = getMods(s);
-  r.credits *= (1 + m.credits) * moraleEconomy(s);
+  r.credits *= 1.45*(1 + m.credits) * moraleEconomy(s)/(1+(s.treasury?.inflation??0)/100);
   r.manpower *= (1 + m.manpower) * moraleEconomy(s);
   r.materials *= (1 + m.materials) * unityEconomy(s);
   r.research *= (1 + m.research) * unityEconomy(s);
@@ -207,6 +219,7 @@ export function incomePerDay(s: GameState): Resources {
     const d = UNITS[u.type];
     // National budgets cover a share of existing forces. Newly commissioned groups pay full upkeep.
     const share = u.standing ? (s.presidency ? 0.24 : 0.65) : 1;
+    if(u.projectile)continue;
     r.credits -= d.upkeep*strain(s) * share;
     r.energy -= d.cost.energy / 10*strain(s) * share;
   }
@@ -262,6 +275,7 @@ export function startResearch(s: GameState, id: string): string | null {
 export function buildBlock(s: GameState, node: string, type: string): string | null {
   const n = NODES[node], ns = s.nodes[node], d = UNITS[type];
   if (ns.fallout) return 'Construction suspended during fallout.';
+  if (retiredLift(type))return 'Research strategic lift instead.';
   if (!d || d.faction !== 'human') return 'Unknown unit.';
   if (ns.owner !== 'human') return 'You do not control this territory.';
   if(!governs(s,node))return 'Requires a coalition agreement.';
@@ -270,7 +284,7 @@ export function buildBlock(s: GameState, node: string, type: string): string | n
   if (d.domain === 'sea' && !n.coastal) return 'Ships need a coastal city.';
   if (ns.queue.length >= QUEUE_LIMIT) return 'Build queue is full.';
   const r = s.resources;
-  if (r.credits < d.cost.credits) return 'Not enough credits.';
+  if (r.credits < d.cost.credits) return 'Not enough dollars.';
   if (r.manpower < manpower(s,d.cost.manpower)) return 'Not enough manpower.';
   if (r.materials < d.cost.materials) return 'Not enough materials.';
   if (r.energy < d.cost.energy) return 'Not enough energy.';
@@ -319,7 +333,7 @@ export function fortBlock(s: GameState, node: string): string | null {
   if (ns.fortHours > 0) return 'Already building.';
   if (ns.fort >= fortCap(s, node)) return 'At the maximum level for this terrain and tech.';
   const cost = fortCost(s);
-  if (s.resources.credits < cost.credits) return 'Not enough credits.';
+  if (s.resources.credits < cost.credits) return 'Not enough dollars.';
   if (s.resources.materials < cost.materials) return 'Not enough materials.';
   return null;
 }
@@ -342,8 +356,8 @@ export function buildFort(s: GameState, node: string): string | null {
 export const productionPlans = {
   balanced: ['mechanized','fighter','infantry','artillery','fighter','airborne','tank','mechanized','supply_truck','fighter','destroyer'],
   ground: ['tank','mechanized','artillery','infantry','supply_truck','mechanized'],
-  air: ['fighter','airlift','helicopter','fighter','stealth_fighter','heavy_bomber'],
-  naval: ['destroyer','transport','marines','submarine','cruiser','carrier'],
+  air: ['fighter','helicopter','fighter','stealth_fighter','heavy_bomber'],
+  naval: ['destroyer','marines','submarine','cruiser','carrier'],
 };
 export const autoReserve = { credits:320, manpower:90, materials:120, energy:50 };
 export const forceGoal = 195;
@@ -352,14 +366,17 @@ export const forceGoal = 195;
 export function manageProduction(s:GameState):void {
   const policy = s.policy;
   if (!policy || policy === 'manual' || s.phase==='won' || s.phase==='lost') return;
-  const plan = productionPlans[policy].filter(t=>!UNITS[t].requires || s.techs[UNITS[t].requires!]);
+  const mix=s.commander&&policy==='balanced'
+    ? ['cruise_missile','tank','cruise_missile','mechanized','rocket_artillery','cruise_missile','airborne','cruise_missile']
+    : productionPlans[policy];
+  const plan = mix.filter(t=>!UNITS[t].requires || s.techs[UNITS[t].requires!]);
   if (!plan.length) {
     s.productionNote = policy==='air' ? 'Research Air Wings to start air production.' : 'Research Naval Yards to start shipbuilding.';
     return;
   }
   const forces = s.units.filter(u=>commandsUnit(s,u));
-  const target=s.presidency ? blocs.reduce((n,b)=>n+(entitled(s,b.name)?b.strength:0),45) : forceGoal;
-  let total = forces.length;
+  const target=(s.commander?60:0)+(s.presidency ? blocs.reduce((n,b)=>n+(entitled(s,b.name)?b.strength:0),45) : forceGoal);
+  let total = forces.filter(u=>!u.projectile).length;
   const income = incomePerDay(s);
   const reserved = new Set<string>();
   for (const n of LAND_NODES) {
@@ -372,7 +389,7 @@ export function manageProduction(s:GameState):void {
     }
   }
   if (total>=target) { s.productionNote='Force target met, including queued orders.'; return; }
-  if (s.shortage || income.credits<=0 || income.energy<=0) { s.productionNote='Holding for positive credits and energy after upkeep.'; return; }
+  if (s.shortage || income.credits<=0 || income.energy<=0) { s.productionNote='Holding for positive dollars and energy after upkeep.'; return; }
   const priority=(s.presidency?blocs:commandRegions).find(c=>c.name===s.productionFocus);
   const alerts=visibleLandings(s).map(l=>l.node).concat(s.battles);
   const candidates=LAND_NODES.filter(n=>{
@@ -389,14 +406,18 @@ export function manageProduction(s:GameState):void {
     const liberation = policy==='balanced' && s.wavesSent && !s.landings.length &&
       !s.units.some(u=>u.faction==='elven'||u.type==='airborne') && s.techs.mil_special_forces &&
       LAND_NODES.some(n=>s.nodes[n.id].owner==='elven') && !LAND_NODES.some(n=>s.nodes[n.id].queue.some(q=>q.type==='airborne'));
-    const type=liberation ? 'airborne' : plan[(s.autoCount??0)%plan.length], d=UNITS[type];
-    if ((Object.keys(autoReserve) as (keyof typeof autoReserve)[]).some(k=>s.resources[k]-(k==="manpower"?manpower(s,d.cost[k]):d.cost[k])<autoReserve[k]) ||
-        income.credits<d.upkeep*strain(s) || income.energy<d.cost.energy/10*strain(s)) {
-      s.productionNote='Saving for '+d.name+' while protecting reserves and upkeep.';
-      break;
-    }
-    const city=candidates.find(({n})=>!reserved.has(n.id)&&!buildBlock(s,n.id,type))?.n;
-    if (!city) {s.productionNote='Waiting for an idle '+(d.domain==='sea'?'port.':'city.'); break;}
+    const start=(s.autoCount??0)%plan.length;
+    const options=liberation?['airborne',...plan]:[...plan.slice(start),...plan.slice(0,start)];
+    const type=options.find(id=>{
+      const d=UNITS[id];
+      return income.credits>=d.upkeep*strain(s)&&income.energy>=d.cost.energy/10*strain(s)&&
+        (Object.keys(autoReserve) as (keyof typeof autoReserve)[]).every(k=>
+          s.resources[k]-(k==='manpower'?manpower(s,d.cost[k]):d.cost[k])>=autoReserve[k])&&
+        candidates.some(({n})=>!reserved.has(n.id)&&!buildBlock(s,n.id,id));
+    });
+    if(!type){s.productionNote='Waiting for available cities, reserves or upkeep.';break}
+    const d=UNITS[type];
+    const city=candidates.find(({n})=>!reserved.has(n.id)&&!buildBlock(s,n.id,type))!.n;
     if (queueBuild(s,city.id,type)) break;
     s.nodes[city.id].queue[0].auto=true;
     reserved.add(city.id);
@@ -566,12 +587,17 @@ export function destinations(units: Unit[],s:GameState): Set<string> {
     return targets;
   }
   const group = groupInfo(units);
+  const troops=units.every(u=>UNITS[u.type].domain==='land'&&commandsUnit(s,u));
+  if(troops&&s.techs.sealift)group.cargo=group.land;
   reached.add(from);
   for (const id of reached) {
     if(group.sea&&id!==from&&NODES[id].kind!=='sea')continue;
     for (const next of NODES[id].neighbors) {
       if (edgeOk(group, id, next)) reached.add(next);
     }
+  }
+  if(troops&&s.techs.airlift&&NODES[from].kind!=='sea'&&base(s,from,'human'))for(const n of LAND_NODES){
+    if(base(s,n.id,'human')&&distKm(from,n.id)<=13200)reached.add(n.id);
   }
   reached.delete(from);
   if (units.some(u => u.type === 'airborne')) {
@@ -614,7 +640,7 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   if(faction==='human'&&units.some(u=>!commandsUnit(s,u)))return 'Independent command. Negotiate an agreement first.';
   const from = units[0].node;
   if (units.some((u) => u.node !== from)) return 'Units must start in the same territory.';
-  if(units.some(u=>u.carriedBy))return "Recall the airlift carrying these troops.";
+  if(units.some(u=>u.carriedBy||u.move?.lift==='air'))return 'Wait for the airlift to land before retasking.';
   if(units.some(missile))return 'Missiles require an Attack order.';
   // A committed surface leg is continuous. Replan from its end, or
   // from the last scheduled waypoint when extending a route.
@@ -645,20 +671,31 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   if (g.fixed) return 'Batteries and other structures cannot move.';
   const prefix=keep?current.path.slice(0,queue?undefined:1):[];
   const start=prefix.at(-1)??from;
+  const troops=faction==='human'&&units.every(u=>UNITS[u.type].domain==='land');
+  if(troops&&!keep&&s.techs.airlift&&NODES[from].kind!=='sea'&&NODES[dest].kind!=='sea'&&
+    base(s,from,'human')&&base(s,dest,'human')&&distKm(from,dest)<=13200){
+    for(const u of units){
+      delete u.dig;delete u.wait;delete u.bombard;
+      u.move={lift:'air',path:[dest],speed:210,rough:false,progress:0};
+    }
+    return null;
+  }
+  if(troops&&s.techs.sealift)g.cargo=g.land;
   const avoid=units[0].march==='move'?(id:string)=>id!==dest&&(s.nodes[id].owner==='elven'||s.units.some(u=>u.node===id&&u.faction==='elven'&&!inTransit(u))):undefined;
   const goal=(id:string)=>id===dest;
   const origin=prefix.length?undefined:units[0].position;
   const path=start===dest?[]:findPath(start,g,goal,avoid,origin)??(avoid?findPath(start,g,goal,undefined,origin):null);
   if (!path) {
     if (g.sea && NODES[dest].kind !== 'sea' && !NODES[dest].coastal) return 'Ships cannot go inland. Send the land units separately.';
-    if (g.land > 0 && g.cargo < g.land) return 'No land route. Add transport ships (6 each) or airlifts (3 each) to cross the sea.';
+    if (g.land > 0 && g.cargo < g.land) return 'No land route. Research Strategic Sealift for ocean transport or Strategic Airlift between friendly cities.';
     return 'No route to that territory.';
   }
   const armorSpeed = faction === 'human' ? 1 + getMods(s).armorSpeed : 1;
   const speed = travelSpeed(units,armorSpeed-1);
   for (const u of units){
     delete u.dig;delete u.wait;delete u.bombard;delete u.station;
-    u.move={path:[...prefix,...path],progress:keep?current.progress:0,speed,rough:g.land>0};
+    const sea=troops&&s.techs.sealift&&[from,...prefix,...path].some(k=>NODES[k].kind==='sea');
+    u.move={lift:sea?'sea':undefined,path:[...prefix,...path],progress:keep?current.progress:0,speed,rough:g.land>0};
   }
   return null;
 }
@@ -683,13 +720,19 @@ function travelCost(u:Unit,at=u.node,next=u.move!.path[0],i=0){
   return legCost(m.rough,at,next);
 }
 
+export function legSpeed(s:GameState,u:Unit,at=u.node,next=u.move!.path[0]){
+  const m=u.move!;
+  if(m.lift==='sea'&&(NODES[at].kind==='sea'||NODES[next].kind==='sea'))return 35;
+  const road=u.faction==='human'&&m.rough&&s.nodes[at].owner==='human'&&s.nodes[next].owner==='human'&&!s.battles.includes(at);
+  return m.speed*(road?1.8:1);
+}
+
 export function remainingHours(s:GameState,u:Unit){
   const m=u.move;
   if(!m)return 0;
   let hours=u.wait??0,progress=m.progress,at=u.node;
   for(const [i,next] of m.path.entries()){
-    const road=m.rough && s.nodes[at].owner==='human' && s.nodes[next].owner==='human' && !s.battles.includes(at);
-    const speed=m.speed*(road?1.8:1), cost=travelCost(u,at,next,i);
+    const speed=legSpeed(s,u,at,next), cost=travelCost(u,at,next,i);
     const duration=Math.max(0,Math.ceil((cost-progress)/speed));
     hours+=duration;
     progress+=duration*speed-cost;
@@ -709,11 +752,8 @@ function movement(s: GameState): void {
     const m = u.move;
     if (!m||u.mission||u.carriedBy) continue;
     if(u.wait){if(!--u.wait)delete u.wait;continue}
-    if(u.march==='advance'&&!u.withdrawing&&s.units.some(o=>o.node===u.node&&o.faction!==u.faction&&!inTransit(o)&&contact(u,o)))continue;
-    // Friendly roads accelerate redeployment without changing cross-border combat speed.
-    const road = u.faction === 'human' && m.rough && s.nodes[u.node].owner === 'human'
-      && s.nodes[m.path[0]].owner === 'human' && !s.battles.includes(u.node);
-    m.progress += m.speed * (road ? 1.8 : 1);
+    if(m.lift!=='air'&&u.march==='advance'&&!u.withdrawing&&s.units.some(o=>o.node===u.node&&o.faction!==u.faction&&!inTransit(o)&&contact(u,o)))continue;
+    m.progress+=legSpeed(s,u);
     while (m.path.length) {
       const leg=travelCost(u);
       if (m.progress < leg) break;
@@ -729,7 +769,8 @@ function movement(s: GameState): void {
     }
     if (!m.path.length){u.move=undefined;delete u.withdrawing}
   }
-  // Land units left at sea without enough transport capacity are lost.
+  if(s.techs.sealift)return;
+  // Legacy transports and unprotected troops at sea.
   for (const n of NODE_LIST) {
     if (n.kind !== 'sea') continue;
     const ships=unitsIn(s,n.id,'human').filter(u=>!inTransit(u));
@@ -974,7 +1015,7 @@ function elvenAI(s: GameState): void {
     byNode.get(u.node)!.push(u);
   }
   for (const [node, all] of byNode) {
-    if (s.units.some(u => u.node === node && u.faction === 'human' && isHolder(u))) continue;
+    if (s.units.some(u => u.node === node && u.faction === 'human' && !inTransit(u)&&isHolder(u))) continue;
     let movers = all.filter((u) => UNITS[u.type].domain !== 'static' && !u.move);
     if (all.some((u) => u.type === 'spire')) {
       const guard = movers.find((u) => u.type === 'warrior');
@@ -1214,14 +1255,14 @@ function resupply(s: GameState): void {
       u.hp = Math.min(d.hp,u.hp + repair);
     }
     if (d.domain === 'sea' && active && active.includes('dock')) u.hp = Math.min(d.hp,u.hp + 4);
-    if (d.domain === 'air' && !u.type.endsWith('_missile') && decks.has(u.node)) u.hp = Math.min(d.hp, u.hp + 5);
+    if (d.domain === 'air' && decks.has(u.node)) u.hp = Math.min(d.hp, u.hp + 5);
   }
 }
 
 function capture(s: GameState): void {
   const holders = new Map<string, { human: number; elven: number; humanGround: number; elvenGround: number }>();
   for (const u of s.units) {
-    if (!isHolder(u)||u.carriedBy||u.withdrawing) continue;
+    if (!isHolder(u)||inTransit(u)||u.withdrawing) continue;
     if (!holders.has(u.node)) holders.set(u.node, { human: 0, elven: 0, humanGround: 0, elvenGround: 0 });
     const h = holders.get(u.node)!;
     h[u.faction]++;
@@ -1290,6 +1331,7 @@ export function tick(s: GameState): void {
   if(pledged(s))adjust(s,'morale',0,'Resistance floor');
   if(s.phase==='invasion'&&s.morale<=0){checkEnd(s);return}
   s.hour++;
+  commandTurn(s);
   contactTick(s);
   economy(s);
   if(s.presidency&&s.hour%24===0)s.presidency.influence=Math.min(100,s.presidency.influence+influencePerDay(s));
@@ -1318,6 +1360,7 @@ export function tick(s: GameState): void {
   capture(s);
   checkBases(s);
   if (s.hour % AI_HOURS === 0) elvenAI(s);
+  while(s.press.pending.length)publishReport(s,false);
   checkEnd(s);
 }
 

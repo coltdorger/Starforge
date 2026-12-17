@@ -22,7 +22,7 @@ export function projectBlock(s: GameState, node: string, id: string): string | n
   if (ns.facilities?.includes(id)) return 'Already built.';
   if ((ns.facilities?.length ?? 0) >= (n.kind === 'mega' ? 3 : 2)) return 'No building slots left.';
   const f = facilities[id];
-  if (s.resources.credits < f.credits) return 'Needs credits.';
+  if (s.resources.credits < f.credits) return 'Needs dollars.';
   if (s.resources.materials < f.materials) return 'Needs materials.';
   return null;
 }

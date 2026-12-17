@@ -1,7 +1,7 @@
 import {casualtyAward,rewardVictory} from './battles';
 import { NODES } from '../data/map';
 import { UNITS } from '../data/units';
-import { airBlock, inTransit, launch, missile } from './air';
+import { airBlock, inTransit, launch, missile, launcher, reloadHours } from './air';
 import { addLog, rand } from './core';
 import { commandOf, commandsUnit, US } from './presidency';
 import { changeMorale, changeUnity, onLosses, publish } from './society';
@@ -29,7 +29,7 @@ export function canTarget(s:GameState,force:Unit[],id:string,nuclear=false){
 }
 
 export function strikeDamage(u:Unit,target:Unit|'fort'){
-  if(missile(u))return CRUISE_DAMAGE;
+  if(missile(u)||launcher(u))return CRUISE_DAMAGE;
   const d=UNITS[u.type];
   if(target==='fort')return d.attack.structure;
   const enemy=UNITS[target.type];
@@ -53,7 +53,7 @@ export function targets(s:GameState,id:string,force:Unit[]){
 
 export function orderStrike(s:GameState,ids:number[],id:string,target:Target){
   const force=s.units.filter(u=>ids.includes(u.id));
-  if(!force.length||force.length!==ids.length||force.some(u=>!commandsUnit(s,u)||u.node!==force[0].node||!u.home&&!missile(u)))return 'Select a strike force at one base.';
+  if(!force.length||force.length!==ids.length||force.some(u=>!commandsUnit(s,u)||u.node!==force[0].node||!u.home&&!missile(u)&&!launcher(u)))return 'Select a strike force at one base.';
   for(const u of force){
     const error=airBlock(s,u,id,'strike');
     if(error)return error;
@@ -66,7 +66,14 @@ export function orderStrike(s:GameState,ids:number[],id:string,target:Target){
     if(force.some(u=>u.type==='nuclear_missile'))return 'Nuclear orders require territory confirmation.';
     const row=targets(s,id,force).find(r=>r.target===target);
     if(!row?.damage)return 'No valid target for this force.';
-    for(const u of force)launch(u,id,'strike',target);
+    for(const u of force){
+      if(!launcher(u)){launch(u,id,'strike',target);continue}
+      const shot:Unit={type:'cruise_missile',projectile:true,id:s.nextUnitId++,faction:u.faction,
+        node:u.node,position:u.position,hp:1,command:u.command};
+      launch(shot,id,'strike',target);
+      s.units.push(shot);
+      u.reloadUntil=s.hour+reloadHours(u);
+    }
   }
   return null;
 }

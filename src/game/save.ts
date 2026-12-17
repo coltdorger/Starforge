@@ -1,3 +1,4 @@
+import { UNITS,retiredLift } from '../data/units';
 import { NODE_LIST } from '../data/map';
 import { SAVE_VERSION } from './engine';
 import type { GameState } from './types';
@@ -18,7 +19,32 @@ export function loadGame(): GameState | null {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as GameState;
-    if (s.version !== SAVE_VERSION || NODE_LIST.some(n=>!s.nodes[n.id])) return null;
+    if(NODE_LIST.some(n=>!s.nodes[n.id]))return null;
+    if(s.version===10){
+      // Demobilize old lift units and grant the corresponding capability.
+      for(const u of s.units){
+        if(retiredLift(u.type))s.techs[u.type==='transport'?'sealift':'airlift']=true;
+        if(u.carriedBy){
+          delete u.carriedBy;
+          if(u.move)u.move.lift='air';
+        }
+        if(u.type==='cruise_missile'&&u.mission)u.projectile=true;
+      }
+      s.units=s.units.filter(u=>!retiredLift(u.type));
+      for(const n of Object.values(s.nodes)){
+        n.queue=n.queue.filter(q=>{
+          if(!retiredLift(q.type))return true;
+          const cost=UNITS[q.type].cost;
+          s.resources.credits+=cost.credits;
+          s.resources.manpower+=q.paidManpower??cost.manpower;
+          s.resources.materials+=cost.materials;
+          s.resources.energy+=cost.energy;
+          return false;
+        });
+      }
+      s.version=11;
+    }
+    if(s.version!==SAVE_VERSION)return null;
     return s;
   } catch {
     return null;
