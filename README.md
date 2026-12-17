@@ -30,9 +30,9 @@ Then open the address it prints (usually http://localhost:5173).
 
 - Issue the first public statement. Intel updates as satellite observations turn suspected sightings into a confirmed fleet.
 - In **Intel → Coalition summit**, spend influence on negotiations. A delegation grants command of its industry and forces at 100% support. Automatic production only uses idle allied cities and protects resource reserves. Select Manual to stop new automatic contracts.
-- Select a stack or drag a box. In the bottom tray, set the count and drag the tile to detach. Lock keeps formations separate. Right-click to order and Shift-right-click to add a waypoint.
+- Drag a counter to order it directly. Shift-drag to select a group. In the bottom tray, set the count and drag the tile to detach. Lock keeps formations separate. Right-click to order and Shift-right-click to add a waypoint.
 - Select aircraft to see their combat and rebase ranges. Select a fleet to see eligible coastlines and right-click water to position it. Open F1 for controls and settings.
-- The expanded map requires a new campaign with save version 10. See [interface](docs/UI_SPEC.md) and [tuning](docs/COMMAND_BALANCE.md).
+- Save version 11 upgrades version 10. Older maps require a new campaign. See [interface](docs/UI_SPEC.md) and [tuning](docs/COMMAND_BALANCE.md).
 - On first contact, 150–200 Elven formations arrive at 12 sites in the presidential campaign. Spires are counted separately. Occupied land produces new units after five uncontested days. Inspect captured regions for production timers.
 
 [Playtest report and screenshots](docs/CHAPTER_ONE_QA.md) · [Proposed story for Chapters 2 and 3](docs/AFTER_EARTH.md)
@@ -41,15 +41,17 @@ Then open the address it prints (usually http://localhost:5173).
 
 - Open **3D city** to inspect a district. Use **City buildings** to commission projects. Ordinary cities have two slots and mega cities have three. Naval yards require a coast.
 - Click morale or unity to open the Home Front. Check Operations for live battles and select a battle to see losses.
-- Left-click a territory to select it. Use the arrow keys or middle-drag to pan. Scroll to zoom.
+- Left-click a territory to select it. Drag the map or use the arrow keys to pan. More map folds the side panels. Scroll to zoom.
 - Build units in your cities from the left panel. Start research on the right; the technology
   and military trees each research one project at a time.
 - To move units, choose how many with + or All, then right-click the destination.
-- Select land units together with transports (6 seats each) or airlifts (3 each) to cross sea zones. Airborne infantry can cross independently and must finish on land.
-- Use the city production filters to browse Land, Air, Sea and Strategic units. Select any unit name, including locked units, to see a 3D preview and the required research.
+- Research Strategic Airlift for automatic travel between friendly cities and Strategic Sealift for sea crossings.
+- In Intel, choose Guard cities or Counterattack to delegate the war. Lock a formation to reserve it for manual control. A priority city gets extra defenders.
+- Use Print $1,000 in Intel when cash runs low. Each issue adds four points of persistent inflation and reduces real revenue.
+- Use the city production filters to browse Land, Air, Sea and Missiles. Select any unit name, including locked units, to see a 3D preview and the required research.
 - Radar stations, mobile radar and AWACS improve local landing warnings. Only the best warning bonus applies. Stationary theater defense also helps neighboring regions.
 - In peaceful regions, stationary supply trucks restore land units on friendly ground. Carriers restore aircraft. Repairs pause during shortages.
-- Move a cruise or nuclear missile to an Elven Spire. Select that territory and confirm a single-use order. A nuclear order costs 15 morale before normal victory rewards and requires more than 15 morale.
+- Fire from a cruise battery or stopped destroyer. They reload after 24 or 36 hours respectively. Nuclear missiles require separate confirmation and are single-use.
 - Artillery and cruisers fire into the next territory without being hit back.
 - Terrain matters: armor on plains and desert, infantry in cities, forests and mountains.
   Mountains can be fortified further than anywhere else.

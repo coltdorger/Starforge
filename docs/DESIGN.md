@@ -62,15 +62,15 @@ world budget to keep opening recruitment and fortification affordable.
 | Mountains | +30% | Infantry | Slowest to enter. Fortify to level 4, higher than anywhere else |
 | Desert | none | Armor, aircraft | Infantry weaker |
 | Urban | +25% | Infantry | Armor weaker. Fortify to level 3 |
-| Ocean | none | Ships | Land units must be carried by transports |
+| Ocean | none | Ships | Strategic Sealift automatically embarks troops |
 
 Each fortification level adds 10% defense. Mega cities add another 10%. The cap is 70%.
 
 ### Air operations
 
-Save version 10 requires the expanded map and includes air orders, fuel, fallout, automatic defenses, retaliation,
+Save version 11 requires the expanded map and includes air orders, fuel, fallout, automatic defenses, retaliation,
 battle history, Ministry decisions, meter changes, capstone costs and exile.
-Earlier saves cannot be resumed. The engine advances in hourly
+Version 10 saves migrate on load. Earlier atlases cannot be resumed. The engine advances in hourly
 ticks. A direct flight takes great-circle kilometers divided by the unit's own
 speed, arriving on the first tick at or after that time. Longitudes wrap over
 the Pacific. Flying over a territory never triggers combat there.
@@ -82,7 +82,6 @@ the Pacific. Flying over a territory never triggers combat there.
 | Stealth Fighter | 12,200 | 6,000 | 2 |
 | Heavy Bomber | 16,200 | 8,000 | 1 |
 | AWACS | 11,200 | 5,500 | 0 |
-| Airlift | 13,200 | 6,500 | 0 |
 | Wyvern | 7,400 | 3,600 | 2 |
 | Sun Weaver | 5,000 | 2,400 | 2 |
 
@@ -94,9 +93,10 @@ reserve halves service speed. An aircraft may leave early with enough fuel
 and, for a strike, at least one complete charge.
 
 - A move to a friendly city, mega city or sea zone with a stationary friendly
-  carrier rebases the aircraft. Home changes on arrival. Airlifts can take
-  three ordinary land units each between bases. Cargo follows diversions and
-  recalls. Remaining surface units use their usual link routes and transport rules.
+  carrier rebases the aircraft. Home changes on arrival.
+- Strategic Airlift follows Air Wings. It automatically carries ground-only orders
+  directly between friendly cities within 13,200 km at 210 km/h. In transit,
+  the troops cannot capture or fight. Once airborne, wait for landing to retask.
 - Other moves patrol. Aircraft fight on station and spend 100 km per hour
   until the return distance plus reserve remains. Recall starts the return
   early. Losing a base destroys parked aircraft and diverts airborne aircraft
@@ -116,9 +116,13 @@ usual Spire resistance to aircraft other than heavy bombers. A fort level has
 100 HP. Excess damage or damage against a departed target is lost. Local
 defenders with air attack fire during the pass using normal combat rules.
 
-Missiles launch once from their original site, never rebase and have no fuel
-or return leg. Cruise missiles reach 4,000 km and deal 180 damage to one
-target. Nuclear missiles reach 12,000 km. Each incoming missile gets a seeded
+Missiles have their own domain, counters, production tab and totals. Their combat
+target class remains air to preserve existing defenses. A conventional battery stays
+at its launch site and replenishes one round after 24 hours. Stationary destroyers
+have a 36-hour cooldown. Their launch point is their actual position. Both launch
+one independent 4,000 km cruise missile for 180 HP against one target. A round
+remains in flight even if the launcher is lost. Nuclear missiles reach 12,000 km
+and are consumed without replenishment. Each incoming missile gets a seeded
 interception roll at arrival. Add local enemy landing defense fractions or,
 where absent, one percentage point per effective air attack point, capped at
 75%. Interception consumes the missile without an impact.
@@ -165,7 +169,7 @@ can follow. The two responses change public opinion without binding future order
 
 Enabled by default in both modes. Each day automatic production spends first
 on up to four orders. At most two automatic fort projects run concurrently,
-one level at a time, preserving 320 credits and 120 materials. Manual projects
+one level at a time, preserving 320 dollars and 120 materials. Manual projects
 take precedence and can take over paid work without a second charge.
 
 Rank revealed landings first, then contested or enemy-adjacent territory,
@@ -178,15 +182,42 @@ summarizes starts once per day.
 ### Navy
 
 - Ships are built in coastal cities and move through sea zones and coastal ports.
-- Transport ships carry 6 land units each. Ordinary land units need transport ships or airlifts to cross water.
+- Strategic Sealift follows Naval Yards. Ground orders automatically embark at a connected port, move at 35 km/h across sea links and resume normal speed inland. Each lift project costs 1,500 research. Neither needs a separate formation.
 - Cruisers bombard adjacent coastal territories from the sea.
 - Destroyers protect fleets from aircraft.
 - The Elven have no navy. Their Wyverns and Siege Casters can attack ships once they appear.
 
+## Delegated command
+
+Intel offers Off, Guard cities and Counterattack. The commander starts a paused
+clock at 10×. Once per day it fills empty research and doctrine slots and negotiates
+coalition membership. Routine event decisions use the first affordable option,
+then the second or the event fallback. Manual selections of doctrine and research
+already underway take precedence. Locked formations and movement holds stay out
+of the reserve pool. Orders already issued finish after switching off.
+
+Every six hours the commander checks visible landing warnings and threats, dispatches
+nearby troops, digs in, patrols and fires conventional missiles. It leaves nuclear
+authorization and dollar printing to the player. Guard cities keeps four ground
+units per objective when available. Counterattack retains one and concentrates
+the rest at the front. An optional priority city requests eight defenders, up to
+fourteen under attack. Balanced automation emphasizes cruise batteries and ground
+units with command active and raises the normal force target by 60. The daily
+production planner skips unaffordable choices while protecting the existing reserves.
+
 ## Resources
 
-Credits, manpower, materials, energy, and research. Mega cities produce all five. Unit upkeep is
-paid in credits and energy, and running out of either makes units fight at 75%.
+Dollars, manpower, materials, energy, and research. Mega cities produce all five. Unit upkeep is
+paid in dollars and energy, and running out of either makes units fight at 75%.
+
+Opening cash rises from $800 to $1,500. Gross daily dollar revenue is multiplied
+by 1.45 before upkeep. Printing $1,000 adds four percentage points of inflation.
+Real revenue is divided by 1 + inflation / 100. Nominal prices remain stable in
+the interface. Printed dollars, current inflation and peak inflation persist in the
+save for future reconstruction. The internal resource key remains credits for
+compatibility. Version 10 lift formations are retired and grant their capability.
+Unfinished lift contracts are refunded. New starts replace those slots with
+fighters and marines, keeping initial headcounts constant.
 
 ## Units
 
@@ -236,7 +267,7 @@ Two meters from 0 to 100, both neutral at 60.
 | | Morale | Alliance Unity |
 |---|---|---|
 | Means | The public's will to keep fighting | How well Earth's nations work together |
-| Income | Credits and manpower, from -24% to +16% | Materials and research, from -24% to +16% |
+| Income | Dollars and manpower, from -24% to +16% | Materials and research, from -24% to +16% |
 | Combat | -18% to +12% damage | -12% to +8% damage |
 | Settles toward | A level set by mega cities held and territory occupied | 55, shifted by command doctrines |
 
@@ -266,11 +297,10 @@ reduces its effect. Trust scales benefits. US partners receive a smaller
 effect except for Allied outreach. Charter favors honest reporting. Mobilization
 lowers costs and leak risk at the expense of the credibility ceiling.
 
-Report ordinary territory losses and significant defeats honestly or suppress
-them. Suppression restores part of the actual loss. A daily leak can reverse
-that gain and more. Unanswered reports default to honesty on the next simulation
-tick. Mega-city falls, strikes and asteroid news are public. Journalists,
-popular films and defections can trigger decisions.
+Ordinary losses are reported honestly without a prompt. Morale consequences
+remain. Editions go to News. In manual play a mega-city loss or liberation
+opens a strategic decision. Other event choices remain available in Intel until
+the timeout. In delegated play city changes remain visible without stopping time.
 
 ### Doctrines
 

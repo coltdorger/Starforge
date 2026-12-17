@@ -6,14 +6,14 @@ See [Chapter 1 playtest results](CHAPTER_ONE_QA.md) for the current balance pass
 
 - Chapter 1, Defense of Earth: 120-day preparation, Elven landings, Spires, win and lose.
 - 199 land territories and 71 sea zones, six mega cities, terrain, fortification.
-- 37 units with full stat blocks, land, air and naval movement, transports, stand-off fire.
-- Two progressive research trees (22 items).
+- 35 active units, automatic researched airlift and sealift, and rechargeable cruise launchers.
+- Two progressive research trees (24 items).
 - Elven adaptation: no combined arms at first, escalating over four stages.
 - Doctrine tree: 20 doctrines in four branches with mutually exclusive paths.
 - Morale and Alliance Unity, with strikes at low morale and capitulation at zero unless the pledge is active.
 - 21 random events with choices and consequences.
 - The Earth Dispatch: weekly editions and extras generated from what happened in the game.
-- Browser saves use version 10. See [balance and test evidence](BALANCE.md).
+- Browser saves use version 11. See [balance and test evidence](BALANCE.md).
 - Global relief map with 270 territory polygons, framed stack counters, route lines and a minimap.
 - Individual panoramas and inspectable 3D districts in 49 cities.
 - Assembly works, research campuses, field hospitals and coastal naval yards.
@@ -38,7 +38,11 @@ See [Chapter 1 playtest results](CHAPTER_ONE_QA.md) for the current balance pass
 - Water coordinates, fleet stations, coastal support bands and point patrols.
 - [Campaign tuning and benchmark method](COMMAND_BALANCE.md) and [paired captures](../design/ui/).
 
+- Auto commander with city priorities, automatic public reporting, dollar issuance and persistent wartime inflation.
+
 ## Future work
+
+- Use printed dollars and saved inflation in reconstruction and the space economy.
 
 - Check sustained frame pacing in a long-running campaign on additional laptop GPUs.
 - Refine water segments around islands and add inter-zone station handoff.
