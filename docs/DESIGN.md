@@ -22,17 +22,59 @@ air power, or naval fire. The longer the war lasts, the more they learn:
 | 2 Adapting | 25 to 44 | Wyverns (aircraft) appear, and ground units gain anti-air fire |
 | 3 Adapted | 45 and later | Larger landings and +15% damage |
 
-So the faster the player wins, the weaker the enemy they face. New waves only arrive while at
-least one Spire stands, so destroying Spires early ends the war early.
+Destroying Spires cuts off their local reinforcements and cancels weekly drops
+outside the 72-hour commitment window. The three fleets in orbit can still
+navigate independently.
 
 ## Flow and time
 
 - Real time with pause and 1x, 2x, 5x, 10x. At 1x, one in-game hour passes per second.
 - Preparation: 120 in-game days before the first landings.
-- Invasion: a first wave of 4 landings, then a wave every 7 days for as long as a Spire stands.
-- Win: no Elven units, Spires, or Elven-held territory remain and all inbound asteroids have resolved.
+- First contact brings four landings in Unified Earth or twelve in US President.
+- Major assaults follow every 21 days on three fronts. The fifth and tenth bring
+  larger forces. The tenth attacks five fronts after 210 days of war. Talks can
+  delay the schedule. Between assaults, surviving Spires guide smaller weekly drops.
+- Reclaim every territory, eliminate all Elven forces and Spires, and resolve
+  pending landings and asteroids. Victory comes when Earth shoots down the last fleet.
 - Lose: all six mega cities are Elven-held, or morale falls to zero and the governments
   capitulate. Never Surrender changes both defeat rules as described below.
+
+### Orbital defense and recovery
+
+Earth charges its network by one point each day of the invasion. Orbital Tracking,
+Salvage Analysis and Orbital Defense each add one point per day. The first two
+operational orbital batteries add one apiece. Every shot costs 210 points.
+Firing is automatic once the fleet is exposed. Salvage crews recover technology
+from a distinct friendly region selected for controlled reentry away from cities.
+
+| Fleet | Earliest shot | Recovery |
+|---|---|---|
+| Vanguard | Assault 3 | Guidance arrays add 15 percentage points to landing defense |
+| Siege fleet | Assault 7 | Shield emitters add 10 more points, still capped at 75% |
+| Command fleet | Assault 10 and Earth secured | Interstellar drive saved for the space program |
+
+With baseline charging, three shots take 630 days. If the network is still
+charging after assault ten, the command fleet sends reserves every 21 days.
+There is no arbitrary defeat at two years. Ground resistance can extend the war.
+
+### Estimated human deaths
+
+The running estimate includes all human factions. A destroyed formation counts
+once, based on its personnel in `src/game/casualties.ts`. For example, infantry
+represent 1,000 people, tanks 180 and a fighter squadron 12. Expended missiles,
+repairable damage and cancelled contracts contribute zero. Losses remain separate
+from recruitment costs and the existing morale rules.
+
+| Civilian event | Region | City | Mega city |
+|---|---:|---:|---:|
+| Hour of combat dealing damage | 2 | 25 | 100 |
+| Elven capture | 200 | 5,000 | 25,000 |
+| Nuclear detonation | 10,000 | 500,000 | 2,500,000 |
+| Asteroid | 5,000 | 250,000 | 1,250,000 |
+| Intercepted asteroid fragments | 500 | 25,000 | 125,000 |
+
+These are fictional tuning values. Sea zones and evacuated wreck sites add zero.
+Older campaigns start the counter at migration because earlier deaths cannot be reconstructed.
 
 ## Map
 
@@ -68,9 +110,9 @@ Each fortification level adds 10% defense. Mega cities add another 10%. The cap 
 
 ### Air operations
 
-Save version 11 requires the expanded map and includes air orders, fuel, fallout, automatic defenses, retaliation,
+Save version 12 requires the expanded map and includes air orders, fuel, fallout, automatic defenses, retaliation,
 battle history, Ministry decisions, meter changes, capstone costs and exile.
-Version 10 saves migrate on load. Earlier atlases cannot be resumed. The engine advances in hourly
+Versions 10 and 11 migrate on load. Legacy service-specific policies become Balanced. Earlier atlases cannot be resumed. The engine advances in hourly
 ticks. A direct flight takes great-circle kilometers divided by the unit's own
 speed, arriving on the first tick at or after that time. Longitudes wrap over
 the Pacific. Flying over a territory never triggers combat there.
@@ -168,7 +210,11 @@ can follow. The two responses change public opinion without binding future order
 ### Automatic fortification
 
 Enabled by default in both modes. Each day automatic production spends first
-on up to four orders. At most two automatic fort projects run concurrently,
+on up to six Quantity, four Balanced or two Quality orders. Quantity adds 40
+slots and rotates infantry, tanks and fighters. Quality waits for advanced
+research and includes elite troops, artillery, stealth aircraft and strategic
+weapons. Its limits include completed and queued orders for four carriers and
+three nuclear missiles. Launch authorization stays with the player. At most two automatic fort projects run concurrently,
 one level at a time, preserving 320 dollars and 120 materials. Manual projects
 take precedence and can take over paid work without a second charge.
 

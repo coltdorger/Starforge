@@ -32,7 +32,7 @@ Then open the address it prints (usually http://localhost:5173).
 - In **Intel → Coalition summit**, spend influence on negotiations. A delegation grants command of its industry and forces at 100% support. Automatic production only uses idle allied cities and protects resource reserves. Select Manual to stop new automatic contracts.
 - Drag a counter to order it directly. Shift-drag to select a group. In the bottom tray, set the count and drag the tile to detach. Lock keeps formations separate. Right-click to order and Shift-right-click to add a waypoint.
 - Select aircraft to see their combat and rebase ranges. Select a fleet to see eligible coastlines and right-click water to position it. Open F1 for controls and settings.
-- Save version 11 upgrades version 10. Older maps require a new campaign. See [interface](docs/UI_SPEC.md) and [tuning](docs/COMMAND_BALANCE.md).
+- Save version 12 upgrades versions 10 and 11. Older maps require a new campaign. See [interface](docs/UI_SPEC.md) and [tuning](docs/COMMAND_BALANCE.md).
 - On first contact, 150–200 Elven formations arrive at 12 sites in the presidential campaign. Spires are counted separately. Occupied land produces new units after five uncontested days. Inspect captured regions for production timers.
 
 [Playtest report and screenshots](docs/CHAPTER_ONE_QA.md) · [Proposed story for Chapters 2 and 3](docs/AFTER_EARTH.md)
@@ -58,7 +58,9 @@ Then open the address it prints (usually http://localhost:5173).
 - Adopt doctrines in the Doctrine tab. Some choices close others for the rest of the war.
 - Watch morale and unity in the top bar. Random events will ask you for decisions that move
   them, and The Earth Dispatch reports how the war and your choices are going.
-- You win when no Elven units, Spires, or Elven-held territory remain. You lose if all six mega
+- In Intel, choose Quantity for basic forces, Balanced for combined arms or Quality for advanced equipment. Nuclear launches always require your authorization.
+- Track estimated human deaths and orbital defenses in Intel. Ten major assaults follow first contact at 21-day intervals. Destroy Spires to cut reinforcements and research orbital defenses to speed up fleet kills.
+- Reclaim all territory and clear the invasion so Earth can shoot down the command fleet and salvage its drive. You lose if all six mega
   cities fall, or if morale collapses to zero.
 
 The game saves in your browser once per in-game day and when you press Save.

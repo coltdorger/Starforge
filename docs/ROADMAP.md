@@ -13,7 +13,7 @@ See [Chapter 1 playtest results](CHAPTER_ONE_QA.md) for the current balance pass
 - Morale and Alliance Unity, with strikes at low morale and capitulation at zero unless the pledge is active.
 - 21 random events with choices and consequences.
 - The Earth Dispatch: weekly editions and extras generated from what happened in the game.
-- Browser saves use version 11. See [balance and test evidence](BALANCE.md).
+- Browser saves use version 12. See [balance and test evidence](BALANCE.md).
 - Global relief map with 270 territory polygons, framed stack counters, route lines and a minimap.
 - Individual panoramas and inspectable 3D districts in 49 cities.
 - Assembly works, research campuses, field hospitals and coastal naval yards.

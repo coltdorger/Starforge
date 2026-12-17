@@ -52,6 +52,20 @@ Open Keys or F1 to inspect and change bindings. Press Z to overlay two letters o
 | F2–F5 | Standard, Assault, Probe, Bombard |
 | F6–F9 | Hold defense, Defend, Delay, Ambush |
 
+## War progress
+
+Intel puts Manual, Quantity, Balanced and Quality directly below the treasury.
+The description shows the daily limit and force mix. Budget and orders lists
+queued contracts. A policy change preserves paid work.
+
+Human deaths shows a worldwide estimate split into military and civilian deaths,
+with the current week below it. Nuclear confirmation previews the estimated
+civilian toll. News and the ending report repeat the totals.
+
+Orbital defense tracks the next assault, charge rate, firing conditions and
+recovered technology. A fleet kill briefly centers the view on the falling
+ships. Choose a wreck in Intel to revisit its site after impact.
+
 ## Visual standards
 
 Use Segoe UI or the platform UI font with tabular figures. Reserve IBM Plex Mono for numeric readouts. Body text is 15 px with 1.45 line height, controls are 14 px and compact text is 13 px. At viewport widths of 1800 px and above, increase each size by 1 px. Spacing increments are 4, 8 and 16 px. Radius is 2 px with no elevation. Use opaque surfaces #0d1319, #151d25 and #22303c. Rules use #405568. Text is #eef3f6 or #c2d1dd. Earth and Elven accents are #81ceff and #e2acff. Good, warning and danger use #80ddae, #ffd17e and #ff998c. The alternative palette uses #8cdbff and #ffc480 for sides and #9fe1cc, #ffdf94 and #ff9cb3 for status.

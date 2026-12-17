@@ -45,3 +45,21 @@ Resource order is credits, manpower, materials, energy and research. Global gros
 ## Verification
 
 Run npm test, npm run typecheck and npm run build. With Vite on port 5173, npm run browser runs the isolated Chrome scenario and refreshes the after captures. The baseline used 8413def. At 1366 × 768 and 2560 × 1440 the three opaque panels measured 15.22 to 1 primary text contrast with zero horizontal overflow at default scale. The frame sample pans for 5 seconds with 360 units at 1366 × 768 on this Intel Graphics host. The before run measured 60.06 animation callbacks per second. The expanded map measured 60.01 callbacks and 59.81 renderer frames per second. Only the after run counted renderer frames independently. This is a local synthetic load test. A complete late campaign on a separate mid-range laptop remains unverified.
+
+## Orbital campaign benchmark
+
+Run `node tests/commander.mjs 1 10 president offense quality` from the project
+root. Change the mode, commander and production arguments to reproduce each row.
+The runner uses seeds 1–10, advances hourly without player input and stops at
+850 campaign days. War days exclude preparation. Military deaths are estimated
+means rounded down. Repeated seeds across strategies are paired comparisons.
+
+| Campaign | Commander | Production | Wins | War days (rounded) | Military deaths |
+|---|---|---|---:|---:|---:|
+| president | offense | quantity | 10/10 | 211–220 | 307,032 |
+| president | offense | balanced | 10/10 | 214–233 | 160,040 |
+| president | offense | quality | 10/10 | 211–224 | 93,404 |
+| president | defense | balanced | 10/10 | 212–227 | 153,973 |
+| unified | offense | balanced | 10/10 | 227–239 | 217,702 |
+
+These samples cover specific openings. They do not establish a guaranteed win rate.
