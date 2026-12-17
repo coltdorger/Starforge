@@ -94,7 +94,7 @@ export function forecast(s:GameState,id:string,stage:number,victims=present(s,id
   const foes=killed.filter(v=>v.faction==='elven'), spires=foes.filter(v=>v.type==='spire').length;
   const reward=foes.length?(s.successes?2:6)+Math.min(4,Math.floor(foes.length/3)):0;
   const risk=Math.min(.95,.25+.12*(s.nuclearUses??0)+(spires?.25:0)+.08*stage);
-  const net=reward+4*spires+.04*foes.length-.15*(killed.length-foes.length)-nuclearCost(s,id).morale;
+  const net=reward+4*spires+.04*foes.length-.1*(killed.length-foes.length)-nuclearCost(s,id).morale;
   return {reward,risk,net};
 }
 const blast=(u:Unit)=>UNITS[u.type].class==='structure'?1000:350;
@@ -112,8 +112,8 @@ function detonate(s:GameState,u:Unit,damage:Damage,stage:number,warning:number){
   for(const v of victims)hit(damage,v,blast(v));
   devastate(s,id);
   s.nodes[id].fallout=FALLOUT_HOURS;
-  changeMorale(s,reward);
-  changeMorale(s,-cost.morale);
+  changeMorale(s,reward,'Strike victory');
+  changeMorale(s,-cost.morale,'Civilian damage');
   changeUnity(s,-cost.unity);
   if(s.presidency){
     const support=s.presidency.support;
@@ -150,7 +150,7 @@ function impacts(s:GameState,damage:Damage){
     for(const v of present(s,id))hit(damage,v,blast(v)*(broken?.2:1));
     if(!broken)devastate(s,id);
     ns.recovery=Math.max(ns.recovery??0,broken?96:240);
-    changeMorale(s,broken?-3:n.kind==='mega'?-25:-16);
+    changeMorale(s,broken?-3:n.kind==='mega'?-25:-16,'Asteroid');
     if(s.presidency&&commandOf[id]!==US)changeUnity(s,broken?-1:-6);
     (s.effects??=[]).push({node:id,hour,kind:broken?'fragments':'asteroid',from:{lon:n.lon,lat:n.lat}});
     s.impacts=(s.impacts??0)+1;

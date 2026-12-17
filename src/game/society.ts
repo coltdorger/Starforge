@@ -2,6 +2,9 @@
 // Plain rules code like engine.ts. The engine calls the on...() hooks when things happen on
 // the map, and societyTick() once per in-game hour.
 
+import {adjust,changes} from './ledger';
+import {badNews,leak,ministryTick,power} from './ministry';
+
 import { DOCTRINES, emptyMods, type Mods } from '../data/doctrines';
 import { EVENTS, EVENT_LIST, EVENT_TIMEOUT, INDECISION_UNITY, type EventDef, type EventOption } from '../data/events';
 import { LAND_NODES, MEGA_CITIES, NODES } from '../data/map';
@@ -44,20 +47,20 @@ export function unityLabel(v: number): string {
   return v >= 75 ? 'United' : v >= 50 ? 'Cooperative' : v >= 25 ? 'Strained' : 'Fractured';
 }
 
-export function changeMorale(s: GameState, delta: number): void {
+export function changeMorale(s: GameState, delta: number,reason='Public response') {
   if (delta < 0) delta *= 1 - Math.min(0.6, getMods(s).moraleShield);
-  s.morale = clamp(s.morale + delta, 0, 100);
+  return adjust(s,'morale',delta,reason);
 }
 
-export function changeUnity(s: GameState, delta: number): void {
-  s.unity = clamp(s.unity + delta, 0, 100);
+export function changeUnity(s: GameState, delta: number,reason='Alliance response') {
+  return adjust(s,'unity',delta,reason);
 }
 
 /** Where morale settles if nothing else happens: it follows how the war is going. */
 export function moraleTarget(s: GameState): number {
   const megas = MEGA_CITIES.filter((m) => s.nodes[m.id].owner === 'human').length;
   const occupied = LAND_NODES.filter((n) => s.nodes[n.id].owner === 'elven').length;
-  return clamp(25 + megas * 6 - Math.min(15, occupied * 0.5), 5, 95);
+  return clamp(25 + megas * 6 - Math.min(15, occupied * 0.5), megas?45:5, 95);
 }
 
 export function unityTarget(s: GameState): number {
@@ -111,8 +114,9 @@ function doctrineTick(s: GameState): void {
   s.doctrines[d.id] = true;
   s.doctrine = null;
   s.doctrineHours = 0;
-  if (d.morale) changeMorale(s, d.morale);
-  if (d.unity) changeUnity(s, d.unity);
+  if(d.id==='free_press_charter')s.press.cred=Math.min(100,s.press.cred+10);
+  if (d.morale) changeMorale(s, d.morale,d.name);
+  if (d.unity) changeUnity(s, d.unity,d.name);
   s.week.doctrines.push(d.name);
   addLog(s, `Doctrine adopted: ${d.name}.`, 'good');
 }
@@ -122,6 +126,9 @@ function doctrineTick(s: GameState): void {
 function eligible(s: GameState, e: EventDef): boolean {
   if (s.eventsSeen.includes(e.id)) return false;
   const w = e.when;
+  if(w.press==='hidden'&&!s.press.hidden.some(x=>x.leaked===undefined))return false;
+  if(w.press==='news'&&!power(s,'news'))return false;
+  if(w.press==='low'&&s.press.cred>=45)return false;
   if(w.impact&&!s.impacts)return false;
   if (w.phase && s.phase !== w.phase) return false;
   if (w.minOccupied && LAND_NODES.filter((n) => s.nodes[n.id].owner === 'elven').length < w.minOccupied) return false;
@@ -173,8 +180,14 @@ export function resolveEvent(s: GameState, index: number): string | null {
   r.manpower = Math.max(0, r.manpower + (e.manpower ?? 0));
   r.materials = Math.max(0, r.materials + (e.materials ?? 0));
   r.energy = Math.max(0, r.energy + (e.energy ?? 0));
-  if (e.morale) changeMorale(s, e.morale);
-  if (e.unity) changeUnity(s, e.unity);
+  if(def.id==='journalist'){
+    const story=s.press.hidden.find(x=>x.leaked===undefined);
+    if(story)leak(s,story);
+  }
+  const hostile=['cult','elven_broadcast'].includes(def.id);
+  if(hostile)changeMorale(s,-(1-s.press.cred/100)*5*(1-.5*power(s,'rumor')),'Hostile broadcasts');
+  if(e.morale)changeMorale(s,e.morale*(def.id==='sensation'?power(s,'news'):1),def.title);
+  if(e.unity)changeUnity(s,e.unity,def.title);
   if (e.research) {
     const active = [s.research.technology, s.research.military].filter((x): x is string => !!x);
     for (const id of active) s.progress[id] = (s.progress[id] ?? 0) + e.research / active.length;
@@ -283,7 +296,7 @@ function weeklyEdition(s: GameState, stage: number): void {
 
   let home = `${trend(s.morale, w.moraleStart, 'Public confidence')} ${trend(s.unity, w.unityStart, 'Cooperation between allied governments')}`;
   if (s.morale < UNREST_MORALE) home += ' Strikes and protests are spreading, and ministers privately fear the public will not stand much more.';
-  stories.push({ title: 'The Home Front', text: home });
+  stories.push({ title: 'The Home Front', text: home+(s.press.cred<45?' Readers openly question the official figures.':'') });
 
   if (w.techs.length || w.doctrines.length) {
     let text = '';
@@ -291,7 +304,7 @@ function weeklyEdition(s: GameState, stage: number): void {
     if (w.techs.length) text += `Laboratories and proving grounds delivered ${listNames(w.techs)}.`;
     stories.push({ title: 'Council and Science', text: text.trim() });
   }
-  stories.push(...w.stories.slice(0, 3));
+  stories.push(...w.stories);
 
   publish(s, 'weekly', headline, deck, stories);
   s.week = newWeek(s);
@@ -329,9 +342,11 @@ export function onCapture(s: GameState, node: string, invader: 'human' | 'elven'
   const n = NODES[node];
   const mega = n.kind === 'mega';
   if (invader === 'elven') {
-    s.week.lost.push(node);
-    changeMorale(s, mega ? -10 : -1.5);
+    s.quietSince=s.hour;
+    const hit=changeMorale(s,(mega?-10:-1.5)*(1-.35*power(s,'know',node)),'Territory lost');
+    if(!mega)badNews(s,n.name+' has fallen.',-hit,node);
     if (mega) {
+      s.week.lost.push(node);
       changeUnity(s, -4);
       publish(s, 'extra', `${n.name.toUpperCase()} FALLS`, 'One of Earth\'s six great cities is in enemy hands', [
         { title: 'The Last Reports', text: `Contact with the defenders of ${n.name} was lost overnight. Elven banners now fly over the city center.` },
@@ -340,7 +355,7 @@ export function onCapture(s: GameState, node: string, invader: 'human' | 'elven'
     }
   } else {
     s.week.freed.push(node);
-    changeMorale(s, mega ? 10 : 2);
+    changeMorale(s,mega?10:2,'Liberation');
     if (mega) {
       changeUnity(s, 3);
       publish(s, 'extra', `${n.name.toUpperCase()} LIBERATED`, 'Crowds fill the streets as Earth forces retake the city', [
@@ -352,7 +367,7 @@ export function onCapture(s: GameState, node: string, invader: 'human' | 'elven'
 
 export function onSpireDestroyed(s: GameState, node: string): void {
   s.week.spires++;
-  changeMorale(s, 4);
+  changeMorale(s,4,'Spire destroyed');
   if (s.spiresDestroyed === 1) {
     publish(s, 'extra', 'FIRST SPIRE DESTROYED', `The beacon at ${NODES[node].name} is brought down`, [
       { title: 'Proof', text: 'For the first time since the landings, an Elven Spire lies in ruins. Without it, no new forces can land there.' },
@@ -363,8 +378,11 @@ export function onSpireDestroyed(s: GameState, node: string): void {
 export function onLosses(s: GameState, human: number, elven: number): void {
   s.week.humanLosses += human;
   s.week.elvenLosses += elven;
-  if (human) changeMorale(s, -0.15 * human);
-  if (elven) changeMorale(s, 0.04 * elven);
+  if(human){
+    const remaining=3+(changes(s,'morale',24)['Unit losses']??0);
+    changeMorale(s,-Math.max(0,Math.min(remaining,.1*human*(1-.35*power(s,'know')))),'Unit losses');
+  }
+  if(elven)changeMorale(s,.04*elven,'Enemy losses');
 }
 
 export function onTech(s: GameState, name: string): void {
@@ -386,23 +404,29 @@ export function onEnd(s: GameState): void {
 
 /** Called once per in-game hour. `stage` is the Elven adaptation stage. */
 export function societyTick(s: GameState, stage: number): void {
+  while(s.ledger.length&&s.ledger[0].hour<=s.hour-WEEK)s.ledger.shift();
   doctrineTick(s);
+  ministryTick(s);
 
   // Both meters drift toward where the state of the war says they should be.
   const mt = moraleTarget(s), ut = unityTarget(s);
-  s.morale += clamp(mt - s.morale, -1, 1) / 24;
-  s.unity += clamp(ut - s.unity, -0.5, 0.5) / 24;
-  if (s.shortage) changeMorale(s, -1 / 24);
-  s.morale = clamp(s.morale, 0, 100);
-  s.unity = clamp(s.unity, 0, 100);
+  adjust(s,'morale',clamp(mt-s.morale,-1,1.6)/24,'Target drift');
+  adjust(s,'unity',clamp(ut-s.unity,-.5,.5)/24,'Target drift');
+  if(MEGA_CITIES.some(n=>s.nodes[n.id].capture||s.battles.includes(n.id)))s.quietSince=s.hour;
+  if(s.hour-s.quietSince>=24&&s.morale<mt)changeMorale(s,.2/24,'Quiet front');
+  if(s.shortage)changeMorale(s,-1/24,'Shortage');
 
   // Unrest: when morale is breaking, strikes shut down production.
   if (s.morale < UNREST_MORALE && s.hour % 24 === 0 && rand(s) < 0.3) {
-    const cities = LAND_NODES.filter((n) => s.nodes[n.id].owner === 'human' && n.kind !== 'region' && s.nodes[n.id].strike === 0);
+    const cities = LAND_NODES.filter((n) => s.nodes[n.id].owner === 'human' && n.kind !== 'region' && s.nodes[n.id].strike === 0 && (s.nodes[n.id].protectedUntil??0)<=s.hour);
     if (cities.length) {
       const city = cities[Math.floor(rand(s) * cities.length)];
-      s.nodes[city.id].strike = 48;
-      addLog(s, `A general strike has shut down ${city.name} for two days.`, 'bad');
+      const ns=s.nodes[city.id],rumor=power(s,'rumor',city.id);
+      const chance=(ns.facilities?.includes('station')?.5:1)*(1-rumor*.5);
+      if(chance===1||rand(s)<chance){
+        ns.strike=Math.round(48*(1-rumor*.5));
+        addLog(s,'A general strike has shut down '+city.name+' for '+ns.strike+' hours.','bad');
+      }
     }
   }
 

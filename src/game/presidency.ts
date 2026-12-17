@@ -1,3 +1,4 @@
+import {adjust} from './ledger';
 import { commandRegions } from '../data/forces';
 import { NODES } from '../data/map';
 import { UNITS } from '../data/units';
@@ -63,7 +64,7 @@ export function negotiate(s:GameState,name:string,key:Offer){
   p.cooldown[name]=s.hour+48;
   p.support[name]=Math.min(100,p.support[name]+offer.gain);
   if(entitled(s,name)){
-    s.unity=Math.min(100,s.unity+3);
+    adjust(s,'unity',3,'Diplomacy');
     addLog(s,name+' has accepted US command. Forces and industry are available.','good');
   }else addLog(s,name+' support for US leadership reached '+p.support[name]+'%.','info');
   return null;

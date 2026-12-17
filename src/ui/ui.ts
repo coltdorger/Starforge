@@ -1,6 +1,7 @@
 // DOM interface: top bar, territory panel, research and event panel, and modals.
 // It reads GameState and reports clicks through the handlers; it never changes state itself.
 
+import {trend,breakdown} from './ministry';
 import { airRow } from './air';
 import { combatRadius, SERVICE, missile } from '../game/air';
 import { commandsUnit, governs, commandOf } from '../game/presidency';
@@ -53,6 +54,7 @@ export interface Handlers {
   research(id: string): void;
   info(type: string): void;
   adopt(id: string): void;
+  ministry(action:string,id:string):void;
   home(): void;
   cancelDoctrine(): void;
   paper(id: number): void;
@@ -140,6 +142,8 @@ export class UI {
       case 'fort': this.h.fortify(); break;
       case 'research': this.h.research(v); break;
       case 'info': this.h.info(v); break;
+      case 'ministry':case 'fund':case 'campaign':case 'stop-campaign':case 'report':case 'suppress':
+        this.h.ministry(a,v);break;
       case 'home': this.h.home();break;
       case 'adopt': {
         const d=DOCTRINES[v];
@@ -256,7 +260,7 @@ export class UI {
       ${res('Credits', r.credits, inc.credits)}${res('Manpower', r.manpower, inc.manpower)}
       ${res('Materials', r.materials, inc.materials)}${res('Energy', r.energy, inc.energy)}
       <span class="res"><label>Research</label> <b>${Math.round(inc.research)}</b><small>/d</small></span>
-      ${this.meter('Morale', s.morale, moraleLabel(s.morale))}${this.meter('Unity', s.unity, unityLabel(s.unity))}
+      ${this.meter('Morale', s.morale, moraleLabel(s.morale)+trend(s,'morale'))}${this.meter('Unity', s.unity, unityLabel(s.unity)+trend(s,'unity'))}
       <div class="file"><button data-a="save">Save</button><button data-a="new">New game</button></div></div>
       <div class="timeline"><strong>${clock(s.hour)}</strong>${speeds}
       ${s.event ? `<button class="alert" data-a="event">Decision needed: ${esc(EVENTS[s.event.id].title)} (${EVENT_TIMEOUT - (s.hour - s.event.hour)}h)</button>` : ''}
@@ -337,11 +341,13 @@ export class UI {
 
   homeHtml(s:GameState){
     const delta=(n:number)=> (n>=1?'+':'')+Math.round((n-1)*1000)/10+'%';
-    return `<h1>Home front</h1>
+    return `<h1>Home front</h1><button data-a="ministry">Ministry of Information</button>
       <h3>Morale · ${Math.round(s.morale)}% · ${moraleLabel(s.morale)}</h3>
+      ${breakdown(s,'morale')}
       <p>Combat ${delta(moraleCombat(s))}　·　Credits and manpower ${delta(moraleEconomy(s))}</p>
       <p>Current target ${Math.round(moraleTarget(s))}%. Hold mega cities and liberate occupied territories to raise it. Strikes can begin below 25%. Zero morale ends the war.</p>
       <h3>Unity · ${Math.round(s.unity)}% · ${unityLabel(s.unity)}</h3>
+      ${breakdown(s,'unity')}
       <p>Combat ${delta(unityCombat(s))}　·　Materials and research ${delta(unityEconomy(s))}</p>
       <p>Current target ${Math.round(unityTarget(s))}%. Doctrines shape the alliance. Respond to events before time runs out.</p>
       <h3>This week</h3><p>Earth losses　${s.week.humanLosses}　·　Elven losses　${s.week.elvenLosses}　·　Spires destroyed　${s.week.spires}</p>

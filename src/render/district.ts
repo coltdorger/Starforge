@@ -111,7 +111,11 @@ export function district(id: string, state: NodeState, detail=false) {
     }
   }
   for(const f of state.facilities ?? []){
-    if(f==='hospital'){
+    if(f==='station'){
+      block(0,-1.16,.45,.31,.1,.42,0x536777);
+      block(0,-1.16,.12,.12,.52,1.8,0xffffff,.035);
+      for(const y of [1,1.55,2.1])block(0,-1.16,.19,.19,y,.14,0xe45532);
+    }else if(f==='hospital'){
       block(.72,.86,.62,.53,.1,1,0xc5d6df);
       windows(.72,.86,.62,.53,.11,.91);
       block(.72,.86,.42,.12,1.11,.04,0xbf4641);

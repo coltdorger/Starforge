@@ -100,6 +100,8 @@ export interface NodeState {
   fort: number;
   autoFort?: boolean;
   excludeFort?: boolean;
+  protectedUntil?:number;
+  landingHour?:number;
   recovery?:number;
   fallout?: number;
   fortDamage?: number;
@@ -161,7 +163,19 @@ export interface LogEntry {
 export type Phase = 'prep' | 'invasion' | 'won' | 'lost';
 
 export type Policy = 'manual' | 'balanced' | 'ground' | 'air' | 'naval';
+export interface Story {text:string;loss:number;hour:number;leaked?:number;node?:string}
+export interface Battle {node:string;start:number;human:number;elven:number;odds:boolean;landing:boolean;spire:boolean}
 export interface GameState {
+  ledger:{hour:number;key:'morale'|'unity';reason:string;actual:number}[];
+  quietSince:number;
+  activeBattles:Record<string,Battle>;
+  history:(Battle & {end:number;winner:'human'|'elven'|'draw'})[];
+  streak:number;
+  press:{
+    funding:number;cred:number;lastHidden:number;pending:Story[];hidden:Story[];
+    active:{id:string;end:number;power:number}[];
+    fatigue:Record<string,{until:number;power:number}>;
+  };
   presidency?: { release?: 'open'|'joint'|'cautious'; firstWave?:number; influence:number; support:Record<string,number>; cooldown:Record<string,number> };
   escalation?:number;
   nuclearUses?:number; successes?:number; impacts?:number;

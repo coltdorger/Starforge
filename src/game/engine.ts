@@ -2,6 +2,7 @@
 // unit tested and later run on a server. The whole game is one JSON-serializable GameState that
 // advances one in-game hour per tick().
 
+import {finishBattles} from './battles';
 import { efficiency,travelSpeed,flightRange } from './formations';
 import { advanceAir, airBlock, base, checkBases, inTransit, launch, missile, syncCargo } from './air';
 import { falloutTick, resolveStrikes, present } from './strikes';
@@ -22,7 +23,7 @@ import type { Faction, GameState, Resources, Unit, UnitClass } from './types';
 
 export { addLog } from './core';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const PREP_HOURS = 120 * 24;
 export const WAVE_INTERVAL = 7 * 24;
 export const WAVE_NOTICE = 72 + 24 + 36; // Orbital tracking, doctrine and the best regional bonus
@@ -90,6 +91,8 @@ export function createUnifiedGame(seed=1){return createGame(seed,'unified')}
 
 export function createGame(seed = 1, mode:'president'|'unified'='president'): GameState {
   const s: GameState = {
+    ledger:[],quietSince:0,activeBattles:{},history:[],streak:0,
+    press:{funding:0,cred:80,lastHidden:-24,pending:[],hidden:[],active:[],fatigue:{}},
     autoFortify:true,
     version: SAVE_VERSION,
     rng: seed | 0,
@@ -451,7 +454,7 @@ function production(s: GameState): void {
   for (const n of LAND_NODES) {
     const ns = s.nodes[n.id];
     if (ns.owner !== 'human'||ns.fallout) continue;
-    if (ns.strike > 0) { ns.strike--; continue; } // a general strike halts all work here
+    if (ns.strike > 0) { if(!--ns.strike)ns.protectedUntil=s.hour+120; continue; } // a general strike halts all work here
     const paused=ns.autoFort && (ns.recovery||!s.autoFortify||ns.excludeFort||ns.capture||!governs(s,n.id)||activeForts>=AUTO_FORT_LIMIT);
     if(ns.autoFort&&!paused)activeForts++;
     if (!paused && ns.fortHours > 0 && --ns.fortHours === 0) {
@@ -846,6 +849,7 @@ function invasion(s: GameState): void {
       onLandingRepelled(s);
       continue;
     }
+    s.nodes[l.node].landingHour=s.hour;
     if (!beacon) { spawn(s, 'spire', l.node); slots--; }
     const lost = l.units.length - landed;
     addLog(s, `Elven forces landed at ${name}${lost ? ` (${lost} shot down on approach)` : ''}.`, 'bad');
@@ -996,10 +1000,11 @@ function combat(s: GameState): void {
     byNode.get(u.node)![u.faction].push(u);
   }
   const damage = new Map<number, number>();
-  const battles: string[] = [];
+
   for (const [node, sides] of byNode) {
     if (sides.human.length && sides.elven.length) {
-      battles.push(node);
+      s.activeBattles[node]??={node,start:s.hour,human:0,elven:0,odds:sides.human.length<sides.elven.length,
+        landing:s.nodes[node].landingHour===s.hour,spire:false};
       // Ranged units caught in close combat fight at half strength.
       for (const [att, def] of [[sides.human, sides.elven], [sides.elven, sides.human]] as const) {
         const scale=efficiency(att);
@@ -1028,12 +1033,8 @@ function combat(s: GameState): void {
     for (const [dest,group] of missions) fire(s,group,byNode.get(dest)![enemy],dest,efficiency(sides[side]),stage,damage);
   }
 
-  for (const nid of battles) {
-    if (!s.battles.includes(nid)) addLog(s, `Battle at ${NODES[nid].name}.`, 'info');
-  }
-  s.battles = battles;
-
   applyDamage(s,damage);
+  finishBattles(s,byNode);
 }
 
 function applyDamage(s:GameState,damage:Map<number,number>){
@@ -1052,6 +1053,8 @@ function applyDamage(s:GameState,damage:Map<number,number>){
     if (u.hp <= d) report[u.faction === 'human' ? 'humanLoss' : 'elvenLoss']++;
     u.hp -= d;
     if (u.hp > 0) continue;
+    const battle=s.activeBattles[u.node];
+    if(battle){battle[u.faction]++;if(u.type==='spire')battle.spire=true}
     if (u.faction === 'human') humanDead++; else elvenDead++;
     if (u.type === 'spire') {
       recordSpireLoss(s, u.node);
@@ -1153,6 +1156,7 @@ function checkEnd(s: GameState): void {
 /** Advances the game by one in-game hour. */
 export function tick(s: GameState): void {
   if (s.phase === 'won' || s.phase === 'lost') return;
+  if(s.phase==='invasion'&&s.morale<=0){checkEnd(s);return}
   s.hour++;
   contactTick(s);
   economy(s);

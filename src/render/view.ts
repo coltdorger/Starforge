@@ -441,6 +441,18 @@ export class MapView {
       this.stacks.add(marker);
     }
 
+    const notices=new Map<string,string>();
+    for(let i=s.history.length-1;i>=0&&s.history[i].end>s.hour-6;i--){
+      const b=s.history[i];
+      if(!notices.has(b.node))notices.set(b.node,b.winner==='draw'?'Draw':b.winner==='human'?'Victory':'Defeat');
+    }
+    for(const a of s.asteroids??[])notices.set(a.node,'☄ Asteroid · '+(a.hour-s.hour)+'h');
+    for(const [node,text] of notices)for(const layer of [this.unitLayer,this.stacks]){
+      const marker=label(text,'unit-label warn');
+      marker.position.copy(pos(NODES[node])).add(new THREE.Vector3(0,4,3));
+      layer.add(marker);
+    }
+
     // One marker per formation sharing location and orders. Merge on arrival.
     const slots=new Map<string,number>();
     for(const group of stacks(s)){

@@ -26,6 +26,7 @@ export interface EventOption {
 }
 
 export interface EventWhen {
+  press?:'news'|'hidden'|'low';
   impact?:boolean;
   phase?: 'prep' | 'invasion';
   /** At least this many territories are Elven-held. */
@@ -50,6 +51,18 @@ export interface EventDef {
 }
 
 export const EVENT_LIST: EventDef[] = [
+  {id:'journalist',title:'A reporter finds the files',weight:10,when:{press:'hidden'},fallback:0,
+   text:'A correspondent is going to print with evidence of a cover-up. The truth will come out.',
+   options:[{label:'Release the files',effects:{unity:2},news:'The Council opened the archives to independent review.'},
+   {label:'Defend the decision',effects:{unity:-2,morale:1},news:'Officials defended secrecy on grounds of public safety.'}]},
+  {id:'sensation',title:'A newsreel sensation',weight:4,when:{press:'news'},fallback:0,
+   text:'Queues stretch around the block for a film shot at the front.',
+   options:[{label:'Show it in schools',effects:{morale:2},news:'School halls filled for a screening of the latest front-line film.'},
+   {label:'Tour the world',effects:{credits:-90,morale:5},news:'Crews took their film on the road to sold-out theaters.'}]},
+  {id:'defector',title:'Broadcaster defects',weight:5,when:{press:'low'},fallback:0,
+   text:'A familiar voice has joined the Elven service.',
+   options:[{label:'Acknowledge the loss',effects:{morale:-3},news:'The national network confirmed the defection on air.'},
+   {label:'Replace the team',effects:{credits:-100,unity:-1},news:'New anchors took over the evening bulletin after the defection.'}]},
   {id:'after_impact',title:'After the sky fell',weight:30,when:{impact:true},fallback:0,
    text:'Survivors ask whether Earth should keep using nuclear force.',
    options:[

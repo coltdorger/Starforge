@@ -17,3 +17,23 @@ Retaliation 25% +12 points per prior detonation +25 for a Spire +8 per stage, ca
 ## Phase 4
 
 Keep two concurrent automatic projects and one review every 24 hours after unit production. Recovering sites take zero slots. No new save fields.
+
+## Phase 5 · save 4 → 5
+
+Target minimum 5 → 45 while a mega remains. Daily upward drift 1 → 1.6, downward 1 unchanged. Quiet for 24 hours adds 0.2/day below target. Earth losses 0.15 → 0.1 per unit with a rolling 3/day ceiling. Keep 0.04 per enemy. Strike immunity 120h after work resumes. Ledger shows 24 and 168 hours.
+
+Battle marker 6 hours. Fewer than 2 losses give no battle award. Base 0.55 per casualty up to 5 plus 2 for mega cities. Victories add 2 each for landing and Spire, 1 for worse starting odds and 0.5 per prior victory up to 2. Rolling 10/day award ceiling, extra at 5 before cap. Defeat costs 55% of base and resets streak. Draw if neither remains.
+
+Two slots. Campaigns last 7 days, 9 with a station (180 credits, 80 materials, 48 hours, half local strike chance). Rest 72 hours or multiply by 0.65 on each repeat. Daily credits and maximum effects follow.
+
+|Campaign|Cost|Benefit|
+|---|---:|---|
+|News|22|40% victory bonus|
+|Recruit|28|12 manpower and 0.2 morale|
+|Bonds|30|70 credits times morale fraction|
+|Know|24|35% loss protection|
+|Unity|20|0.7 unity and 0.2 morale|
+|Rumor|18|50% reduction to strike risk, duration and hostile broadcast pressure|
+|Allies|32|1.5 support per partner|
+
+Funding 0/12/30/65 for 0/0.25/0.45/0.6 daily morale. Partner effects 35% except outreach. Credibility 80 initially, range 0–100, recovery 1 per honest day. Suppress ordinary captures or significant defeats to restore 75% times credibility at a cost of 12 trust. Default truth next hour. Each hidden story rolls 20% daily to leak for 150% of original loss and 15 trust. Charter +10 trust, recovery 2 and risk 32%. Mobilization ceiling 80, risk 8%, campaign prices ×0.75 rounded up. Hostile broadcasts add up to 5 loss at zero trust. Skeptical column and defection below 45. Journalist weight 10, +2 unity or −2 unity/+1 morale. Sensation weight 4, +2 or +5 morale for 90 credits. Defector weight 5, −3 morale or −100 credits/−1 unity.

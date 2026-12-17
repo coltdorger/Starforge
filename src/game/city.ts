@@ -4,6 +4,7 @@ import { UNITS } from '../data/units';
 import type { GameState } from './types';
 
 export const facilities: Record<string, {name:string; credits:number; materials:number; hours:number; effect:string}> = {
+  station:{name:'Broadcast station',credits:180,materials:80,hours:48,effect:'Extends new campaigns by 2 days. Halves local strike risk.'},
   factory: {name:'Assembly works', credits:220, materials:115, hours:60, effect:'25% faster production of land units.'},
   lab: {name:'Research campus', credits:250, materials:90, hours:72, effect:'+6 research per day.'},
   hospital: {name:'Field hospital', credits:135, materials:65, hours:36, effect:'Restores 5 HP per hour to resting land units. Replaces truck repair.'},

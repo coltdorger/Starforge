@@ -1,3 +1,5 @@
+import {ministryHtml,decisionHtml} from './ui/ministry';
+import {report as reportStory,startCampaign,stopCampaign} from './game/ministry';
 import { issueRelease, releases, type Release } from './game/contact';
 import { AirSelection } from './ui/air';
 import { reach } from './game/formations';
@@ -92,6 +94,18 @@ const ui = new UI(uiState, {
     preview = new ModelPreview(document.getElementById('preview') as HTMLCanvasElement);
     preview.show(type);
   },
+  ministry:(action,id)=>{
+    if(action==='report'||action==='suppress'){
+      reportStory(state,action==='suppress');ui.closeModal();dirty=true;return;
+    }
+    if(action==='fund')state.press.funding=Number(id);
+    if(action==='campaign'){
+      const error=startCampaign(state,id);
+      if(error)ui.toast(error);
+    }
+    if(action==='stop-campaign')stopCampaign(state,id);
+    ui.showModal(ministryHtml(state),true);dirty=true;
+  },
   home: ()=>ui.showModal(ui.homeHtml(state)),
   adopt: (id) => report(adoptDoctrine(state, id)),
   cancelDoctrine: () => cancelDoctrine(state),
@@ -122,6 +136,7 @@ function showArrivals(): void {
       ${Object.entries(releases).map(([key,r])=>`<button data-a="release" data-v="${key}"><b>${r.title}</b><p>“${r.body}”</p><small>${r.impact}</small></button>`).join('')}</div>`,true);
     return;
   }
+  if(state.press.pending.length){ui.showModal(decisionHtml(state));return}
   if (state.event) {
     const key = `${state.event.id}@${state.event.hour}`;
     if (key !== eventShown) {
@@ -323,7 +338,7 @@ function frame(now: number): void {
       const battle=state.battles.find(id=>!previous.includes(id));
       if(battle)ui.toast('Battle · '+NODES[battle].name);
       if (state.hour % 24 === 0 && !saveGame(state)) ui.toast("Autosave failed. Check browser storage.");
-      if(holdUntil>now){acc=0;break}
+      if(holdUntil>now||state.press.pending.length){acc=0;break}
       if(state.phase==='won'||state.phase==='lost'||(state.event && state.event.id+'@'+state.event.hour!==eventShown))break;
     }
   }

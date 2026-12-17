@@ -1,3 +1,4 @@
+import {adjust} from './ledger';
 import { addLog } from './core';
 import type { GameState } from './types';
 import { publish } from './society';
@@ -42,7 +43,7 @@ export function issueRelease(s:GameState,key:Release){
   if(!p||p.release||!Object.hasOwn(releases,key)||s.phase!=='prep')return;
   const r=releases[key];
   p.release=key;
-  p.influence+=r.influence;s.morale+=r.morale;s.unity+=r.unity;
+  p.influence+=r.influence;adjust(s,'morale',r.morale,'First contact');adjust(s,'unity',r.unity,'First contact');
   if(key==='joint')rally(s,5);
   publish(s,'extra','THE PRESIDENT SPEAKS','White House press office · Initial statement',[
     {title:r.title,text:r.body},
