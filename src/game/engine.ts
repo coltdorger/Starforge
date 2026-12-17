@@ -269,7 +269,9 @@ export function queueBuild(s: GameState, node: string, type: string): string | n
   const block = buildBlock(s, node, type);
   if (block) return block;
   const d = UNITS[type], r = s.resources;
-  r.credits -= d.cost.credits; const paidManpower=manpower(s,d.cost.manpower);r.manpower-=paidManpower;
+  const paidManpower=manpower(s,d.cost.manpower);
+  r.credits-=d.cost.credits;
+  r.manpower-=paidManpower;
   r.materials -= d.cost.materials; r.energy -= d.cost.energy;
   s.nodes[node].queue.push({ type, paidManpower, remaining: d.buildHours });
   return null;

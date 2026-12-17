@@ -102,10 +102,11 @@ export class AirSelection {
   review(s:GameState,key:string){
     this.target=key==='nuclear'||key==='fort'?key:Number(key);
     const id=this.dest,n=NODES[id],ns=s.nodes[id],cost=nuclearCost(s,id);
-    const prediction=forecast(s,id,elvenStage(s));
+    const victims=present(s,id).filter(u=>!this.force.includes(u));
+    const prediction=forecast(s,id,elvenStage(s),victims);
     const nuclear=this.target==='nuclear';
     const row=targets(s,id,this.force).find(r=>r.target===this.target);
-    const list=present(s,id).filter(u=>!this.force.includes(u)).map(u=>
+    const list=victims.map(u=>
       `<li>${u.faction==='human'?'Earth':'Elven'} · ${UNITS[u.type].name} #${u.id} · ${Math.ceil(u.hp)} HP</li>`).join('');
     this.ui.showModal(`<h2>${nuclear?'Nuclear strike':'Confirm attack'} · ${n.name}</h2>
       ${nuclear?`<p class="bad">${cost.label}${n.kind==='mega'?(ns.owner==='human'?' · Friendly':' · Occupied'):''}</p>

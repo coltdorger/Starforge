@@ -1,9 +1,10 @@
+import {casualtyAward,rewardVictory} from './battles';
 import { NODES } from '../data/map';
 import { UNITS } from '../data/units';
 import { airBlock, inTransit, launch, missile } from './air';
 import { addLog, rand } from './core';
 import { commandOf, commandsUnit, US } from './presidency';
-import { changeMorale, changeUnity, publish } from './society';
+import { changeMorale, changeUnity, onLosses, publish } from './society';
 import type { GameState, Target, Unit } from './types';
 
 export const CRUISE_DAMAGE=180;
@@ -89,13 +90,25 @@ function announce(s:GameState,title:string,text:string,good=false){
   addLog(s,text,good?'good':'bad');
 }
 
-export function forecast(s:GameState,id:string,stage:number,victims=present(s,id)){
+function strikeReward(s:GameState,id:string,victims:Unit[],stage:number){
   const killed=victims.filter(v=>v.hp<=blast(v));
   const foes=killed.filter(v=>v.faction==='elven'), spires=foes.filter(v=>v.type==='spire').length;
-  const reward=foes.length?(s.successes?2:6)+Math.min(4,Math.floor(foes.length/3)):0;
-  const risk=Math.min(.95,.25+.12*(s.nuclearUses??0)+(spires?.25:0)+.08*stage);
-  const net=reward+4*spires+.04*foes.length-.1*(killed.length-foes.length)-nuclearCost(s,id).morale;
-  return {reward,risk,net};
+  const reward=foes.length?(s.successes?2:6):0;
+  const risk=Math.min(.95,.25+.18*(s.nuclearUses??0)+(spires?.25:0)+.08*stage);
+  // Existing battles will award their own victory when combat resolves.
+  const points=s.activeBattles[id]?0:casualtyAward(foes.length);
+  return {reward,risk,points,spires,enemy:foes.length,own:killed.length-foes.length};
+}
+
+export function forecast(s:GameState,id:string,stage:number,victims=present(s,id)){
+  const {reward,risk,points,spires,enemy,own}=strikeReward(s,id,victims,stage);
+  const preview={...s,week:{...s.week},ledger:[...s.ledger]};
+  changeMorale(preview,reward);
+  rewardVictory(preview,id,points);
+  changeMorale(preview,-nuclearCost(s,id).morale);
+  changeMorale(preview,4*spires);
+  onLosses(preview,own,enemy);
+  return {risk,net:preview.morale-s.morale};
 }
 const blast=(u:Unit)=>UNITS[u.type].class==='structure'?1000:350;
 
@@ -108,13 +121,14 @@ function devastate(s:GameState,id:string){
 function detonate(s:GameState,u:Unit,damage:Damage,stage:number,warning:number){
   const id=u.node,cost=nuclearCost(s,id),name=NODES[id].name;
   const victims=present(s,id).filter(v=>v.hp>(damage.get(v.id)??0));
-  const {reward,risk}=forecast(s,id,stage,victims);
+  const {reward,risk,points}=strikeReward(s,id,victims,stage);
   for(const v of victims)hit(damage,v,blast(v));
   devastate(s,id);
   s.nodes[id].fallout=FALLOUT_HOURS;
   changeMorale(s,reward,'Strike victory');
+  rewardVictory(s,id,points);
   changeMorale(s,-cost.morale,'Civilian damage');
-  changeUnity(s,-cost.unity);
+  changeUnity(s,-cost.unity,'Civilian damage');
   if(s.presidency){
     const support=s.presidency.support;
     const near=[id,...NODES[id].neighbors].filter(k=>['city','mega'].includes(NODES[k].kind)).map(k=>commandOf[k]);
@@ -130,7 +144,7 @@ function detonate(s:GameState,u:Unit,damage:Damage,stage:number,warning:number){
     'OCCUPIED CITY DEVASTATED':cost.label==='Earth-held city'?'EARTH STRIKES ITS OWN CITY':'NUCLEAR STRIKE ON THE FRONT';
   announce(s,headline,name+' · '+cost.label+' · Fallout for 72 hours. Strike bonus +'+reward+', civic losses −'+cost.morale+' morale, −'+cost.unity+' unity.',!!reward&&!cost.morale);
   if(rand(s)>=risk)return;
-  const pool=Object.values(NODES).filter(n=>['mega','city'].includes(n.kind)&&s.nodes[n.id].owner==='human'&&!s.nodes[n.id].capture);
+  const pool=Object.values(NODES).filter(n=>['mega','city'].includes(n.kind)&&s.nodes[n.id].owner==='human'&&!s.nodes[n.id].capture&&!s.units.some(v=>v.node===n.id&&v.faction==='elven'&&!inTransit(v)&&v.hp>(damage.get(v.id)??0)));
   const weight=(k:string)=>k===(u.home??u.mission!.originId)?100:NODES[k].kind==='mega'?12:
     1+Math.min(9,(s.nodes[k].facilities?.length??0)*2+s.nodes[k].queue.length);
   let roll=rand(s)*pool.reduce((a,n)=>a+weight(n.id),0);
@@ -150,8 +164,8 @@ function impacts(s:GameState,damage:Damage){
     for(const v of present(s,id))hit(damage,v,blast(v)*(broken?.2:1));
     if(!broken)devastate(s,id);
     ns.recovery=Math.max(ns.recovery??0,broken?96:240);
-    changeMorale(s,broken?-3:n.kind==='mega'?-25:-16,'Asteroid');
-    if(s.presidency&&commandOf[id]!==US)changeUnity(s,broken?-1:-6);
+    changeMorale(s,broken?-3:n.kind==='mega'?-36:-24,'Asteroid');
+    if(s.presidency&&commandOf[id]!==US)changeUnity(s,broken?-1:-6,'Asteroid');
     (s.effects??=[]).push({node:id,hour,kind:broken?'fragments':'asteroid',from:{lon:n.lon,lat:n.lat}});
     s.impacts=(s.impacts??0)+1;
     announce(s,broken?'FRAGMENTS FALL':'ASTEROID IMPACT',n.name+' hit. Half output for '+ns.recovery+' hours. No radiation.');

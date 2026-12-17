@@ -314,3 +314,35 @@ it('pauses recovering automatic sites without tying up construction slots',()=>{
   expect(ns.fortHours).toBe(hours);
   expect(s.nodes[home].autoFort).toBeFalsy();
 });
+
+it('excludes occupied cities and includes research and intelligence in retaliation warnings',()=>{
+  const s=game();
+  s.techs.orbital_tracking=true;
+  s.doctrines.observation_network=true;
+  for(const n of Object.values(NODES)){
+    if(['mega','city'].includes(n.kind)&&n.id!==away)s.nodes[n.id].owner='elven';
+  }
+  const origin=Object.values(NODES).find(n=>n.kind==='region')!.id;
+  const m=spawn(s,'nuclear_missile',origin);
+  expect(orderStrike(s,[m.id],origin,'nuclear')).toBeNull();
+  tick(s);
+  expect(s.asteroids).toEqual([{node:away,hour:s.hour+96}]);
+});
+
+it('keeps an impact public and restores the city when recovery finishes',()=>{
+  const s=game(),ns=s.nodes.eu_lon;
+  s.asteroids=[{node:'eu_lon',hour:1}];
+  ns.fort=2;ns.facilities=['station'];ns.queue=[{type:'infantry',remaining:24}];
+  tick(s);
+  expect(ns.owner).toBe('human');
+  expect(ns.fallout).toBeFalsy();
+  expect(ns.fort).toBe(0);
+  expect(ns.facilities).toEqual([]);
+  expect(ns.queue).toEqual([]);
+  expect(s.press.pending).toHaveLength(0);
+  expect(s.news.at(-1)?.headline).toBe('ASTEROID IMPACT');
+  run(s,239);
+  expect(ns.recovery).toBe(1);
+  tick(s);
+  expect(ns.recovery).toBe(0);
+});

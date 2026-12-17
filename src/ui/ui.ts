@@ -414,7 +414,8 @@ export class UI {
       }
       if (ns.owner === 'human' && governs(s,id)) {
         const y = ns.fallout?{credits:0,manpower:0,materials:0,energy:0,research:0}:nodeYield(n);
-        html += `<p class="dim">Base / day　${y.credits}c · ${y.manpower} mp · ${y.materials} mat · ${y.energy} en · ${y.research+(ns.facilities?.includes('lab')?6:0)} res</p>`;
+        if(ns.recovery)for(const key of Object.keys(y) as (keyof typeof y)[])y[key]/=2;
+        html += `<p class="dim">Base / day　${y.credits}c · ${y.manpower} mp · ${y.materials} mat · ${y.energy} en · ${y.research+(!ns.fallout&&ns.facilities?.includes('lab')?(ns.recovery?3:6):0)} res</p>`;
         const block = fortBlock(s, id);
         const fc = fortCost(s);
         const building = ns.fortHours > 0 ? ` (building, ${ns.fortHours}h)` : '';
@@ -622,7 +623,7 @@ export class UI {
       html+='</section>';
     }
     const d=DOCTRINES.never_surrender,block=doctrineBlock(s,d.id);
-    const variant=mobilized(s)?'Total Resistance · 12 morale floor, +30% city fire, 10 partisan damage, cheaper campaigns.':
+    const variant=!mobilized(s)&&!s.doctrines.free_press_charter?'Free Press favors trust and recovery. Mobilization favors city defense, partisans and lower campaign prices.':mobilized(s)?'Total Resistance · 12 morale floor, +30% city fire, 10 partisan damage, cheaper campaigns.':
       'We Shall Never Surrender · 20 morale floor, +20% city fire, 6 partisan damage, faster recovery and +15 trust.';
     return html+`</div><section class="tech ${pledged(s)?'done':''}">
       <div class="row"><svg class="insignia" viewBox="0 0 24 24"><path d="${badges[mobilized(s)?'total_resistance':d.id]}"/></svg>

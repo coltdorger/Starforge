@@ -341,7 +341,7 @@ export function onGameStart(s: GameState): void {
 }
 
 export function onInvasion(s: GameState, sites: string[]): void {
-  changeMorale(s, -8);
+  changeMorale(s,-8,'Invasion');
   publish(s, 'extra', 'THEY ARE HERE', `Elven forces land at ${listNames(sites.map((id) => NODES[id].name))}`, [
     { title: 'The First Hours', text: 'Drop ships came down before dawn. At each landing site the invaders have raised a towering Spire, and more troops are arriving beside it by the hour.' },
     { title: 'What Command Says', text: 'The Spires guide the enemy\'s landings. Destroy them, and no more can follow. Every day they stand, the enemy grows stronger and learns more about how we fight.' },
@@ -349,7 +349,7 @@ export function onInvasion(s: GameState, sites: string[]): void {
 }
 
 export function onLandingRepelled(s: GameState): void {
-  changeMorale(s, 3);
+  changeMorale(s,3,'Landing repelled');
 }
 
 export function onCapture(s: GameState, node: string, invader: 'human' | 'elven'): void {
@@ -361,7 +361,7 @@ export function onCapture(s: GameState, node: string, invader: 'human' | 'elven'
     if(!mega)badNews(s,n.name+' has fallen.',-hit,node);
     if (mega) {
       s.week.lost.push(node);
-      changeUnity(s, -4);
+      changeUnity(s,-4,'Mega city lost');
       publish(s, 'extra', `${n.name.toUpperCase()} FALLS`, 'One of Earth\'s six great cities is in enemy hands', [
         { title: 'The Last Reports', text: `Contact with the defenders of ${n.name} was lost overnight. Elven banners now fly over the city center.` },
         { title: 'Recriminations', text: 'Allied capitals are already asking why reinforcements did not arrive, and whose they should have been.' },
@@ -371,7 +371,7 @@ export function onCapture(s: GameState, node: string, invader: 'human' | 'elven'
     s.week.freed.push(node);
     changeMorale(s,(mega?10:2)*(pledged(s)?1.5:1),'Liberation');
     if (mega) {
-      changeUnity(s, 3);
+      changeUnity(s,3,'Mega city liberated');
       publish(s, 'extra', `${n.name.toUpperCase()} LIBERATED`, 'Crowds fill the streets as Earth forces retake the city', [
         { title: 'Scenes of Joy', text: `Church bells, car horns and gunfire into the air greeted the first columns into ${n.name}.` },
       ]);
