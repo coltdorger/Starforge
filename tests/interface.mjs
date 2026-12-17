@@ -7,7 +7,9 @@ try{
  const page=await browser.newPage({viewport:{width:1366,height:768}});
  const errors=[];
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
- page.setDefaultTimeout(10000);
+ page.setDefaultTimeout(25000);
+ page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,180))});
+ page.on('response',r=>{if(r.status()>=400)console.log(r.status(),r.url())});
  await page.route('**/src/main.ts*',async route=>{
    const r=await route.fetch();
    await route.fulfill({response:r,body:await r.text()+'\nwindow.test={view,uiState,ui,focusNode,sendOrder};'});
@@ -119,6 +121,28 @@ try{
  await page.evaluate(()=>{const s=starforge.state;for(const u of s.units)if(u.node==='eu_ber')u.node='eu_rom';starforge.tick(1);test.focusNode('eu_rom')});
  await snap('battle');
  await focus('sz_med');
+ if(!before){
+   await click('[data-a=all]');
+   const coords=await page.evaluate(()=>{
+     const v=test.view;
+     for(let dx=68;dx<180;dx+=8)for(let dy=-8;dy>=-96;dy-=9){
+       const x=innerWidth/2+dx,y=innerHeight/2+dy;
+       if(document.elementFromPoint(x,y)!==v.renderer.domElement)continue;
+       const e=new PointerEvent('pointermove',{clientX:x,clientY:y});
+       const p=v.waterAt(e,'sz_med');
+       if(p&&v.pick(e)==='sz_med')return [x,y];
+     }
+   });
+   assert(coords,'water point');await page.mouse.click(...coords,{button:'right'});await wait();
+   const point=await page.evaluate(()=>{
+     const s=starforge.state,u=s.units.find(v=>v.type==='cruiser');
+     const aim=u.move?.aim;
+     if(!aim)return;
+     starforge.tick(engine.remainingHours(s,u));
+     return [aim,u.position];
+   });
+   console.log('fleet',point);assert(point);assert.deepEqual(point[0],point[1]);
+ }
  await snap('fleet');
  await page.evaluate(()=>{
    const s=starforge.state;

@@ -105,7 +105,7 @@ export function command(ui:UI,u:UIState,view:MapView,current:()=>GameState,refre
     }
     if(opts.mode==='hold')opts.mode='move';
     const enemy=target?.find(v=>v.faction==='elven');
-    const p=plan(s,chosen,dest,{...opts,queue:e?.shiftKey,priority:enemy?.id});
+    const p=plan(s,chosen,dest,{...opts,point:e&&!drop?view.waterAt(e,dest):undefined,queue:e?.shiftKey,priority:enemy?.id});
     if(p.error){ui.toast(p.error);return}
     if(p.efficiency<1&&prefs.confirm&&!confirm('Arrival efficiency '+Math.round(p.efficiency*100)+'%. Proceed?'))return;
     commit(s,p);
@@ -114,7 +114,7 @@ export function command(ui:UI,u:UIState,view:MapView,current:()=>GameState,refre
   }
   function preview(chosen:number[],dest:string|null,e:PointerEvent){
     if(!chosen.length||!dest||ui.modalOpen){if(!ghost.hidden)clear();return}
-    const s=current(),p=plan(s,chosen,dest,{...opts,queue:e.shiftKey});
+    const s=current(),p=plan(s,chosen,dest,{...opts,point:view.waterAt(e,dest),queue:e.shiftKey});
     const foes=s.units.filter(v=>v.node===dest&&v.faction==='elven');
     const routes=p.units.filter(v=>v.move);
     const danger=routes.some(v=>v.move!.path.slice(0,-1).some(k=>s.nodes[k].owner==='elven'));
@@ -155,6 +155,15 @@ export function command(ui:UI,u:UIState,view:MapView,current:()=>GameState,refre
         <div><input aria-label="${type} count" type="number" min="0" max="${all.length}" value="${take.length}"> /${all.length} · ${hp}% · ${v.mission?.order??(v.move?remainingHours(s,v)+'h':s.battles.includes(v.node)?'Fighting':'Idle')}</div></div>`;
     }).join('');
     const v=g[0],foes=s.units.filter(v=>v.faction==='elven');
+    const fleet=g.filter(v=>UNITS[v.type].domain==='sea'&&NODES[v.node].kind==='sea');
+    const coasts=NODES[v.node].neighbors.filter(k=>NODES[k].kind!=='sea');
+    const friendly=s.units.filter(t=>!g.includes(t)&&t.node===v.node&&t.faction==='human'&&UNITS[t.type].domain==='sea');
+    const sea=fleet.length?`<div class="strip">
+      <select aria-label="Fleet station" id="station"><option value="">Manual sailing</option>
+      ${['patrol','guard','escort','blockade','screen','shadow','close','avoid'].map(k=>'<option '+(k===v.station?.kind?'selected':'')+'>'+k+'</option>').join('')}</select>
+      <select id="coast" aria-label="Coast">${coasts.map(k=>'<option value="'+k+'" '+(k===v.station?.coast?'selected':'')+'>'+NODES[k].name+'</option>').join('')}</select>
+      <select id="anchor" aria-label="Escort target">${friendly.map(t=>'<option value="'+t.id+'" '+(v.station?.target===t.id?'selected':'')+'>'+UNITS[t.type].name+' #'+t.id+'</option>').join('')}</select>
+      <button id="assign">Assign</button><small>Right-click water · shore band 550 km</small></div>`:'';
     const battleTools=`<div class="strip">
       <select data-stance aria-label="Stance">${stances.map(k=>'<option value="'+k+'" '+(k===(v.stance??'standard')?'selected':'')+'>'+k+' '+keyFor(k)+'</option>').join('')}</select>
       <select data-priority aria-label="Priority"><option value="">Auto target</option>${[...new Set(foes.map(t=>t.type))].map(k=>'<option value="'+k+'" '+(k===v.priority?'selected':'')+'>'+UNITS[k].name+'</option>').join('')}</select>
@@ -162,9 +171,21 @@ export function command(ui:UI,u:UIState,view:MapView,current:()=>GameState,refre
       <button id="fallback">Fallback ${keyFor('Fallback')}</button><button id="dig">Dig ${keyFor('Dig in')} · ${Math.round(digBonus(v)/.03)}</button>
       <button id="together" class="${opts.together?'on':''}">Together ${keyFor('Together')}</button></div>`;
     const html='<div class="strip">'+Object.keys(act).map(k=>'<button data-cmd="'+k+'" class="'+(opts.mode===k.toLowerCase()||k==='Fast'&&opts.fast||k==='Lock'&&g.every(v=>v.lock)?'on':'')+'">'+k+' '+keyFor(k)+'</button>').join('')+'</div>'+
-      '<div class="tiles">'+tiles+'</div>'+battleTools+'<small>'+g.length+' selected · '+(opts.fast?'Fast units go ahead':'Slowest pace '+travelSpeed(g).toFixed()+' km/h')+' · Limits 10 land / 5 air / 5 sea · '+Math.round(efficiency(g)*100)+'%</small>';
+      '<div class="tiles">'+tiles+'</div>'+battleTools+sea+'<small>'+g.length+' selected · '+(opts.fast?'Fast units go ahead':'Slowest pace '+travelSpeed(g).toFixed()+' km/h')+' · Limits 10 land / 5 air / 5 sea · '+Math.round(efficiency(g)*100)+'%</small>';
+    tray.style.height=fleet.length?'202px':'168px';
+    document.body.style.setProperty('--tray',tray.style.height);
     if(last===html||tray.querySelector('input:focus'))return;
     last=html;tray.innerHTML=html;
+    if(fleet.length)tray.querySelector<HTMLButtonElement>('#assign')!.onclick=()=>{
+      const read=(id:string)=>tray.querySelector<HTMLSelectElement>('#'+id)!.value;
+      const kind=read('station') as NonNullable<Unit['station']>['kind'];
+      const coast=read('coast'),target=Number(read('anchor'));
+      if((kind==='guard'||kind==='blockade')&&!coast||(kind==='escort'||kind==='screen')&&!target){
+        ui.toast('Select a coast or a separate friendly stack.');return;
+      }
+      for(const ship of fleet)ship.station=kind?{kind,coast,target}:undefined;
+      refresh();
+    };
     tray.querySelector<HTMLSelectElement>('[data-stance]')!.onchange=e=>stance((e.target as HTMLSelectElement).value as Stance);
     tray.querySelector<HTMLSelectElement>('[data-priority]')!.onchange=e=>{for(const v of g)v.priority=(e.target as HTMLSelectElement).value||undefined;refresh()};
     tray.querySelector<HTMLSelectElement>('[data-retreat]')!.onchange=e=>{

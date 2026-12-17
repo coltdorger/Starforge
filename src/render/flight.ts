@@ -24,8 +24,8 @@ export function flightPose(layer:THREE.Group, model:THREE.Object3D, near:THREE.O
   const {node,type}=unit;
   const mission=unit.mission;
   const {path,progress,speed}=unit.move??{path:[node],progress:0,speed:0};
-  const from=mission?.origin??NODES[node],to=NODES[path[0]];
-  const distance=mission?.distance??distKm(node,to.id);
+  const from=mission?.origin??NODES[node],to=mission?.aim??NODES[path[0]];
+  const distance=mission?.distance??distKm(node,path[0]);
   const dx=longitudeDelta(from.lon,to.lon),dz=from.lat-to.lat;
   const station=mission?.order==='station',rocket=!!missile(unit);
   const heading=Math.atan2(dx,dz), parked=mission?.airborneStart?heading+Math.PI:unit.faction==='human'?2.36:-2.36;

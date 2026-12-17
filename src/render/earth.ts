@@ -1,3 +1,4 @@
+import {SHORE} from '../game/sea';
 import type { Reach } from '../game/formations';
 import * as T from 'three';
 import { NODE_LIST, NODES, EARTH_RADIUS_KM } from '../data/map';
@@ -79,7 +80,7 @@ export class Earth {
   private refresh(){
     const s=this.state;
     if(!s||!this.image.naturalWidth)return;
-    const signature=[this.selected,this.reach?.node,this.reach?.radius,this.reach?.inner,this.reach?.attacking].join('/')+[...this.reach?.support??[]].join()+':'+[...this.reach?.air??[]].join()+NODE_LIST.map(n=>s.nodes[n.id].owner[0]+(s.nodes[n.id].fallout?'!':s.nodes[n.id].recovery?'X':'')).join('');
+    const signature=[this.selected,this.reach?.node,this.reach?.radius,this.reach?.inner,this.reach?.attacking,this.reach?.coasts.join()].join('/')+[...this.reach?.support??[]].join()+':'+[...this.reach?.air??[]].join()+NODE_LIST.map(n=>s.nodes[n.id].owner[0]+(s.nodes[n.id].fallout?'!':s.nodes[n.id].recovery?'X':'')).join('');
     if(signature===this.previous)return;
     this.previous=signature;
     const c=this.ctx;
@@ -105,6 +106,14 @@ export class Earth {
         }
       }
       c.setLineDash([]);
+    }
+    if(this.reach?.coasts.length){
+      const zone=this.areas.get(this.reach.node);
+      if(zone){
+        c.save();c.clip(zone,'evenodd');
+        for(const coast of this.reach.coasts)flightBoundary(c,coast,SHORE,true);
+        c.restore();
+      }
     }
     if(this.selected && this.areas.has(this.selected)){
       c.strokeStyle='#ffe095ce';c.lineWidth=1.5;c.stroke(this.areas.get(this.selected)!);

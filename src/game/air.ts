@@ -49,8 +49,8 @@ export function longitudeDelta(from:number,to:number){
 
 export function airPosition(u:Unit):Point{
   const m=u.mission;
-  if(!m||!u.move||!m.distance)return NODES[u.node];
-  const b=NODES[u.move.path[0]],a=m.origin,f=u.move.progress/m.distance;
+  if(!m||!u.move||!m.distance)return m?.aim??NODES[u.node];
+  const b=m.aim??NODES[u.move.path[0]],a=m.origin,f=u.move.progress/m.distance;
   return {lon:(a.lon+longitudeDelta(a.lon,b.lon)*f+540)%360-180,lat:a.lat+(b.lat-a.lat)*f};
 }
 
@@ -131,7 +131,7 @@ export function advanceAir(s:GameState){
       continue;
     }
     if(m.order==='station'){
-      const margin=u.fuel!-distKm(u.node,u.home!)-RESERVE;
+      const margin=u.fuel!-distanceBetween(airPosition(u),NODES[u.home!])-RESERVE;
       u.fuel!-=Math.min(HOLD,Math.max(0,margin));
       if(margin<=HOLD)launch(u,u.home!,'return');
       continue;
@@ -155,7 +155,7 @@ export function advanceAir(s:GameState){
     }
     else if(m.order==='patrol'){
       m.order='station';
-      if(u.fuel!<=distKm(dest,u.home!)+RESERVE)launch(u,u.home!,'return');
+      if(u.fuel!<=distanceBetween(airPosition(u),NODES[u.home!])+RESERVE)launch(u,u.home!,'return');
     }else{
       u.home=dest;
       u.fuel=Math.max(0,u.fuel!);

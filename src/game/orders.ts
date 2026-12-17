@@ -2,7 +2,10 @@ import {findPath,orderMove,remainingHours,groupInfo} from './engine';
 import {stackKey,efficiency} from './formations';
 import {commandsUnit} from './presidency';
 import {UNITS} from '../data/units';
-import {NODES} from '../data/map';
+import {inside,sail,point} from './sea';
+import {combatRadius} from './air';
+import type {Point} from './types';
+import {distanceBetween,NODES} from '../data/map';
 import type {GameState,Unit,March} from './types';
 
 export function detach(s:GameState,group:Unit[],type?:string,count=Infinity){
@@ -24,7 +27,7 @@ export function halt(group:Unit[]){
     else delete u.move;
   }
 }
-export interface Options {queue?:boolean;fast?:boolean;mode?:March;together?:boolean;priority?:number|string}
+export interface Options {queue?:boolean;fast?:boolean;mode?:March;together?:boolean;priority?:number|string;point?:Point}
 export interface Plan {error?:string;units:Unit[];hours:number;efficiency:number}
 export function plan(s:GameState,ids:number[],dest:string,opts:Options={}):Plan{
   const selected=new Set(ids);
@@ -39,6 +42,8 @@ export function plan(s:GameState,ids:number[],dest:string,opts:Options={}):Plan{
     if(!groups.has(k))groups.set(k,[]);
     groups.get(k)!.push(u);
   }
+  const aim=opts.point;
+  if(aim&&!inside(dest,aim))return fail('Pick open water in this zone.');
   for(const group of groups.values()){
     const together=groupInfo(group).cargo>0;
     for(const batch of opts.fast&&!together?group.map(u=>[u]):[group]){
@@ -46,6 +51,16 @@ export function plan(s:GameState,ids:number[],dest:string,opts:Options={}):Plan{
         u.march=opts.mode??'move';
         if(opts.priority!==undefined)u.priority=opts.priority;
       }
+      if(aim&&batch[0].node===dest&&batch.some(v=>UNITS[v.type].domain==='sea')){
+        if(groupInfo(batch).land>groupInfo(batch).cargo)return fail('Select transports for the troops.');
+        for(const u of batch){
+          if(u.home)return fail('Select the fleet separately.');
+          delete u.station;
+          sail(u,aim,Math.min(...batch.map(v=>UNITS[v.type].speed)));
+        }
+        continue;
+      }
+      for(const u of batch)if(u.move?.aim){u.position=point(u);delete u.move}
       let goal=dest;
       if(batch[0].stance==='bombard'&&UNITS[batch[0].type].range){
         const adjacent=(k:string)=>NODES[dest].neighbors.includes(k);
@@ -57,6 +72,13 @@ export function plan(s:GameState,ids:number[],dest:string,opts:Options={}):Plan{
       if(opts.queue&&batch.some(u=>u.mission))return fail('Recall or land aircraft before assigning a new sortie.');
       const error=orderMove(temp,batch.map(u=>u.id),goal,'human',opts.queue);
       if(error)return fail(error);
+      if(aim)for(const u of batch){
+        if(u.mission?.order==='patrol'){
+          const km=distanceBetween(u.mission.origin,aim);
+          if(km>combatRadius(u.fuel!))return fail('Patrol point beyond combat radius.');
+          u.mission.aim=aim;u.mission.distance=km;
+        }else if(u.move&&!u.mission)u.move.aim=aim;
+      }
       if(goal!==dest)for(const u of batch)u.bombard=dest;
     }
   }
@@ -74,7 +96,7 @@ export function commit(s:GameState,p:Plan){
   const lookup=new Map(p.units.map(u=>[u.id,u]));
   for(const u of s.units){
     const copy=lookup.get(u.id);
-    if(copy){delete u.dig;delete u.wait;delete u.bombard;Object.assign(u,copy)}
+    if(copy){delete u.dig;delete u.wait;delete u.bombard;delete u.station;Object.assign(u,copy)}
   }
 }
 export function describe(group:Unit[]){

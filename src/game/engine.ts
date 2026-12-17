@@ -2,6 +2,8 @@
 // unit tested and later run on a server. The whole game is one JSON-serializable GameState that
 // advances one in-game hour per tick().
 
+import {point,ENGAGE,surfaceLeg,contact,coastReach,stations,blockaded} from './sea';
+import {distanceBetween} from '../data/map';
 import {stacks} from './formations';
 import {captureHours,heldCity,manpower,mobilized,pledgeName,pledged,strain} from './resistance';
 import {adjust} from './ledger';
@@ -26,7 +28,7 @@ import type { Faction, GameState, Resources, Unit, UnitClass } from './types';
 
 export { addLog } from './core';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 export const PREP_HOURS = 120 * 24;
 export const WAVE_INTERVAL = 7 * 24;
 export const WAVE_NOTICE = 72 + 24 + 36; // Orbital tracking, doctrine and the best regional bonus
@@ -603,7 +605,7 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   // A committed surface leg is continuous. Replan from its end, or
   // from the last scheduled waypoint when extending a route.
   const current=units[0].move;
-  const keep=current&&!units[0].mission&&(queue||current.progress>0);
+  const keep=current&&!current.aim&&!units[0].mission&&(queue||current.progress>0);
   if(from===dest&&!keep)return null;
   const radius=flightRange(units);
   if(radius!==undefined){
@@ -640,7 +642,7 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   const armorSpeed = faction === 'human' ? 1 + getMods(s).armorSpeed : 1;
   const speed = travelSpeed(units,armorSpeed-1);
   for (const u of units){
-    delete u.dig;delete u.wait;delete u.bombard;
+    delete u.dig;delete u.wait;delete u.bombard;delete u.station;
     u.move={path:[...prefix,...path],progress:keep?current.progress:0,speed,rough:g.land>0};
   }
   return null;
@@ -656,13 +658,23 @@ export function previewMove(s:GameState, ids:number[], dest:string) {
   return {hours:remainingHours(s,last),path:last.move!.path};
 }
 
+function travelCost(u:Unit,at=u.node,next=u.move!.path[0],i=0){
+  const m=u.move!;
+  if(u.mission)return u.mission.distance;
+  if((i===0&&u.position)||(i===m.path.length-1&&m.aim)){
+    const {a,b}=surfaceLeg(u,at,next,i===0,i===m.path.length-1);
+    return distanceBetween(a,b)*(m.rough&&NODES[next].kind!=='sea'?TERRAIN[NODES[next].terrain].move:1);
+  }
+  return legCost(m.rough,at,next);
+}
+
 export function remainingHours(s:GameState,u:Unit){
   const m=u.move;
   if(!m)return 0;
   let hours=u.wait??0,progress=m.progress,at=u.node;
-  for(const next of m.path){
+  for(const [i,next] of m.path.entries()){
     const road=m.rough && s.nodes[at].owner==='human' && s.nodes[next].owner==='human' && !s.battles.includes(at);
-    const speed=m.speed*(road?1.8:1), cost=u.mission?.distance??legCost(m.rough,at,next);
+    const speed=m.speed*(road?1.8:1), cost=travelCost(u,at,next,i);
     const duration=Math.max(0,Math.ceil((cost-progress)/speed));
     hours+=duration;
     progress+=duration*speed-cost;
@@ -674,7 +686,7 @@ export function remainingHours(s:GameState,u:Unit){
 /** 0 to 1 progress of a moving unit along its current leg (for drawing). */
 export function moveFraction(u: Unit): number {
   if (!u.move || !u.move.path.length) return 0;
-  return Math.min(1,u.move.progress/((u.mission?.distance??legCost(u.move.rough,u.node,u.move.path[0]))||1));
+  return Math.min(1,u.move.progress/(travelCost(u)||1));
 }
 
 function movement(s: GameState): void {
@@ -682,17 +694,19 @@ function movement(s: GameState): void {
     const m = u.move;
     if (!m||u.mission||u.carriedBy) continue;
     if(u.wait){if(!--u.wait)delete u.wait;continue}
-    if(u.march==='advance'&&!u.withdrawing&&s.units.some(o=>o.node===u.node&&o.faction!==u.faction&&!inTransit(o)))continue;
+    if(u.march==='advance'&&!u.withdrawing&&s.units.some(o=>o.node===u.node&&o.faction!==u.faction&&!inTransit(o)&&contact(u,o)))continue;
     // Friendly roads accelerate redeployment without changing cross-border combat speed.
     const road = u.faction === 'human' && m.rough && s.nodes[u.node].owner === 'human'
       && s.nodes[m.path[0]].owner === 'human' && !s.battles.includes(u.node);
     m.progress += m.speed * (road ? 1.8 : 1);
     while (m.path.length) {
-      const leg = legCost(m.rough, u.node, m.path[0]);
+      const leg=travelCost(u);
       if (m.progress < leg) break;
       m.progress -= leg;
       u.node = m.path.shift()!;
-      if (!(u.type === 'airborne' && NODES[u.node].kind === 'sea') && s.units.some((o) => o.node === u.node && !inTransit(o) && o.faction !== u.faction)){
+      if(!m.path.length&&m.aim)u.position=m.aim;
+      else delete u.position;
+      if (!(u.type === 'airborne' && NODES[u.node].kind === 'sea') && s.units.some((o) => o.node === u.node && !inTransit(o) && o.faction !== u.faction&&contact(u,o))){
         if(u.march!=='advance')m.path.length=0;
         else m.progress=0;
         break;
@@ -703,7 +717,15 @@ function movement(s: GameState): void {
   // Land units left at sea without enough transport capacity are lost.
   for (const n of NODE_LIST) {
     if (n.kind !== 'sea') continue;
-    const here = unitsIn(s, n.id, 'human').filter(u=>!inTransit(u));
+    const ships=unitsIn(s,n.id,'human').filter(u=>!inTransit(u));
+    if(!ships.some(u=>UNITS[u.type].domain==='land'))continue;
+    const groups=new Map<string,Unit[]>();
+    for(const v of ships){
+      const p=point(v),k=p.lon.toFixed(4)+','+p.lat.toFixed(4);
+      if(!groups.has(k))groups.set(k,[]);
+      groups.get(k)!.push(v);
+    }
+    for(const here of groups.values()){
     const g = groupInfo(here);
     let excess = g.land - g.cargo;
     if (excess <= 0) continue;
@@ -712,6 +734,7 @@ function movement(s: GameState): void {
     }
     s.units = s.units.filter((u) => u.hp > 0);
     addLog(s, `Troops were lost at sea in the ${n.name} when their transports sank.`, 'bad');
+    }
   }
 }
 
@@ -892,7 +915,7 @@ function invasion(s: GameState): void {
   if(s.presidency&&s.phase==='invasion'){
     for(const n of LAND_NODES){
       const ns=s.nodes[n.id];
-      if(ns.fallout||ns.owner!=='elven'||s.battles.includes(n.id))continue;
+      if(ns.fallout||ns.owner!=='elven'||s.battles.includes(n.id)||blockaded(s,n.id))continue;
       ns.occupationHours=(ns.occupationHours??0)+1;
       if(ns.occupationHours<occupationTime*(pledged(s)?1.5:1))continue;
       ns.occupationHours=0;
@@ -983,7 +1006,7 @@ function fire(
   const escort = attackers.some(u => UNITS[u.type].class === 'infantry') && attackers.some(u => UNITS[u.type].class === 'armor' && UNITS[u.type].attack.infantry > 0);
   for (const a of attackers) {
     const ad = UNITS[a.type];
-    let targets = defenders.filter((t) => attackValue(s, a, UNITS[t.type].class, stage) > 0);
+    let targets = defenders.filter((t) => contact(a,t)&&attackValue(s, a, UNITS[t.type].class, stage) > 0);
     if (!targets.length) continue;
     const priority=targets.filter(t=>a.priority===t.id||a.priority===t.type);
     if(priority.length)targets=priority;
@@ -1014,7 +1037,7 @@ function fire(
     if (a.type === 'marines' && n.coastal) dmg *= 1.4;
     if (a.type === 'marines' && s.units.some(u => u.node === a.node && UNITS[u.type].domain === 'sea' && u.faction === a.faction)) dmg *= 1.2;
     if (target.type === 'stealth_fighter' && target.hp > td.hp / 2) dmg *= .7;
-    if (target.type === 'submarine' && n.kind === 'sea') dmg *= .5;
+    if(target.type==='submarine'&&n.kind==='sea')dmg*=.5*(1-.4*Math.min(1,distanceBetween(point(a),point(target))/(ENGAGE*.6)));
     dmg *= stanceFactor(a)*stanceFactor(target,true);
     if(a.stance==='ambush'&&s.nodes[node].owner===a.faction&&ambushTerrain(node)&&s.activeBattles[node]?.start===s.hour)dmg*=1.15;
     dmg *= 1 - td.armor;
@@ -1056,6 +1079,15 @@ export function combat(s: GameState): void {
   const damage = new Map<number, number>();
 
   for (const [node, sides] of byNode) {
+    if(NODES[node].kind==='sea'&&sides.human.length&&sides.elven.length){
+      const humans=sides.human.filter(u=>sides.elven.some(v=>contact(u,v)));
+      const elven=sides.elven.filter(u=>humans.some(v=>contact(u,v)));
+      if(!humans.length){
+        if(s.activeBattles[node])byNode.delete(node);
+        continue;
+      }
+      sides.human=humans;sides.elven=elven;
+    }
     if(sides.human.length&&sides.elven.length){
       for(const g of stacks({...s,units:sides.human})){
         const u=g[0];
@@ -1089,7 +1121,7 @@ export function combat(s: GameState): void {
     for (const u of ranged) {
       let score = 0, dest = '';
       for (const nb of NODES[node].neighbors) {
-        if(u.bombard&&nb!==u.bombard)continue;
+        if(!coastReach(u,nb)||u.bombard&&nb!==u.bombard)continue;
         const count = byNode.get(nb)?.[enemy].filter(t => attackValue(s,u,UNITS[t.type].class,stage)>0).length ?? 0;
         if (count > score) { score=count; dest=nb; }
       }
@@ -1255,6 +1287,7 @@ export function tick(s: GameState): void {
     fire(s,defenders,raid,id,efficiency(defenders),stage,damage);
   }
   applyDamage(s,damage);
+  stations(s);
   movement(s);
   invasion(s);
   combat(s);

@@ -1,3 +1,4 @@
+import {coastReach} from './sea';
 import { NODES,NODE_LIST,distKm } from '../data/map';
 import { UNITS } from '../data/units';
 import { combatRadius,base,missile } from './air';
@@ -8,7 +9,7 @@ export function stackKey(s:GameState,u:Unit){
   const side=u.faction==='elven'?'elven':commandsUnit(s,u)?'coalition':u.command;
   const m=u.move;
   const mission=u.carriedBy?s.units.find(t=>t.id===u.carriedBy)?.mission:u.mission;
-  return [side,u.node,u.lock,u.march,u.stance,u.retreat,u.fallback,u.priority,u.bombard,u.wait,u.dig,mission?.order,mission?.target,m?.path.join('/'),m?.speed,m?.progress].join('|');
+  return [side,u.node,u.position?.lon,u.position?.lat,m?.aim?.lon,m?.aim?.lat,mission?.aim?.lon,mission?.aim?.lat,u.station?.kind,u.station?.target,u.station?.coast,u.lock,u.march,u.stance,u.retreat,u.fallback,u.priority,u.bombard,u.wait,u.dig,mission?.order,mission?.target,m?.path.join('/'),m?.speed,m?.progress].join('|');
 }
 export function stacks(s:GameState){
   const result=new Map<string,Unit[]>();
@@ -44,13 +45,14 @@ export function reach(s:GameState,units:Unit[]){
   const radius=flightRange(units);
   const aircraft=units.filter(u=>u.home);
   const inner=aircraft.length?Math.min(...aircraft.map(u=>combatRadius(u.fuel!)),radius!):undefined;
-  const envelope={support,air,radius,node,inner,attacking:false};
+  const coasts=units.some(u=>UNITS[u.type].domain==='sea')&&node&&NODES[node].kind==='sea'?NODES[node].neighbors.filter(id=>NODES[id].kind!=='sea'):[];
+  const envelope={coasts,support,air,radius,node,inner,attacking:false};
   if(!node)return envelope;
   // Combat is local to a patrol, even though its fuel circles stay at home.
   const location=units[0].node;
   if(units.some(u=>!u.move&&Object.values(UNITS[u.type].attack).some(v=>v>0)))support.add(location);
   if(!s.battles.includes(location)&&units.some(u=>UNITS[u.type].range&&!u.move)){
-    for(const id of NODES[location].neighbors)support.add(id);
+    for(const id of NODES[location].neighbors)if(units.some(u=>UNITS[u.type].range&&coastReach(u,id)))support.add(id);
   }
   if(radius&&!units.some(u=>u.mission||missile(u)))for(const n of NODE_LIST){
     if(n.id!==node && distKm(node,n.id)<=(base(s,n.id,units[0].faction)?radius:inner??radius))air.add(n.id);

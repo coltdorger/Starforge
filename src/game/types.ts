@@ -73,6 +73,7 @@ export interface AirMission {
   order:AirOrder;
   target?:Target;
 
+  aim?:Point;
   originId:string;
   origin:Point;
   distance:number;
@@ -81,6 +82,8 @@ export interface AirMission {
 export type March='move'|'advance'|'hold';
 export type Stance='standard'|'assault'|'probe'|'bombard'|'hold'|'defend'|'delay'|'ambush';
 export interface Unit {
+  position?:Point;
+  station?:{kind:'patrol'|'guard'|'escort'|'blockade'|'screen'|'shadow'|'close'|'avoid';target?:number;coast?:string;step?:number};
   stance?:Stance;
   retreat?:'never'|'outnumbered'|number;
   fallback?:string;
@@ -104,7 +107,7 @@ export interface Unit {
   hp: number;
   /** Territory the unit is in (its origin while it is moving along a leg). */
   node: string;
-  move?: { path: string[]; progress: number; speed: number; rough: boolean };
+  move?: { aim?:Point; path: string[]; progress: number; speed: number; rough: boolean };
 }
 
 export interface NodeState {

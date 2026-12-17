@@ -9,6 +9,7 @@ import { stacks, type Reach } from '../game/formations';
 import { Earth } from './earth';
 import { district } from './district';
 import { UNITS } from '../data/units';
+import {surfaceLeg,inside} from '../game/sea';
 import {prefs} from '../ui/workspace';
 import {remainingHours} from '../game/engine';
 import type {Unit as FormationUnit} from '../game/types';
@@ -269,7 +270,7 @@ export class MapView {
     for(const u of units){
       let from=u.node;
       for(const id of u.move?.path??[]){
-        const a=NODES[from],b=NODES[id],key=from+id;
+        const a=from===u.node&&u.position||NODES[from],b=id===u.move!.path.at(-1)&&(u.move?.aim??u.mission?.aim)||NODES[id],key=from+id;
         if(!seen.has(key)&&Math.abs(a.lon-b.lon)<180)coords.push(a.lon,1,-a.lat,b.lon,1,-b.lat);
         seen.add(key);from=id;
       }
@@ -372,6 +373,15 @@ export class MapView {
     return best;
   }
 
+  waterAt(e:PointerEvent,id:string){
+    if(NODES[id].kind!=='sea')return;
+    const rect=this.renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2),this.camera);
+    const hit=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());
+    if(!hit)return;
+    const p={lon:hit.x,lat:-hit.z};
+    return inside(id,p)?p:undefined;
+  }
   pick(e: PointerEvent): string | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const v = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
@@ -385,7 +395,9 @@ export class MapView {
       const d = Math.hypot(m.position.x - hit.x, m.position.z - hit.z);
       if (d < bestD) { bestD = d; best = m.userData.node as string; }
     }
-    return best && bestD < 2.9 ? best : this.earth.pick(hit.x,hit.z) ?? best;
+    const area=this.earth.pick(hit.x,hit.z);
+    if(area&&NODES[area].kind==='sea')return area;
+    return best && bestD<1.2?best:area??best;
   }
 
   private resize(): void {
@@ -471,8 +483,9 @@ export class MapView {
         leg++;
         const key=from+'/'+dest;
         if(!drawn.has(key)){
-          const origin=u.mission?.origin;
-          const a=origin?new THREE.Vector3(origin.lon,0,-origin.lat):pos(NODES[from]),b=pos(NODES[dest]);
+          const origin=u.mission?.origin??(leg===1?u.position:undefined);
+          const end=leg===u.move.path.length?(u.move.aim??u.mission?.aim):undefined;
+          const a=origin?new THREE.Vector3(origin.lon,0,-origin.lat):pos(NODES[from]),b=end?new THREE.Vector3(end.lon,0,-end.lat):pos(NODES[dest]);
           if(Math.abs(a.x-b.x)<=180)lines.push(a.x,.52,a.z,b.x,.52,b.z);
           else{
             const edge=Math.sign(a.x)*180;
@@ -536,19 +549,21 @@ export class MapView {
       const aircraft=group.find(u=>u.mission);
       const lead=aircraft || (mobile.length?mobile:group).reduce((a,b)=>UNITS[a.type].hp>=UNITS[b.type].hp?a:b);
       const side=first.faction==='human'?1:-1;
-      const key=node+side;
+      const key=node+side+'/'+(first.position?.lon??'')+'/'+(first.position?.lat??'');
       const index=slots.get(key)??0;
       if(!aircraft)slots.set(key,index+1);
       const p=pos(NODES[node]);
+      if(first.position)p.set(first.position.lon,0,-first.position.lat);
       if(next){
-        const b=pos(NODES[next]),frac=moveFraction(first);
+        const goal=surfaceLeg(first).b;
+        const b=new THREE.Vector3(goal.lon,0,-goal.lat),frac=moveFraction(first);
         let dx=b.x-p.x;
         if(Math.abs(dx)>180)dx-=Math.sign(dx)*360;
         p.x=((p.x+dx*frac+540)%360)-180;
         p.z+=(b.z-p.z)*frac;
       }
       const anchor=p.clone();
-      if(!next)p.x+=side*(NODES[node].kind==='mega'?4.35:3.55);
+      if(!next&&!first.position)p.x+=side*(NODES[node].kind==='mega'?4.35:3.55);
       p.z+=index*2.6;
       p.y=.32;
       const model=getModel(lead.type);
@@ -590,7 +605,7 @@ export class MapView {
         const departure=this.departures.get(order) ?? s.hour;
         this.poses.push(flightPose(this.flightLayer,model,near,far,aircraft,s.hour,departure));
       }else if(next&&first.move){
-        const m=first.move,a=NODES[node],b=NODES[next],base=moveFraction(first);
+        const m=first.move,{a,b}=surfaceLeg(first),base=moveFraction(first);
         const dx=((b.lon-a.lon+540)%360)-180,dz=a.lat-b.lat;
         const rate=m.speed*(m.rough&&s.nodes[node].owner==='human'&&s.nodes[next].owner==='human'&&!s.battles.includes(node)?1.8:1);
         const step=first.wait||first.march==='advance'&&s.battles.includes(node)?0:moveFraction({...first,move:{...m,progress:m.progress+rate}})-base;
