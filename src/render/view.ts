@@ -15,6 +15,17 @@ import type { GameState } from '../game/types';
 import { clipPose, flightPose, impact, type Pose } from './flight';
 import { getModel } from './models';
 
+// Affiliation and function remain distinct in monochrome.
+function symbol(type:string,foe:boolean){
+  const d=UNITS[type];
+  const frame=foe?'M16 1L31 12 16 23 1 12Z':'M2 4H30V20H2Z';
+  const icon=d.range?'M13 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0':
+    d.domain==='sea'?'M8 11H24L20 16H12ZM16 7V11':
+    d.domain==='air'?'M8 14L16 8L24 14M16 8V17':
+    d.class==='armor'?'M12 9H20A3 3 0 0 1 20 15H12A3 3 0 0 1 12 9':
+    d.domain==='static'?'M10 15L16 8L22 15Z':'M9 8L23 16M9 16L23 8';
+  return '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="'+frame+' '+icon+'"/></svg>';
+}
 const OWNER_COLOR = { human: 0x3fa7ff, elven: 0xc04cff, none: 0x335577 };
 const NODE_R = 1.8;
 
@@ -283,7 +294,7 @@ export class MapView {
       const city=this.cities.get(id);
       if(city)city.visible=d<195;
     }
-    if(d>=55&&d<190)for(const item of this.stacks.children){
+    if(d>=55)for(const item of this.stacks.children){
       const obj=item as CSS2DObject;
       if(!obj.element.classList.contains('summary'))continue;
       const p=obj.position.clone().project(this.camera);
@@ -294,7 +305,7 @@ export class MapView {
     }
     this.unitLayer.visible=d<55;
     this.flightLayer.visible=d<190;
-    this.stacks.visible=d>=55&&d<190;
+    this.stacks.visible=d>=55;
     this.host.classList.toggle("near",d<54);
     this.host.classList.toggle('overview',d>=190);
   }
@@ -491,9 +502,11 @@ export class MapView {
       const tag=(near:boolean)=>{
         const obj=label('',cls+(near?' counter':node===selected||next||s.battles.includes(node)?'':' summary'));
         obj.element.title=title;
+        obj.element.dataset.stack=String(lead.id);
+        obj.element.setAttribute('aria-label',title+' · '+UNITS[lead.type].name+' '+Math.round(hp*100)+'%');
         obj.element.dataset.node=node;
         obj.element.innerHTML=`<span ${owned&&mobile.length?'data-unit="'+lead.id+'"':''}>
-          <img src="/units/${lead.type}.webp" draggable="false" alt="">
+          ${symbol(lead.type,first.faction==='elven')}
           <b>${next?'› ':''}${group.length}</b></span><i style="width:${Math.round(100*hp)}%"></i>`;
         obj.element.onclick=()=>this.onPick(node,0);
         obj.element.oncontextmenu=e=>{e.preventDefault();this.onPick(node,2)};
