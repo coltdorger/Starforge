@@ -35,6 +35,11 @@ try{
    if(!before)await page.evaluate(()=>{
      const [l,r,t]=['#left','#right','#topbar'].map(k=>document.querySelector(k).getBoundingClientRect());
      if(l.right>=r.left||l.top<t.bottom||r.top<t.bottom||Math.max(l.bottom,r.bottom)>innerHeight+1)throw Error('Panel overlap');
+     for(const selector of ['.panel p','.tabs button','#topbar .res small','.node-label.mega span']){
+       const size=parseFloat(getComputedStyle(document.querySelector(selector)).fontSize);
+       const minimum=(selector==='.panel p'?15:13)+(innerWidth>=1800?1:0);
+       if(size<minimum)throw Error(selector+' is only '+size+'px');
+     }
      for(const img of document.images)if(img.getClientRects().length&&img.complete&&!img.naturalWidth)throw Error('Broken image '+img.src);
    });
    const result=await page.evaluate(()=>{

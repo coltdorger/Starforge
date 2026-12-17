@@ -332,7 +332,7 @@ export class MapView {
       const r=Math.max(6,px*(n.kind==='mega'?2.85:2.15));
       const el=obj.element;
       el.classList.toggle('compact',!detail);
-      const width=Math.max(36,n.name.length*(n.kind==='mega'?8.3:7.2)+28+(detail ? (el.querySelector("span")?.dataset.status?.length ?? 0)*7 : 0));
+      const width=Math.max(36,n.name.length*(n.kind==='mega'?10:8)+28+(detail ? (el.querySelector("span")?.dataset.status?.length ?? 0)*8 : 0));
       const box=[x-width/2,y+r+1,x+width/2,y+r+27];
       const overlap=boxes.some(([l,t,r,b])=>l<box[2]&&box[0]<r&&t<box[3]&&box[1]<b);
       const show=x>0&&y>0&&x<w&&y<h&&(!overlap||priority===0)&&(priority<=2||d<(n.kind==='region'?66:190));

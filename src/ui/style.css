@@ -1,21 +1,25 @@
 
 :root {
   --deep:#0d1319; --bg:#151d25; --surface:#22303c; --line:#405568;
-  --text:#eef3f6; --dim:#b0c1ce; --human:#81ceff; --elven:#e2acff;
+  --text:#eef3f6; --dim:#c2d1dd; --human:#81ceff; --elven:#e2acff;
   --good:#80ddae; --warn:#ffd17e; --bad:#ff998c;
   --step:4px; --gap:8px; --pad:16px; --radius:2px; --elevation:none;
-  --body:Plex,Arial,sans-serif; --digits:Mono,monospace;
+  --body:"Segoe UI",system-ui,Arial,sans-serif; --digits:Mono,Consolas,monospace;
+  --reading:15px; --control:14px; --caption:13px;
+}
+@media (min-width: 1800px) {
+  :root { --reading:16px; --control:15px; --caption:14px; }
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--deep); color: var(--text); font: 13px/1.4 Plex; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--deep); color: var(--text); font: var(--reading)/1.45 var(--body); }
 #map { position: fixed; inset: 0; }
 #map canvas { display: block; }
 .label-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.node-label { color: var(--dim); font-size: 11px;  white-space: nowrap; }
+.node-label { color: var(--dim); font-size: var(--caption);  white-space: nowrap; }
 .node-label.mega { color: var(--text); font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
-.node-label.sea { color: var(--human); font-style: italic; }
+.node-label.sea { color: var(--human); font-style: normal; }
 .node-label.region { color: var(--dim); }
-.unit-label { font-size: 11px; font-weight: 700; padding: 0 4px; border-radius:var(--radius); background: var(--deep); }
+.unit-label { font-size: var(--caption); font-weight: 700; padding: 0 4px; border-radius:var(--radius); background: var(--deep); }
 .unit-label.human { color: var(--human); }
 .unit-label.elven { color: var(--elven); }
 .unit-label.warn { color: var(--deep); background: var(--warn); padding: 1px 6px; }
@@ -33,7 +37,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--deep);
 #left { left: 8px; }
 #right { right: 8px; }
 h2 { margin: 0 0 2px; font-size: 16px; color: var(--text); }
-h3 { margin: 12px 0 4px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+h3 { margin: 12px 0 4px; font-size: var(--caption); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
 p { margin: 4px 0; }
 .dim { color: var(--dim); }
 .good { color: var(--good); }
@@ -69,16 +73,16 @@ button.alert { background: var(--line); border-color: var(--warn); color: var(--
 .choice b { display: block; color: var(--text); }
 .choice small { color: var(--dim); }
 #modal h1.event-title { letter-spacing: 0.02em; font-size: 20px; }
-.paper { background: var(--text); color: var(--deep); font-family: Plex; padding: 14px 18px; border-radius:var(--radius); }
+.paper { background: var(--text); color: var(--deep); font-family: var(--body); padding: 14px 18px; border-radius:var(--radius); }
 .paper .masthead { text-align: center; font-size: 26px; font-weight: 700; letter-spacing: 0.12em; border-bottom: 3px double var(--deep); padding-bottom: 4px; }
-.paper .dateline { display: flex; justify-content: space-between; font-size: 11px; border-bottom: 1px solid var(--deep); padding: 3px 0; text-transform: uppercase; }
+.paper .dateline { display: flex; justify-content: space-between; font-size: var(--caption); border-bottom: 1px solid var(--deep); padding: 3px 0; text-transform: uppercase; }
 .paper .dateline:last-child { border-bottom: none; border-top: 1px solid var(--deep); margin-top: 8px; }
 #modal .card .paper h1 { color: var(--deep); font-size: 30px; line-height: 1.05; letter-spacing: 0; margin: 12px 0 4px; text-align: center; }
 .paper .deck { text-align: center; font-style: italic; font-size: 15px; margin: 0 0 10px; }
 .paper .columns { column-count: 2; column-gap: 18px; column-rule: 1px solid var(--dim); }
 .paper .story { break-inside: avoid; margin-bottom: 10px; }
 .paper h4 { margin: 0 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
-.paper .story p { margin: 0; font-size: 13px; line-height: 1.4; text-align: justify; }
+.paper .story p { margin: 0; font-size: var(--reading); line-height: 1.5; text-align: left; }
 #modal .card.wide { width: 640px; }
 
 #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--bg); border: 1px solid var(--bad); color: var(--text); padding: 6px 14px; border-radius:var(--radius); opacity: 0; transition: opacity 0.25s; pointer-events: none; max-width: 60vw; }
