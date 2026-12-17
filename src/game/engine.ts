@@ -25,7 +25,7 @@ import type { Faction, GameState, Resources, Unit, UnitClass } from './types';
 
 export { addLog } from './core';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const PREP_HOURS = 120 * 24;
 export const WAVE_INTERVAL = 7 * 24;
 export const WAVE_NOTICE = 72 + 24 + 36; // Orbital tracking, doctrine and the best regional bonus
@@ -568,7 +568,7 @@ export function destinations(units: Unit[],s:GameState): Set<string> {
 }
 
 /** Shortest legal route from a territory to the nearest one matching goal. Excludes the start. */
-export function findPath(from: string, g: GroupInfo, goal: (id: string) => boolean): string[] | null {
+export function findPath(from: string, g: GroupInfo, goal: (id: string) => boolean,avoid?:(id:string)=>boolean): string[] | null {
   const dist = new Map<string, number>([[from, 0]]);
   const prev = new Map<string, string>();
   const done = new Set<string>();
@@ -583,7 +583,7 @@ export function findPath(from: string, g: GroupInfo, goal: (id: string) => boole
     }
     done.add(cur);
     for (const nb of NODES[cur].neighbors) {
-      if (done.has(nb) || !edgeOk(g, cur, nb)) continue;
+      if (done.has(nb) || !edgeOk(g, cur, nb)||avoid?.(nb)) continue;
       const d = best + legCost(g.land > 0, cur, nb);
       if (d < (dist.get(nb) ?? Infinity)) { dist.set(nb, d); prev.set(nb, cur); }
     }
@@ -591,7 +591,7 @@ export function findPath(from: string, g: GroupInfo, goal: (id: string) => boole
 }
 
 /** Orders a group of units in one territory to move. Returns an error message or null. */
-export function orderMove(s: GameState, ids: number[], dest: string, faction: Faction = 'human'): string | null {
+export function orderMove(s: GameState, ids: number[], dest: string, faction: Faction = 'human',queue=false): string | null {
   const units = s.units.filter((u) => ids.includes(u.id) && u.faction === faction);
   if (!units.length) return 'Select units first.';
   if(faction==='human'&&units.some(u=>!commandsUnit(s,u)))return 'Independent command. Negotiate an agreement first.';
@@ -599,7 +599,11 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   if (units.some((u) => u.node !== from)) return 'Units must start in the same territory.';
   if(units.some(u=>u.carriedBy))return "Recall the airlift carrying these troops.";
   if(units.some(missile))return 'Missiles require an Attack order.';
-  if (from === dest) return null;
+  // A committed surface leg is continuous. Replan from its end, or
+  // from the last scheduled waypoint when extending a route.
+  const current=units[0].move;
+  const keep=current&&!units[0].mission&&(queue||current.progress>0);
+  if(from===dest&&!keep)return null;
   const radius=flightRange(units);
   if(radius!==undefined){
     const {aircraft,carried,linked}=splitMovement(units);
@@ -622,7 +626,11 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   if (NODES[dest].kind === 'sea' && units.some(u => u.type === 'airborne')) return 'Airborne infantry must land on land.';
   const g = groupInfo(units);
   if (g.fixed) return 'Batteries and other structures cannot move.';
-  const path = findPath(from, g, (id) => id === dest);
+  const prefix=keep?current.path.slice(0,queue?undefined:1):[];
+  const start=prefix.at(-1)??from;
+  const avoid=units[0].march==='move'?(id:string)=>id!==dest&&(s.nodes[id].owner==='elven'||s.units.some(u=>u.node===id&&u.faction==='elven'&&!inTransit(u))):undefined;
+  const goal=(id:string)=>id===dest;
+  const path=start===dest?[]:findPath(start,g,goal,avoid)??(avoid?findPath(start,g,goal):null);
   if (!path) {
     if (g.sea && NODES[dest].kind !== 'sea' && !NODES[dest].coastal) return 'Ships cannot go inland. Send the land units separately.';
     if (g.land > 0 && g.cargo < g.land) return 'No land route. Add transport ships (6 each) or airlifts (3 each) to cross the sea.';
@@ -630,7 +638,7 @@ export function orderMove(s: GameState, ids: number[], dest: string, faction: Fa
   }
   const armorSpeed = faction === 'human' ? 1 + getMods(s).armorSpeed : 1;
   const speed = travelSpeed(units,armorSpeed-1);
-  for (const u of units) u.move = { path: [...path], progress: 0, speed, rough: g.land > 0 };
+  for (const u of units)u.move={path:[...prefix,...path],progress:keep?current.progress:0,speed,rough:g.land>0};
   return null;
 }
 
@@ -669,6 +677,7 @@ function movement(s: GameState): void {
   for (const u of s.units) {
     const m = u.move;
     if (!m||u.mission||u.carriedBy) continue;
+    if(u.march==='advance'&&s.units.some(o=>o.node===u.node&&o.faction!==u.faction&&!inTransit(o)))continue;
     // Friendly roads accelerate redeployment without changing cross-border combat speed.
     const road = u.faction === 'human' && m.rough && s.nodes[u.node].owner === 'human'
       && s.nodes[m.path[0]].owner === 'human' && !s.battles.includes(u.node);
@@ -678,7 +687,11 @@ function movement(s: GameState): void {
       if (m.progress < leg) break;
       m.progress -= leg;
       u.node = m.path.shift()!;
-      if (!(u.type === 'airborne' && NODES[u.node].kind === 'sea') && s.units.some((o) => o.node === u.node && !inTransit(o) && o.faction !== u.faction)) m.path.length = 0;
+      if (!(u.type === 'airborne' && NODES[u.node].kind === 'sea') && s.units.some((o) => o.node === u.node && !inTransit(o) && o.faction !== u.faction)){
+        if(u.march!=='advance')m.path.length=0;
+        else m.progress=0;
+        break;
+      }
     }
     if (!m.path.length) u.move = undefined;
   }

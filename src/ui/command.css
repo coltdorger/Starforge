@@ -344,7 +344,7 @@ button:hover:not(:disabled),select:hover{border-color:var(--human)}
 .formation i{background:currentColor}
 .formation b{font:12px var(--digits)}
 .formation:hover,.formation.chosen{outline:2px solid currentColor}
-.node-label.selected span{color:var(--deep);background:var(--human)}
+.node-label.selected span,.node-label.selected.support span{color:var(--deep);background:var(--human)}
 .node-label.mega span{font:600 13px var(--body)}
 .node-label.support span{border-color:var(--human);color:var(--human)}
 .overview .node-label span:after{display:none}
@@ -397,4 +397,22 @@ body.safe{--human:#8cdbff;--elven:#ffc480;--good:#9fe1cc;--warn:#ffdf94;--bad:#f
 #modal:has([data-a=target],#authorize,[data-a=launch]) .card{width:var(--right);padding:var(--pad)}
 #map .air-prompt{top:calc(var(--toolbar) + 8px)}
 @media(max-width:1500px){.timeline .status{font-size:11px}.timeline .bad{font-size:11px}}
+
+
+#tray{position:fixed;bottom:var(--footer);left:var(--l);right:var(--r);padding:6px 10px;height:136px;background:var(--bg);border-top:1px solid var(--line);z-index:2}
+.strip,.tiles{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin}
+.strip button{white-space:nowrap;font-size:11px;padding:3px 6px}
+.tile{flex:none;background:var(--surface);font:11px var(--digits);padding:3px 6px}
+.tile button{border:0;padding:0;display:flex;align-items:center;gap:6px}
+.tile img{width:34px;height:24px;object-fit:contain}
+.tile input{width:46px;background:var(--deep);font:12px var(--digits)}
+.tiles{margin:4px 0}
+#tray small{font:11px var(--digits);color:var(--dim)}
+#box{position:fixed;pointer-events:none;border:1px solid var(--human);background:rgb(80 160 220 / 20%);z-index:3}
+.move-preview{z-index:4;max-height:50vh;overflow:auto}
+#toast{bottom:calc(var(--footer) + var(--tray) + 10px)}
+
+
+#hint{position:fixed;top:calc(var(--toolbar) + 36px);left:50%;transform:translateX(-50%);padding:6px 10px;max-width:36vw;background:var(--deep);font-size:12px;color:var(--human);pointer-events:none}
+#map .node-label.selected span:after{color:var(--deep)}
 

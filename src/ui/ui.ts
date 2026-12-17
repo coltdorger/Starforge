@@ -171,15 +171,6 @@ export class UI {
       case 'plus': this.h.adjust(v,1);break;
       case 'split': this.h.split();break;
       case 'halt':this.h.halt();break;
-      case 'clear-split':
-        for(const el of this.modal.querySelectorAll<HTMLInputElement>('input[name=formation]'))el.checked=false;
-        break;
-      case 'detach':{
-        const ids=Array.from(this.modal.querySelectorAll<HTMLInputElement>('input[name=formation]:checked'),e=>Number(e.value));
-        this.chooseIds(ids);
-        this.closeModal();
-        break;
-      }
       case 'range': u.picks={[v]:1};this.closeModal();break;
       case 'minus':this.h.adjust(v,-1);break;
       case 'release': this.h.release(v);break;
@@ -286,7 +277,7 @@ export class UI {
     for (const [type, n] of Object.entries(this.ui.picks)) {
       if(type.startsWith('@')){
         const id=Number(type.slice(1));
-        if(mine.some(u=>u.id===id))ids.push(id);
+        if(s.units.some(u=>u.id===id&&commandsUnit(s,u)))ids.push(id);
         continue;
       }
       ids.push(...mine.filter((u) => u.type === type).slice(0, n).map((u) => u.id));
@@ -305,29 +296,9 @@ export class UI {
     }
     this.chooseIds([...ids]);
   }
-  openSplit(s:GameState){
-    const selected=new Set(this.selectedIds(s));
-    const units=s.units.filter(u=>u.node===this.ui.node&&commandsUnit(s,u)&&UNITS[u.type].domain!=='static');
-    this.showModal(`<div class="split"><small>${NODES[this.ui.node!].name.toUpperCase()}　 /　 ${units.length} MOBILE</small>
-      <h1>Split stack</h1><p>Choose the formations to detach. Give them a destination on the map. The others keep their orders.</p>
-      <div class="manifest">${units.map(u=>`<label><input type="checkbox" name="formation" value="${u.id}" ${selected.has(u.id)?'checked':''}>
-        <img alt="" src="/units/${u.type}.webp"><span><b>${UNITS[u.type].name}</b>　#${u.id}<br>
-        <small>${u.move?'→ '+NODES[u.move.path.at(-1)!].name:'Stationed'} · ${Math.ceil(u.hp)}/${UNITS[u.type].hp} HP</small></span></label>`).join('')}</div>
-      <div class="actions"><button data-a="detach">Select detachment</button><button data-a="clear-split">Clear all</button><button data-a="close">Cancel</button></div></div>`,true);
-  }
-
   availableRoutes(s: GameState) {
     const ids = new Set(this.selectedIds(s));
     return destinations(s.units.filter(u => ids.has(u.id)),s);
-  }
-
-  routeHtml(s: GameState) {
-    const from = NODES[this.ui.node!];
-    const routes = [...this.availableRoutes(s)].sort((a,b) => NODES[a].name.localeCompare(NODES[b].name));
-    return `<h1>Move from ${from.name}</h1>
-      <p>${this.selectedIds(s).length} selected · Choose a destination to issue the order.</p>
-      <div class="route-grid">${routes.map(id => `<button data-a="dispatch" data-v="${id}">${NODES[id].name}${s.nodes[id].owner === 'elven' ? ' · Enemy' : ''}</button>`).join('')}</div>
-      <div class="actions"><button data-a="close">Cancel</button></div>`;
   }
 
   districtHtml(s:GameState,id:string){
@@ -354,20 +325,6 @@ export class UI {
       <p>Current target ${Math.round(unityTarget(s))}%. Doctrines shape the alliance. Respond to events before time runs out.</p>
       <h3>This week</h3><p>Earth losses　${s.week.humanLosses}　·　Elven losses　${s.week.elvenLosses}　·　Spires destroyed　${s.week.spires}</p>
       ${s.shortage?'<p class="bad">Shortage in effect. Repairs paused and attack reduced by 25%.</p>':''}
-      <div class="actions"><button data-a="close">Return to command</button></div>`;
-  }
-
-  guideHtml(): string {
-    return `<h1>Command guide</h1>
-      <h3>01　Prepare for the invasion</h3>
-      <p>As US President, open the Coalition summit from Intel to seek leadership. Offer talks, aid or a summit. Each delegation joins at 100% support. Allied formations then accept movement orders. Intel shows regional strengths and manages recruitment. Choose a priority region or let the manager allocate worldwide. Manual stops new contracts. Existing orders can be canceled for a refund. Research licenses new production of advanced units already deployed. Choose a city on the map or use Find territory. Pick a unit name for details and its cost to start production. Build facilities to specialize each city. Research and military projects share research income.</p>
-      <h3>02　Deploy your forces</h3>
-      <p>Click a stack to select its mobile units. Split stack lets you choose individual formations. Units merge automatically when they arrive together. Above 10 land, 5 sea or 5 air formations, larger groups lose combat efficiency and surface groups also lose speed. Solid orange borders show combat reach. The inner turquoise line shows combat radius. The dashed blue line shows rebase range. Cyan rings mark move destinations and red rings mark strike targets. Move to a base to rebase, or elsewhere to patrol until recalled or low on fuel. Aircraft fly directly at their own speeds.</p>
-      <p>Drag a stack or its 3D model to move the group. Drag one unit name to move it separately. Pick + or All to drag a group together. You can also right-click a destination or open All destinations. Underlined locations are reachable. Surface groups move at the slowest member’s speed. Friendly roads give ground groups 80% extra speed. Ships carry six land units per transport, airlifts carry three. Airborne squads cross independently.</p>
-      <h3>03　Hold the line</h3>
-      <p>Combat resolves hourly. Pair infantry with direct-fire armor for 15% more ground damage. Ranged units support the next territory but fight at half strength up close. Keep support trucks behind the front. Shortages suspend repairs.</p>
-      <p>Capture takes ${CAPTURE_HOURS} hours without defenders. Destroy all Spires to stop later waves. Reinforcements already within 72 hours will still arrive. Eliminate every invader and reclaim all territory to win. Losing all six mega cities or all morale ends the campaign unless Never Surrender is adopted.</p>
-      <h3>Controls</h3><p>Space pauses or resumes. Home fits the world. + and − zoom. Escape clears a selection or closes a panel. Choose the small world map to jump to a region.</p>
       <div class="actions"><button data-a="close">Return to command</button></div>`;
   }
 
@@ -466,7 +423,7 @@ export class UI {
     if (!mine.length) html += `<p class="dim">None here.</p>`;
     else {
       const mobile=mine.filter(u=>UNITS[u.type].domain!=='static');
-      const group=selected?pickedUnits:mobile;
+      const group=pickedUnits.length?pickedUnits:mobile;
       if(group.length){
         const envelope=reach(s,pickedUnits);
         const hp=group.reduce((a,u)=>a+u.hp,0);
@@ -475,7 +432,7 @@ export class UI {
           ? [...new Set(speeds)].sort((a,b)=>a-b).join(' / ')
           : Math.round(travelSpeed(group,getMods(s).armorSpeed));
         html+=`<div class="group-info"><span>${Math.ceil(hp)} HP · ${speed} km/h · ${pct(efficiency(group))} efficiency</span>
-          <button data-a="split">Split stack</button></div>`;
+          <button data-a="split">Select stack</button></div>`;
         if(selected)html+=`<div class="legend">${envelope.support.size?'<b>Combat</b> '+(envelope.support.size>1?'local + adjacent':'local'):'Support only'}
           ${envelope.inner!==undefined?' · Combat radius '+Math.floor(envelope.inner)+' km':''}
           ${envelope.radius?' · <em>Full reach</em> '+Math.floor(envelope.radius)+' km':''}

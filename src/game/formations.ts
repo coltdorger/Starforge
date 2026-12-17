@@ -8,7 +8,7 @@ export function stackKey(s:GameState,u:Unit){
   const side=u.faction==='elven'?'elven':commandsUnit(s,u)?'coalition':u.command;
   const m=u.move;
   const mission=u.carriedBy?s.units.find(t=>t.id===u.carriedBy)?.mission:u.mission;
-  return [side,u.node,mission?.order,mission?.target,m?.path.join('/'),m?.speed,m?.progress].join('|');
+  return [side,u.node,u.lock,u.march,mission?.order,mission?.target,m?.path.join('/'),m?.speed,m?.progress].join('|');
 }
 export function stacks(s:GameState){
   const result=new Map<string,Unit[]>();

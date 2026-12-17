@@ -78,7 +78,10 @@ export interface AirMission {
   distance:number;
   airborneStart:boolean;
 }
+export type March='move'|'advance'|'hold';
 export interface Unit {
+  lock?:number;
+  march?:March;
   carriedBy?:number;
   home?:string;
   fuel?:number;
@@ -168,6 +171,7 @@ export interface Battle {node:string;start:number;human:number;elven:number;odds
 export interface GameState {
   exileUntil?:number;
   defeatUntil?:number;
+  nextLock?:number;
   ledger:{hour:number;key:'morale'|'unity';reason:string;actual:number}[];
   quietSince:number;
   activeBattles:Record<string,Battle>;

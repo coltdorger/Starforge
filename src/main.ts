@@ -1,3 +1,4 @@
+import {command} from './ui/command';
 import {prefs,workspace,bind} from './ui/workspace';
 import {ministryHtml,decisionHtml} from './ui/ministry';
 import {report as reportStory,startCampaign,stopCampaign} from './game/ministry';
@@ -62,7 +63,7 @@ const ui = new UI(uiState, {
     if(!saveGame(state))ui.toast('Save failed. Browser storage is unavailable.');
     dirty=true;
   },
-  split:()=>ui.openSplit(state),
+  split:()=>commands.select(state.units.filter(v=>v.node===uiState.node&&commandsUnit(state,v)&&UNITS[v.type].domain!=='static').map(v=>v.id)),
   adjust:(type,delta)=>ui.adjust(state,type,delta),
   halt:()=>{
     const ids=ui.selectedIds(state);
@@ -83,7 +84,7 @@ const ui = new UI(uiState, {
   },
   policy: policy => { state.policy=policy;state.productionNote=undefined; },
   priority: name => { state.productionFocus=name;state.productionNote=undefined; },
-  routes: () => ui.showModal(ui.routeHtml(state), true),
+  routes: () => {view.focus(null);ui.toast('Right-click a highlighted destination')},
   order: id => sendOrder(id),
   build: (type) => report(uiState.node ? queueBuild(state, uiState.node, type) : null),
   cancel: (i) => { if (uiState.node) cancelBuild(state, uiState.node, i); },
@@ -172,7 +173,7 @@ const view = new MapView(document.getElementById('map')!, (node, button) => {
     if (!node) return;
     sendOrder(node);
   } else if (button === 0) {
-    if (node !== uiState.node) uiState.picks = {};
+    uiState.picks = {};
     uiState.node = node;
     if(node && view.isOverview())view.focus(node);
   }
@@ -191,34 +192,21 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('contextmenu',e=>{
   if(air.mode){e.preventDefault();air.cancel()}
 });
+const commands=command(ui,uiState,view,()=>state,()=>{dirty=true});
 const dragging=bindDrag({
   view,
   current:()=>state,
   enabled:()=>!air.mode&&!ui.modalOpen && !endShown,
   selected:()=>ui.selectedIds(state),
   origin:()=>uiState.node,
-  select:(node,ids)=>{uiState.node=node;ui.chooseIds(ids);dirty=true},
+  select:ids=>commands.select(ids),
+  preview:commands.preview,
+  order:(ids,node,e,drop)=>commands.order(node,ids,e,drop),
   info:type=>document.querySelector<HTMLButtonElement>('#left [data-drag-type="'+type+'"]')?.click(),
-  move:(ids,node)=>{
-    const origin=state.units.find(u=>u.id===ids[0])?.node;
-    if(origin && origin!==uiState.node){uiState.node=origin;uiState.picks={};dirty=true}
-    sendOrder(node,ids);
-  },
 });
 
 function sendOrder(node:string,ids=ui.selectedIds(state)){
-  if(endShown)return;
-  if(state.units.some(u=>ids.includes(u.id)&&u.node===node)){ui.toast('Select a different destination.');return}
-  const error=orderMove(state,ids,node);
-  if(error)ui.toast(error);
-  else {
-    uiState.picks={};
-    for(const u of state.units){
-      if(ids.includes(u.id)&&u.move&&UNITS[u.type].flightRangeKm)view.recordDeparture(u.move,state.hour+acc);
-    }
-    ui.toast(`${ids.length} ordered to ${NODES[node].name}`);
-  }
-  dirty=true;
+  if(!endShown)commands.order(node,ids);
 }
 function focusNode(id:string){
   document.body.classList.remove('expanded');
@@ -355,8 +343,8 @@ function frame(now: number): void {
     envelope.attacking=!!air.mode&&air.mode!=='rebase';
     if(envelope.radius)envelope.air=routes;
     if(envelope.attacking)envelope.support.clear();
-    view.sync(state, uiState.node, envelope.attacking?new Set():routes,envelope);
-    ui.render(state);layout(state);
+    view.sync(state, uiState.node, envelope.attacking?new Set():routes,envelope,selected);
+    ui.render(state);layout(state);commands.render();
     dirty = false;
     lastDraw = now;
   }

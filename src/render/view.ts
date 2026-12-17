@@ -10,6 +10,8 @@ import { Earth } from './earth';
 import { district } from './district';
 import { UNITS } from '../data/units';
 import {prefs} from '../ui/workspace';
+import {remainingHours} from '../game/engine';
+import type {Unit as FormationUnit} from '../game/types';
 import {captureHours} from '../game/resistance';
 import { moveFraction, visibleLandings } from '../game/engine';
 import type { GameState } from '../game/types';
@@ -101,6 +103,19 @@ export class MapView {
     this.controls.target.set(10, 0, -15);
     this.controls.addEventListener('change',()=>{this.dirty=true});
     this.controls.enableRotate = false;
+    let edgeX=0,edgeY=0;
+    window.addEventListener('pointermove',e=>{
+      edgeX=e.clientX<10?-1:e.clientX>innerWidth-10?1:0;
+      edgeY=e.clientY<10?-1:e.clientY>innerHeight-10?1:0;
+    });
+    window.addEventListener('blur',()=>{edgeX=edgeY=0});
+    this.edge=()=>{
+      if(!prefs.edge||!edgeX&&!edgeY||document.querySelector('#modal.show'))return;
+      const delta=new THREE.Vector3(edgeX,0,edgeY).multiplyScalar(this.controls.getDistance()*.004);
+      this.controls.target.add(delta);this.camera.position.add(delta);this.dirty=true;
+    };
+    this.controls.mouseButtons.MIDDLE=THREE.MOUSE.PAN;
+    this.controls.mouseButtons.RIGHT=null;
     this.controls.minDistance = 25;
     this.controls.maxDistance = 420;
     this.controls.zoomToCursor = true;
@@ -239,12 +254,30 @@ export class MapView {
     const margins=['left','right'].map(id=>document.body.classList.contains('fold-'+id)?28:document.getElementById(id)!.offsetWidth);
     const width=Math.max(340,w-margins[0]-margins[1]);
     const world=83*.33+Math.max(86*.944*h/Math.max(300,h-145),186*h/width)/halfFov;
-    const distance=scale??(id?51:world);
+    const distance=scale??(id?76:world);
     target.x+=(margins[1]-margins[0])*distance*halfFov/h;
     this.controls.maxDistance=Math.max(world,420);
     this.controls.target.copy(target);
     this.camera.position.copy(target).add(new THREE.Vector3(0,.944,.33).multiplyScalar(distance));
     this.controls.update();
+  }
+
+  choose(node:string|null){this.onPick(node,0)}
+  private guide=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xb9efff,depthTest:false}));
+  preview(units:FormationUnit[]){
+    const coords:number[]=[],seen=new Set<string>();
+    for(const u of units){
+      let from=u.node;
+      for(const id of u.move?.path??[]){
+        const a=NODES[from],b=NODES[id],key=from+id;
+        if(!seen.has(key)&&Math.abs(a.lon-b.lon)<180)coords.push(a.lon,1,-a.lat,b.lon,1,-b.lat);
+        seen.add(key);from=id;
+      }
+    }
+    if(!this.guide.parent)this.scene.add(this.guide);
+    this.guide.geometry.dispose();this.guide.geometry=new THREE.BufferGeometry();
+    this.guide.geometry.setAttribute('position',new THREE.Float32BufferAttribute(coords,3));
+    this.guide.visible=!!coords.length;this.dirty=true;
   }
 
   isOverview(){return this.controls.getDistance()>=190}
@@ -371,7 +404,7 @@ export class MapView {
   }
 
   /** Rebuilds everything that depends on game state. Called a few times a second. */
-  sync(s: GameState, selected: string | null, routes: Set<string>,reach:Reach): void {
+  sync(s: GameState, selected: string | null, routes: Set<string>,reach:Reach,chosen=new Set<number>()): void {
     this.dirty=true;
     this.earth.sync(s,selected,reach);
     this.selected=selected;
@@ -424,9 +457,11 @@ export class MapView {
     const lines:number[]=[];
     const drawn=new Set<string>();
     for(const u of s.units){
-      if(!u.move||u.node!==selected||u.faction!=='human')continue;
+      if(!u.move||!chosen.has(u.id)||u.faction!=='human')continue;
       let from=u.node;
+      let leg=0;
       for(const dest of u.move.path){
+        leg++;
         const key=from+'/'+dest;
         if(!drawn.has(key)){
           const origin=u.mission?.origin;
@@ -436,6 +471,11 @@ export class MapView {
             const edge=Math.sign(a.x)*180;
             const z=a.z+(b.z-a.z)*(edge-a.x)/(b.x+2*edge-a.x);
             lines.push(a.x,.52,a.z,edge,.52,z,-edge,.52,z,b.x,.52,b.z);
+          }
+          const eta=remainingHours(s,{...u,move:{...u.move,path:u.move.path.slice(0,leg)}});
+          for(const layer of [this.unitLayer,this.stacks]){
+            const tag=label('+'+eta+'h','unit-label human');
+            tag.position.copy(b).setY(4);layer.add(tag);
           }
           drawn.add(key);
         }
@@ -506,13 +546,14 @@ export class MapView {
       const cls='stack formation '+first.faction+(!owned&&side===1?' neutral':'');
       const tag=(near:boolean)=>{
         const obj=label('',cls+(near?' counter':node===selected||next||s.battles.includes(node)?'':' summary'));
+        obj.element.classList.toggle('chosen',group.some(u=>chosen.has(u.id)));
         obj.element.title=title;
         obj.element.dataset.stack=String(lead.id);
         obj.element.setAttribute('aria-label',title+' · '+UNITS[lead.type].name+' '+Math.round(hp*100)+'%');
         obj.element.dataset.node=node;
         obj.element.innerHTML=`<span ${owned&&mobile.length?'data-unit="'+lead.id+'"':''}>
           ${symbol(lead.type,first.faction==='elven')}
-          <b>${next?'› ':''}${group.length}</b></span><i style="width:${Math.round(100*hp)}%"></i>`;
+          <b>${next?'› ':''}${group.length}${first.march?' '+first.march[0].toUpperCase():''}${first.lock?' •':''}</b></span><i style="width:${Math.round(100*hp)}%"></i>`;
         obj.element.onclick=()=>this.onPick(node,0);
         obj.element.oncontextmenu=e=>{e.preventDefault();this.onPick(node,2)};
         obj.position.copy(near?p:anchor);
@@ -531,6 +572,20 @@ export class MapView {
         const order=aircraft.move??aircraft.mission!;
         const departure=this.departures.get(order) ?? s.hour;
         this.poses.push(flightPose(this.flightLayer,model,near,far,aircraft,s.hour,departure));
+      }else if(next&&first.move){
+        const m=first.move,a=NODES[node],b=NODES[next],base=moveFraction(first);
+        const dx=((b.lon-a.lon+540)%360)-180,dz=a.lat-b.lat;
+        const rate=m.speed*(m.rough&&s.nodes[node].owner==='human'&&s.nodes[next].owner==='human'&&!s.battles.includes(node)?1.8:1);
+        const step=moveFraction({...first,move:{...m,progress:m.progress+rate}})-base;
+        model.rotation.y=Math.atan2(dx,dz);
+        const hour=s.hour;
+        this.poses.push(clock=>{
+          const t=THREE.MathUtils.clamp(clock-hour,0,1);
+          const f=base+step*t*t*(3-2*t);
+          const x=(a.lon+dx*f+540)%360-180,z=-a.lat+dz*f;
+          model.position.set(x,.32,z+index*2.6);
+          near.position.set(x,1.3,z+index*2.6-2);far.position.set(x,1,z+index*2.6);
+        });
       }else{
         const idle=clipPose(model,'idle');
         if(idle)this.poses.push(idle);
@@ -538,7 +593,9 @@ export class MapView {
     }
   }
 
+  private edge:()=>void;
   frame(clock:number): void {
+    this.edge();
     const now=performance.now();
     if(!this.dirty && !this.impacts.length && ((!this.animated && !this.poses.length) || prefs.motion || now-this.lastFrame<25))return;
     this.lastFrame=now;

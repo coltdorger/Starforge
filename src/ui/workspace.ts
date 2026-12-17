@@ -110,6 +110,19 @@ export function workspace(ui:UI,u:UIState,refresh:()=>void){
     const attention=[s.event?'Decision':'',!s.doctrine?'Doctrine':'',Object.values(s.research).includes(null)?'Research':'',s.news.at(-1)?.id!>u.newsSeen?'News':''].filter(Boolean);
     byId('fold-right').dataset.badge=prefs.right?attention.join(' · '):'';
     byId('fold-left').dataset.badge=prefs.left&&s.battles.length?s.battles.length+' battles':'';
+    const hint=byId('hint');
+    if(!prefs.hints)hint.hidden=true;
+    if(prefs.hints&&hint.hidden&&!ui.modalOpen){
+      const item=[
+        [s.battles.length,'Combat','Select a battle or press '+keyFor('Combat')+' to inspect the front.'],
+        [Object.keys(u.picks).length,'Selection','Drag a tile to detach. Shift-right-click adds a stop.'],
+        [u.node,'Map','Select a stack or box-drag across the map. Middle-drag pans.'],
+      ].find(([ready,id])=>ready&&!prefs.seen.includes(String(id)));
+      if(item){
+        hint.textContent=String(item[2]);hint.hidden=false;
+        prefs.seen.push(String(item[1]));save();setTimeout(()=>hint.hidden=true,5500);
+      }
+    }
     const alert=byId('urgent'),node=s.asteroids?.[0]?.node??s.battles[0];
     alert.hidden=!node&&!s.event;
     alert.textContent=node?(s.asteroids?.length?'Impact '+(s.asteroids[0].hour-s.hour)+'h':'Battle')+' · '+NODES[node].name:'Decision pending';

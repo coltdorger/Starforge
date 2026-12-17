@@ -76,8 +76,34 @@ try{
    test.focusNode('eu_ber');starforge.tick(0);return stats;
  }));
  await wait();
+ if(!before){await page.evaluate(()=>test.view.focus('eu_ber',88));await wait()}
  await click('[data-a=all]');
  await snap('selection');
+ if(!before){
+   const center=async selector=>{
+     const r=await page.locator(selector).first().boundingBox();assert(r,selector);
+     return [r.x+r.width/2,r.y+r.height/2];
+   };
+   const drag=async(a,b)=>{
+     await page.mouse.move(...a);await page.mouse.down();await page.mouse.move(...b,{steps:6});await page.mouse.up();await wait();
+   };
+   const [x,y]=await center('.stack[data-node=eu_ber]');
+   await drag([x-55,y-35],[x+48,y+26]);
+   assert.equal(await page.evaluate(()=>test.ui.selectedIds(starforge.state).length),4);
+   await click('[data-pick=tank]');
+   const dest=await center('.node-label[data-node=eu_rom] span');
+   await page.mouse.move(...dest);await wait();
+   console.log('preview',await page.locator('.move-preview').textContent());
+   assert(await page.isVisible('.move-preview'));assert.match(await page.locator('.move-preview').textContent(),/Rome/);
+   await drag(await center('[data-pick=tank]'),dest);
+   const moved=()=>page.evaluate(()=>starforge.state.units.filter(v=>v.move).map(v=>v.move.path));
+   assert.equal((await moved()).length,1);
+   await page.keyboard.down('Shift');await page.mouse.click(...await center('.node-label[data-node=eu_par] span'),{button:'right'});await page.keyboard.up('Shift');
+   await wait();assert.equal((await moved())[0].at(-1),'eu_par');
+   await page.evaluate(()=>{for(const u of starforge.state.units)delete u.move;starforge.tick(0)});
+   await click('[data-a=all]');
+ }
+
  const target='.node-label[data-node=eu_rom] span';
  if(await page.locator(target).isVisible())await page.hover(target);
  await snap('forecast');
