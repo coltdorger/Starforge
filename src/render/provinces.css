@@ -1,0 +1,38 @@
+.province-view {
+  margin:0; display:grid; height:100dvh; grid-template-rows:58px 1fr 36px;
+  color:var(--text); background:var(--deep); font:15px 'Segoe UI',sans-serif;
+}
+.province-view header,.province-view footer {
+  display:flex; align-items:center; gap:12px; padding:0 18px;
+  background:#141e28; border-bottom:1px solid var(--line);
+}
+.province-view footer {justify-content:space-between;font-size:14px;color:#bfd2e1;border-top:1px solid var(--line)}
+.province-view header a,.province-view small,.province-view footer b {color:var(--human);letter-spacing:1px;font-weight:700;text-decoration:none}
+.province-view strong {padding-left:18px;border-left:1px solid var(--line);font-size:19px}
+.province-view nav {display:flex;gap:2px;margin-left:auto}
+.province-view button,.province-view select {
+  color:#edf6ff; background:#233340; border:1px solid var(--line); padding:6px 13px; border-radius:2px;
+  font:600 15px 'Segoe UI',sans-serif; cursor:pointer; height:36px;
+}
+.province-view select {width:252px}
+.province-view button:hover,.province-view button[aria-pressed=true] {background:#81ceff;color:#101d29}
+.province-view main {position:relative;overflow:hidden;min-height:0}
+#surface {display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#surface:active {cursor:grabbing}
+.province-view #readout,.province-view #key {
+  position:absolute;pointer-events:none;background:#101b25f5;border:1px solid #506373;box-shadow:0 3px 12px #060f1730;
+}
+.province-view #readout {top:16px;right:16px;width:276px;padding:16px;color:#d5e1ec;border-top:3px solid var(--human)}
+.province-view #readout[data-lock=true] {border-top-color:var(--warn)}
+.province-view h2 {margin:6px 0 3px;font-size:23px;color:#fff}
+.province-view p {margin:10px 0 0;padding:9px 0 2px;border-top:1px solid var(--line)}
+.province-view .facilities {display:flex;flex-wrap:wrap;gap:6px 14px}
+.province-view #key {bottom:13px;left:50%;transform:translateX(-50%);padding:9px 12px;white-space:nowrap;font-size:14px}
+.province-view #key span+span {margin-left:16px}
+.province-view i {display:inline-block;width:12px;height:12px;margin-right:6px;border:1px solid #ffffff45;vertical-align:-1px}
+@media(max-width:1000px){
+  .province-view strong,.province-view footer span:last-child{display:none}
+  .province-view header{gap:4px;padding:0 4px}
+  .province-view select{width:160px}
+  .province-view #key {white-space:normal;width:90%;line-height:24px}
+}
