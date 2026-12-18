@@ -1,6 +1,15 @@
-# Phase 0 · Theater Command
+# Phase 1 · Province map
 
-Ready for direction review on `theater-command`. [Astra review and open decisions](ASTRA_REVIEW.md). No Phase 1 work or merge.
+Approved direction on `theater-command`. The title screen opens [Province Map](http://localhost:5173/?map=provinces) alongside the state-based game. [Rebuild, attribution and format notes](../../design/maps/world/README.md). The [portrait sheet](../../design/ui/redesign/generals.png) replaces the placeholder generals in the mockups. Live army command follows in Phase 2.
+
+- 2,400 land and 350 sea cells in 199 states and 71 sea regions, grouped into 40 air regions. 7,892 borders, 84 named rivers including all 36 required majors, nine passes, six straits and two canals. All six megacities have 24 provinces and two or more approach rivers. The separate graph loader and costed routing do not alter campaign movement.
+- Final byte check passed in 8.7 seconds. Rules 477,381 bytes and mesh 5,303,184 bytes. An earlier generation at 5,000 land cells fit the mesh budget. The final dataset and browser benchmarks use 2,400.
+- 144 tests passed across 17 files. Type checking and build passed with the existing Vite large chunk warning on the campaign bundle. Chrome 159 at 1366 × 768 averaged 60.0 fps in the final five pan and zoom checks with 16.9 ms p95. One earlier sustained pan averaged 59.7 fps. Hover, pinning, arrow pan, Terrain toggle and return to Unified Earth passed.
+- Open limits include generalized shorelines and minor tributaries, approximate facilities and remote names, and no guaranteed ID continuity across changed seeds. The preview uses cached textures during camera motion. No late-war simulation or campaign integration has been measured. No merge to main.
+
+## Phase 0 · Direction archive
+
+Approved. [Astra review and recommendations](ASTRA_REVIEW.md).
 
 ## Inspect
 
