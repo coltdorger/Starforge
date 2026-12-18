@@ -70,6 +70,7 @@ export function distance([x,y]:Point,[u,v]:Point){
 }
 
 export type Travel = {
+  strategic?:boolean, friendly?:(id:string)=>boolean,
   speed:number, engineers?:boolean, armor?:boolean, attacking?:boolean,
   controls?:(sea:string)=>boolean, canalOpen?:(name:string)=>boolean,
   crossing?:(b:Border)=>Border['crossing']
@@ -77,6 +78,11 @@ export type Travel = {
 
 export function hours(from:Province,to:Province,b:Border,opt:Travel){
   if(b.type==='coast')return Infinity
+  if(opt.strategic){
+    if(!b.rail||b.type==='sea'||b.type==='strait'||opt.friendly&&(!opt.friendly(from.id)||!opt.friendly(to.id)))return Infinity
+    if(b.type.startsWith('river')&&(opt.crossing?.(b)??b.crossing)!=='bridge')return Infinity
+    return distance(from.center,to.center)/(24+12*b.rail)
+  }
   if(b.canal&&!opt.canalOpen?.(b.canal))return Infinity
   const bridge=(opt.crossing?.(b)??b.crossing)==='bridge'
   if(b.type==='strait'&&!bridge&&(!b.sea||!opt.controls?.(b.sea)))return Infinity
