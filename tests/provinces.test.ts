@@ -18,6 +18,8 @@ describe('Earth provinces',()=>{
       expect(new Set(s.provinces.map(id=>byId[id].name)).size).toEqual(s.provinces.length)
       if(s.kind!=='sea')expect(s.provinces.some(id=>byId[id].objective>0)).toBe(true)
     }
+    expect(provinces.filter(p=>p.pass)).toHaveLength(9)
+    expect(provinces.every(p=>!p.pass||p.terrain==='mountains')).toBe(true)
     expect(provinces.filter(p=>p.port&&!p.coastal)).toHaveLength(0)
     expect(provinces.filter(p=>p.depot===3).map(p=>p.name).sort()).toEqual(['Geneva','Washington D.C.'])
   })
@@ -57,6 +59,20 @@ describe('Earth provinces',()=>{
     expect(distance([179,0],[-179,0])).toBeCloseTo(222.39,1)
     const {a,b}=borders.find(b=>b.type==='coast')!
     expect(route(m,a,b,{speed:10})).toBeNull()
+    const seas=new Set([provinces.find(p=>p.terrain==='sea')!.id])
+    for(const id of seas)for(const i of byId[id].neighbors){
+      const edge=borders[i]
+      if(edge.type==='sea'){seas.add(edge.a);seas.add(edge.b)}
+    }
+    expect(seas.size).toBe(350)
+    expect(m.passages).toHaveLength(8)
+    for(const passage of m.passages){
+      if(['Suez','Panama'].includes(passage.name))continue
+      const [left,right]=passage.banks
+      const edge=borders.find(e=>[e.a,e.b].includes(left)&&[e.a,e.b].includes(right))
+      expect(edge?.type,passage.name).toBe('strait')
+      expect(edge?.sea).toBe(passage.sea)
+    }
     const channel=m.passages.find(x=>x.name==='Channel')!
     const [u,v]=channel.banks
     expect(route(m,u,v,{speed:8})).toBeNull()

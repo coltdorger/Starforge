@@ -70,7 +70,7 @@ def seeds(states,sea,count):
         for id,p in [('sz_med',[32.35,31.45]),('sz_red',[32.6,29.75]),('sz_carib',[-79.93,9.5]),('sz_epac',[-79.52,8.8])]:
             add(p,next(s for s in states if s['id']==id))
     if not sea:
-        for p in fix['places'].values():
+        for p in list(fix['places'].values())+list(fix['sites'].values())+list(fix['passes'].values())[1:]+[[101.42,3.07],[99.65,2.96],[56.26,27.21],[56.22,26.12]]:
             add(p,states[cKDTree(xyz(coords[:len(states)])).query(xyz(p))[1]])
     tree=cKDTree(xyz(coords[:len(states)]))
     dist,owner=tree.query(vec)
@@ -80,7 +80,7 @@ def seeds(states,sea,count):
         d=np.linalg.norm(vec-xyz(coords[i]),axis=1)
         local=np.where(d<.025)[0]
         nearest=cKDTree(xyz(coords)).query(vec[local])[0]
-        for _ in range(23):
+        for _ in range(24-sum(s is states[i] for s in parents)):
             j=local[np.argmax(nearest/(.011+d[local]))]
             coords.append(list(pts[j]));parents.append(states[i])
             nearest=np.minimum(nearest,np.linalg.norm(vec[local]-vec[j],axis=1))
@@ -158,8 +158,17 @@ def cells(coords,mask,sea):
             if b not in seen:heapq.heappush(heap,(cost+d,i,b))
     parts=[[] for _ in coords]
     near=cKDTree(xyz(coords))
+    # An unseeded island must belong to one cell. Splitting it between distant
+    # mainlands would manufacture a walkable shortcut across the intervening sea.
     for j,f in enumerate(faces):
-        if j not in owners:owners[j]=near.query(xyz(f.representative_point().coords[0]))[1]
+        if j not in owners:
+            island=[j]
+            owners[j]=near.query(xyz(f.representative_point().coords[0]))[1]
+            for q in island:
+                for _,b in adj[q]:
+                    if b not in owners:
+                        owners[b]=owners[j]
+                        island.append(b)
         parts[owners[j]].append(f)
     return [g.union_all(ps) for ps in parts]
 
@@ -233,6 +242,7 @@ def crossings(pairs,n):
     return border,lines
 
 heights=np.asarray(Image.open(here/'height.png'))
+cover=np.asarray(Image.open(here/'cover.png'))
 zones=[(k,shape(p)) for k,p in data['zones']]
 def terrain(poly,base,center):
     # Sample a regular grid inside the cell, not its bounding rectangle.
@@ -249,9 +259,16 @@ def terrain(poly,base,center):
     for k,p in zones:
         if p.intersects(part) and g.contains_xy(p,xx,yy).mean()>.5:
             return {'Desert':'desert','Tundra':'tundra'}.get(k,'marsh')
-    if yy.mean()>66:return 'tundra'
-    if base=='forest':return 'jungle' if abs(yy.mean())<19 else 'forest'
-    return base if base in ['desert','marsh','tundra','jungle'] else 'plains'
+    classes=cover[((90-yy)*2560/180).astype(int),np.minimum(5119,((180+xx)*5120/360).astype(int))]
+    classes=classes[(classes>0)&(classes<=16)]
+    if not len(classes):return base if base in ['forest','desert','tundra'] else 'plains'
+    # Vote after grouping the IGBP classes into gameplay terrain.
+    codes=['plains','forest','jungle','forest','forest','forest','plains','plains','forest',
+           'plains','plains','marsh','plains','urban','plains','tundra','desert']
+    if abs(yy.mean())>=24:codes[2]='forest'
+    if yy.mean()>65:codes[7]=codes[10]=codes[16]='tundra'
+    hist=np.bincount(classes)
+    return max(sorted(set(codes)),key=lambda k:sum(int(n) for j,n in enumerate(hist) if codes[j]==k))
 
 def assign(C,S,B,n):
     # Grow states from their anchors along the graph, preserving the six city rings.
@@ -264,8 +281,9 @@ def assign(C,S,B,n):
     assigned={}
     heap=[]
     roots=set()
+    seaStart=n+len({s['id'] for s in S[n:]})
     for i,s in enumerate(S):
-        if s['kind']=='mega' or s['id'] not in roots or n+71<=i<n+75:
+        if s['kind']=='mega' or s['id'] not in roots or seaStart<=i<seaStart+4:
             heapq.heappush(heap,(0,i,i))
             roots.add(s['id'])
     while heap:
@@ -282,6 +300,11 @@ def describe(st,C,S,G,n):
     places=data['places']
     tree=cKDTree(xyz([[x,y] for _,x,y,_ in places]))
     used=defaultdict(set)
+    firstSite=sum(s['kind']!='sea' for s in st.values())+len(fix['places'])
+    sites=dict(enumerate(fix['sites'],firstSite))
+    passes=dict(enumerate(list(fix['passes'])[1:],firstSite+len(sites)))
+    passes[next(i for i,s in enumerate(S) if s['id']=='eu_bren')]='Brenner Pass'
+    for i,town in sites.items():used[S[i]['id']].add(town)
     P=[]
     for i,(p,s,poly) in enumerate(zip(C,S,G)):
         seq=len(s['provinces'])+1
@@ -297,6 +320,11 @@ def describe(st,C,S,G,n):
                 name=s['name'];score=50 if s['kind']=='mega' else 15
             for capital,coord in fix['places'].items():
                 if np.linalg.norm(p-coord)<.01:name=capital;score=20
+            if i in sites:
+                name=sites[i]
+                score=10
+            if i in passes:
+                name=passes[i];score=5;t='mountains'
             if name is None:
                 for j in tree.query(xyz(p),k=100)[1]:
                     town,x,y,pop=places[j]
@@ -316,7 +344,7 @@ def describe(st,C,S,G,n):
         s['center']=P[next(i for i,p in enumerate(P) if p[0]==ids[0])][4:6]
         if s['kind']!='sea' and not any(p[6] for p in P if p[1]==s['id']):
             next(p for p in P if p[0]==ids[0])[6]=1
-    return P
+    return P,[int(i) for i in passes]
 
 def facilities(P,B,n):
     coast=set()
@@ -325,8 +353,9 @@ def facilities(P,B,n):
         if t=='coast':coast.add(a)
         if r:rail[a]+=1;rail[b]+=1
     for i,p in enumerate(P[:n]):
-        p[7]=3 if p[2] in fix['places'] else 2 if p[6]>=15 else int(rail[i]>=5 and p[6]>=3)
-        p[8]=(3 if p[6]>=15 else 1) if i in coast and p[6]>=3 else 0
+        p[7]=3 if p[2] in fix['places'] else 2 if p[6]>=15 else int(rail[i]>=6 and p[6]>=3)
+        if i in coast and p[6]>=3 and water.distance(g.Point(p[4:6]))<.55:
+            p[8]=3 if p[6]>=15 else 1
         p[9]=3 if p[6]>=15 else int(p[6]>=10)
 
 def passages(P,B,C,n):
@@ -341,10 +370,11 @@ def passages(P,B,C,n):
         seas={j for i,j,t,*_ in B if t=='coast' and i in (a,b)}
         sea=nearest(np.mean([u,v],axis=0),seas)
         if name in ['Suez','Panama']:
-            sea=n+71+(0 if name=='Suez' else 2)
+            sea=n+len({p[1] for p in P[n:]})+(0 if name=='Suez' else 2)
             B.append([sea,sea+1,'sea',193 if name=='Suez' else 82,0,0,'none',[],None,name])
         result.append([name,a,b,sea])
-        if name not in ['Suez','Panama'] and not any({i,j}=={a,b} for i,j,*_ in B):
+        if name not in ['Suez','Panama']:
+            assert not any({i,j}=={a,b} for i,j,*_ in B),name
             B.append([a,b,'strait',round(geod.inv(*C[a],*C[b])[2]/1000,3),0,0,'none',[],sea])
     return result
 
@@ -388,10 +418,14 @@ def generate(n):
     G=reconcile(raw)
     pairs=topology(G)
     B,L=crossings(pairs,n)
-    P=describe(st,C,assign(C,S,B,n),G,n)
+    P,passes=describe(st,C,assign(C,S,B,n),G,n)
+    assert len({(p[1],p[2]) for p in P})==len(P)
     facilities(P,B,n)
     gates=passages(P,B,C,n)
+    assert g.coverage_is_valid(G) and abs(g.area(G).sum()-land.area-water.area)<.001
     assert g.is_valid(G).all() and all(p.contains(g.Point(row[4:6])) for p,row in zip(G,P))
+    assert len(P)==len({p[0] for p in P})
+    assert all(any(p[1]==s for p in P) for s in st)
     assert not major-{name for _,name,_ in L}
     assert all(a in pairs for a in [tuple(B[idx][:2]) for idx,_,_ in L])
     features=[dict(type='Feature',id=p[0],properties=dict(state=p[1],name=p[2],terrain=p[3],objective=p[6]),
@@ -401,7 +435,7 @@ def generate(n):
         line=g.MultiLineString(parts)
         assert G[a].boundary.covers(line) and G[b].boundary.covers(line)
         features.append(dict(type='Feature',properties=dict(river=name,border=idx),geometry=g.geometry.mapping(g.line_merge(line))))
-    rules=dict(version=1,states=list(st.values()),provinces=P,borders=B,air=air(st),passages=gates)
+    rules=dict(version=1,states=list(st.values()),provinces=P,borders=B,air=air(st),passages=gates,passes=passes)
     def dump(obj):return json.dumps(obj,separators=(',',':'),ensure_ascii=False).encode()
     return {'src/data/ops/provinces.json':dump(rules),
             'public/map/provinces.bin':pack(G,P,pairs,L),

@@ -9,7 +9,7 @@ export type Point = [number,number]
 export type Region = {id:string,name:string,kind:'mega'|'region'|'city'|'sea',center:Point,provinces:string[]}
 export type Province = {
   id:string,state:string,name:string,terrain:Terrain,center:Point,objective:number,
-  depot:number,port:number,airfield:number,coastal:boolean,neighbors:number[]
+  depot:number,port:number,airfield:number,pass:boolean,coastal:boolean,neighbors:number[]
 }
 export type Border = {
   id:number,a:string,b:string,type:'land'|'river_minor'|'river_major'|'strait'|'coast'|'sea',
@@ -21,7 +21,7 @@ export type ProvinceMap = {
   air:string[][], passages:{name:string,banks:[string,string],sea:string}[]
 }
 export type ProvinceFile = {
-  version:number,states:Omit<Region,'provinces'>[],
+  version:number,passes?:number[],states:Omit<Region,'provinces'>[],
   provinces:[string,string,string,Terrain,number,number,number,number,number,number][],
   borders:[number,number,Border['type'],number,number,number,Border['crossing']?,string[]?,(number|null)?,string?][],
   air:string[][],passages:[string,number,number,number][]
@@ -35,12 +35,12 @@ export function loadMap(file:ProvinceFile):ProvinceMap {
     if(regions[state.id]) throw Error('Duplicate region '+state.id)
     regions[state.id]={...state,provinces:[]}
   }
-  const provinces=file.provinces.map(([id,state,name,t,x,y,objective,depot,port,airfield]):Province=>{
+  const provinces=file.provinces.map(([id,state,name,t,x,y,objective,depot,port,airfield],i):Province=>{
     if(byId[id]||!regions[state]||!name||!Object.hasOwn(terrain,t)||!(Math.abs(x)<=180&&Math.abs(y)<=90))
       throw Error('Invalid province '+id)
     if((t==='sea')!==(regions[state].kind==='sea')) throw Error('Wrong region type '+id)
     regions[state].provinces.push(id)
-    return byId[id]={id,state,name,terrain:t,center:[x,y],objective,depot,port,airfield,neighbors:[],coastal:false}
+    return byId[id]={id,state,name,terrain:t,center:[x,y],objective,depot,port,airfield,pass:!!file.passes?.includes(i),neighbors:[],coastal:false}
   })
   const seen=new Set<string>()
   const borders=file.borders.map(([i,j,type,widthKm,rail,road,crossing='none',rivers=[],k,canal],id):Border=>{
