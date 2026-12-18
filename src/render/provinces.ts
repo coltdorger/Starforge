@@ -2,6 +2,8 @@ import file from '../data/ops/provinces.json'
 import {loadMap,terrain,type ProvinceFile,type Province,type Terrain} from '../ops/map'
 import {EarthMesh} from './provinceMesh'
 import './provinces.css'
+import type {armyUI} from '../ui/army'
+import type {Hit} from './counters'
 
 const colors:Record<Terrain,string>={
   forest:'476e55', plains:'969661', hills:'ad8559', jungle:'206a53', desert:'d2ad73',
@@ -43,6 +45,9 @@ export async function start(){
   const choice=(p:Province)=>new Option(p.name+'　·　'+map.regions[p.state].name,p.id)
   for(const p of [...cities,...map.provinces.filter(p=>p.objective<50).sort((a,b)=>a.name.localeCompare(b.name))])jump.add(choice(p))
   const canvas=$<HTMLCanvasElement>('surface'),g=canvas.getContext('2d',{alpha:false})!
+  let ops:ReturnType<typeof armyUI>|undefined
+  let dragged:Hit|undefined
+  const command=new URLSearchParams(location.search).get('command')
   let w=0,h=0,lon=0,lat=13,z=1,scale=1,tinted=true
   let current:Province|undefined,pinned:Province|undefined
   let cache:ReturnType<EarthMesh['bake']>|undefined
@@ -85,7 +90,7 @@ export async function start(){
     const road=Math.max(...borders.map(b=>b.road))
     if(rail)features.push('Rail '+rail)
     if(road)features.push('Road '+road)
-    const avoid=pointer&&pointer[0]>w-345&&!pinned
+    const avoid=pointer&&pointer[0]>w-345&&!pinned&&!ops
     info.style.left=avoid?'16px':''
     info.style.right=avoid?'auto':''
     info.innerHTML=`<small>${pinned?'PINNED':'PROVINCE'}　 /　${p.id}</small><h2></h2><div></div>
@@ -136,6 +141,7 @@ export async function start(){
       const width=label.length*size*.29+7
       const cy=y+(city||p.pass?14:0)
       if(tinted&&cy>h-57)continue
+      if(ops?.overlaps(x,cy,width))continue
       if(x-width<0||x+width>w||used.some(([a,b,r])=>Math.abs(a-x)<r+width&&Math.abs(b-cy)<23))continue
       used.push([x,cy,width])
       g.font=(city?'700 ':'600 ')+size+'px "Segoe UI",sans-serif'
@@ -192,7 +198,17 @@ export async function start(){
       g.drawImage(layer.canvas,w/2+dx*scale-sw/2,h/2+dy*scale-sh/2,sw,sh)
       g.globalAlpha=1
     }
-    pick();labels()
+    pick()
+    ops?.draw(g,position,z)
+    labels()
+    if(dragged&&pointer&&moved){
+      const [x,y]=pointer
+      g.save()
+      g.strokeStyle='#ffdb80';g.lineWidth=2;g.setLineDash([7,5])
+      g.beginPath();g.moveTo(dragged.x,dragged.y);g.lineTo(x,y);g.stroke()
+      g.setLineDash([]);g.beginPath();g.arc(x,y,10,0,Math.PI*2);g.stroke()
+      g.restore()
+    }
     const label=['WORLD','THEATER','PROVINCES'][detail()]+'　 /　'+z.toFixed(1)+'×'
     if($('level').textContent!==label)$('level').textContent=label
   }
@@ -228,7 +244,20 @@ export async function start(){
     jump.blur()
   }
   canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-Math.sign(e.deltaY)*.2),e.offsetX,e.offsetY)}
+  function destination(e:MouseEvent){
+    const hit=ops?.hit(e.offsetX,e.offsetY)
+    pinned=undefined;pointer=[e.offsetX,e.offsetY];pick()
+    if(hit&&ops)return ops.province(hit)
+    return current
+  }
+  canvas.oncontextmenu=e=>{
+    if(!ops)return
+    e.preventDefault();ops.move(destination(e))
+  }
   canvas.onpointerdown=e=>{
+    if(e.button!==0)return
+    dragged=ops?.hit(e.offsetX,e.offsetY)
+    if(dragged)pinned=undefined
     canvas.setPointerCapture(e.pointerId)
     drag=[e.clientX,e.clientY,lon,lat];moved=false
   }
@@ -237,11 +266,24 @@ export async function start(){
     if(drag){
       const dx=e.clientX-drag[0],dy=e.clientY-drag[1]
       if(Math.hypot(dx,dy)>3)moved=true
-      lon=drag[2]-dx/scale;lat=drag[3]+dy/scale
+      if(!dragged){lon=drag[2]-dx/scale;lat=drag[3]+dy/scale}
+      else if(moved)canvas.style.cursor='grabbing'
     }
     refresh()
   }
   canvas.onpointerup=e=>{
+    if(e.button!==0)return
+    if(dragged&&ops){
+      pinned=undefined
+      if(moved){
+        ops.prepareDrag(dragged)
+        ops.move(destination(e))
+      }else{
+        ops.select(dragged.ids,e.shiftKey)
+
+      }
+      dragged=undefined;drag=undefined;canvas.style.cursor='';refresh();return
+    }
     if(drag&&!moved){
       const old=pinned
       pinned=undefined;pointer=[e.offsetX,e.offsetY];pick()
@@ -249,10 +291,15 @@ export async function start(){
     }
     drag=undefined;refresh()
   }
-  canvas.onpointercancel=()=>{drag=undefined}
+  canvas.onpointercancel=()=>{drag=undefined;dragged=undefined;canvas.style.cursor=''}
+  canvas.ondblclick=e=>{
+    const hit=ops?.hit(e.offsetX,e.offsetY)
+    if(hit)ops?.center(hit.ids)
+  }
   canvas.onpointerleave=()=>{pointer=undefined;refresh()}
   window.onkeydown=e=>{
-    if(e.target===jump||e.ctrlKey||e.metaKey)return
+    if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.ctrlKey||e.metaKey)return
+    ops?.key(e)
     if(e.key.startsWith('Arrow')){e.preventDefault();keys.add(e.key);refresh()}
     if(e.key==='Escape'){pinned=undefined;refresh()}
     if(e.key.toLowerCase()==='t'&&!e.repeat)mode(!tinted)
@@ -260,7 +307,20 @@ export async function start(){
     if(e.key==='-')zoom(1/1.3)
   }
   window.onkeyup=e=>{keys.delete(e.key)}
-  window.onblur=()=>{keys.clear();drag=undefined}
+  window.onblur=()=>{keys.clear();drag=undefined;dragged=undefined;canvas.style.cursor=''}
   window.onresize=resize
-  resize();mode(true)
+  if(command==='unified'||command==='president'){
+    const {armyUI}=await import('../ui/army')
+    ops=armyUI(map,command,p=>{
+      pinned=undefined;pointer=undefined
+      ;[lon,lat]=p.center
+      zoom(18/z)
+    },refresh)
+    document.title='Starforge · Theater Command'
+  }else{
+    const header=document.querySelector('header')!
+    header.querySelector('strong')!.insertAdjacentHTML('afterend','<button id="openCommand">Theater Command</button>')
+    $('openCommand').onclick=()=>location.assign('?map=provinces&command=unified')
+  }
+  resize();mode(!ops)
 }

@@ -273,9 +273,15 @@ function showStart(confirmNew = false): void {
       ${incompatible?'<p class="warn">This save is damaged or uses an earlier map. Start a new campaign for map version 12.</p>':''}
       ${saved ? `<button id="continue">Continue (${clock(saved.hour)})</button>` : ''}
       <button id="fresh">US President</button><button id="unified">Unified Earth</button>
-      ${!confirmNew ? '<button id="provinceMap">Province Map</button>' : ''}
       ${confirmNew ? '<button data-a="close">Cancel</button>' : ''}
-    </div>`);
+    </div>
+    ${!confirmNew ? `<section class="ops-launch">
+      <b>Theater Command</b>　<span class="dim">Division movement preview</span>
+      <div><button id="opsEarth">Unified Earth · 264</button><button id="opsUS">US President · 76</button>
+      <button id="provinceMap">Province Map</button></div>
+    </section>` : ''}`);
+  document.getElementById('opsEarth')?.addEventListener('click', () => location.assign('?map=provinces&command=unified'))
+  document.getElementById('opsUS')?.addEventListener('click', () => location.assign('?map=provinces&command=president'))
   document.getElementById('provinceMap')?.addEventListener('click', () => location.assign('?map=provinces'))
   document.getElementById('continue')?.addEventListener('click', () => {
     state = saved!;

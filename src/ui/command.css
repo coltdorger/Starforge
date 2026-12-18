@@ -434,3 +434,7 @@ body.safe{--human:#8cdbff;--elven:#ffc480;--good:#9fe1cc;--warn:#ffdf94;--bad:#f
 #current-keys span{overflow-wrap:anywhere}
 .overview .node-label.mega span{font-weight:700}
 
+#modal .ops-launch{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
+#modal .ops-launch b{color:var(--human);font-size:17px}
+#modal .ops-launch div{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+#modal .ops-launch button{padding:8px 12px}

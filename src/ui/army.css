@@ -1,0 +1,49 @@
+.province-view.command-view{grid-template-rows:58px minmax(0,1fr) 134px 34px}
+#opsClock,.command-row,#groups,#tiles,.officer-row{display:flex;align-items:center;gap:6px}
+#date{font:600 15px Consolas,monospace;color:#ffda80;white-space:nowrap;margin:0 8px}
+.command-view header{gap:7px;padding:0 12px}
+.command-view #jumpTo{width:180px}
+.command-view button,.command-view select{font-size:14px;padding:4px 10px;height:32px}
+#armyBar,#armyPanel{background:#121d27;border-top:2px solid #63849b}
+#armyBar{padding:7px 14px;display:grid;grid-template-rows:32px 1fr;gap:6px}
+#armyBar .command-row{gap:16px;color:#bdd1dd}
+.command-row b{color:#88d5ff;letter-spacing:.7px}
+#groups{margin:auto}
+#tiles{height:100%;gap:8px}
+#tiles button{height:100%;width:calc(20% - 7px);display:flex;align-items:center;gap:10px;text-align:left;padding:6px;background:#1a2936;border-left:3px solid #7b9dae}
+#tiles button[aria-pressed=true],#roster button[aria-pressed=true]{color:#ffdd90;background:#2d3941;border-color:#ffcf72}
+#tiles button:hover,#roster button:hover{background:#304c60;color:white;border-color:#81ceff}
+#tiles button>span:last-child{flex:1}
+.officer{display:block;flex:none;width:56px;height:58px;background-repeat:no-repeat;border-radius:2px}
+#tiles small,#armyPanel small{display:block;color:#c2d2df;font-size:13px;font-weight:500;line-height:19px}
+.meters{display:block;background:#3b4e5c;width:100%;margin-top:4px}
+.meters span{display:block;height:3px;background:#71dec2}
+.meters span+span{background:#ffcc73;margin-top:2px}
+#armyPanel{position:absolute;top:10px;left:12px;bottom:10px;width:318px;padding:10px 12px;box-sizing:border-box;border:1px solid #476377;border-top:3px solid #81ceff;display:flex;flex-direction:column;gap:7px;overflow:auto}
+#armyPanel[hidden]{display:none}
+#armyPanel .command-row{justify-content:space-between}
+#armyPanel .command-row button{flex:auto}
+#armyPanel #dismiss{flex:none;line-height:16px;font-size:21px;width:30px;height:26px;padding:0}
+#armyPanel .officer{width:65px;height:66px}
+#armyPanel strong{font-size:18px;border:0;padding:0}
+.officer-row{gap:12px}
+#armyPanel summary{cursor:pointer;color:#91d7ff;font-weight:600}
+#armyPanel details{border-bottom:1px solid #385164;padding-bottom:5px}
+#armyPanel .summary{font-size:14px}
+#armyPanel .summary small{margin-top:4px}
+#armyPanel input{font:14px Segoe UI;color:white;background:#0b1822;border:1px solid #405568;padding:5px;width:100%;min-width:0}
+#armyPanel input::placeholder{color:#abbdca}
+#orders{font-size:14px;color:#ffda80}
+#roster{overflow:auto;flex:1;min-height:65px;scrollbar-color:#60819a #172736}
+#roster button{height:auto;width:100%;margin-bottom:4px;text-align:left;display:block;color:white}
+#roster .meters{width:100%;margin:3px 0}
+#notice{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);padding:10px 16px;color:#ffdd90;border:1px solid #b7924b;background:#101b25;font-weight:600;pointer-events:none}
+.command-view #readout{width:245px;font-size:14px;padding:12px}
+.command-view #readout h2{font-size:18px;text-transform:none}
+.command-view #key{font-size:13px;left:auto;right:10px;transform:none;pointer-events:none}
+.command-view #key span+span{margin-left:9px}
+.command-view #level{min-width:175px}
+.command-view #surface{cursor:crosshair}
+@media(max-width:1200px){.command-view header a,#armyBar .command-row>span{display:none}#tiles button{min-width:210px}#tiles{overflow:auto}}
+.group-info-ops{margin-left:auto;padding:0 8px;text-align:right;color:#9fd5f4;white-space:nowrap}
+@media(max-width:1279px){.group-info-ops{display:none}}
