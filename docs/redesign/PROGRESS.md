@@ -1,4 +1,26 @@
-# Phase 1 · Province map
+# Phase 2 · Divisions and command
+
+On `theater-command`, start Vite and choose **Theater Command** on the title screen. [Unified Earth](http://localhost:5173/?map=provinces&command=unified) controls 264 divisions in 12 armies. [US President](http://localhost:5173/?map=provinces&command=president) controls 76 of 300 in 16 armies worldwide. The original campaign and standalone province map remain available. Each preview has a separate local autosave and opens paused. **New game** resets only the current preview after confirmation.
+
+## Try it
+
+1. In Unified Earth choose West, then Army 1. Select division 9 from the roster and press Locate. Shift adds to a selection. Double-click a counter or roster entry to center on it.
+2. Right-click Dijon or drag the Paris counter there. Choose Tactical or Rail before ordering. The order banner gives the latest arrival. A solid arrow shows a march and a dashed arrow shows rail. Space starts or pauses time. Step one hour or choose 1×, 6× or 24×.
+3. Hold cancels movement and pins at the current province. Stop / release returns to idle. Select divisions and use Assign or + Army (N). Drag army tiles between group tabs or onto other tiles to reorder.
+4. The world view groups by army. Theater zoom groups by province and close zoom fans out individual divisions. Leader lines point back to the province center. The green bar is cohesion and the gold bar is strength.
+
+## Data and handoff
+
+- `design/maps/world/roster.mjs` snapshots land formations from both legacy openings. Run with Node from the root to refresh `src/data/ops/opening.json`. The Earth adapter expands the 99 and 167 legacy land seeds by sector to meet the new scale. Vehicle formations use mechanized templates, special forces use airborne, and supply or local defense formations use home guard. Air and naval forces are outside the roster.
+- `src/data/ops/formations.ts` defines 12 equipment families, 14 battalions, ten companies, seven starting templates and 18 officers. The new costs, stats and skills are provisional tuning. `src/ops/divisions.ts` computes stat sheets and owns the serializable force state. Army membership uses division IDs and group membership uses army IDs. The graph is passed in separately.
+- `order` validates a whole selection before replacing orders. `advance` resolves one hour. Each move stores remaining province IDs, absolute arrival hours and the start of the current leg. Reordering starts at the last reached province. Rail uses connected friendly track at 36, 48 or 60 km/h by level, with 25 cohesion lost on arrival. No naval supremacy is assumed. The preview starts with all land friendly.
+- Phase 3 still needs actual combat, ownership changes, supply and casualties. Strength and supply begin full. Commanders have ratings and traits but combat bonuses, abilities, promotions and autonomous staff are pending. Template editing, recruitment, replacements and strategic transport pools remain later work. No old campaign save conversion.
+
+## Checks
+
+149 tests passed across 18 files. Type check and production build passed with Vite's existing campaign chunk warning. With Vite on 5173, `node design/maps/world/command.mjs` passed both launches, right-click movement across reload, rail drag, arrival cohesion, hold, release, creating an army, reassignment and allied restrictions. Paris to Dijon took 41 tactical hours or six rail hours. `bench.mjs` also passed the standalone atlas checks and return to the legacy campaign. A separate Chrome 159 keyboard pan in Unified Earth at 1366 × 768 measured 60.0 fps at world zoom and 58.5 fps close with Army 1 selected. No late-war performance claim.
+
+## Phase 1 · Province map
 
 Approved direction on `theater-command`. The title screen opens [Province Map](http://localhost:5173/?map=provinces) alongside the state-based game. [Rebuild, attribution and format notes](../../design/maps/world/README.md). The [portrait sheet](../../design/ui/redesign/generals.png) replaces the placeholder generals in the mockups. Live army command follows in Phase 2.
 
