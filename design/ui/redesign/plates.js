@@ -276,29 +276,9 @@ function stylePlate(){
 const tools=['M3 6V18M21 6V18M3 12L12 8L21 12M12 8V14','M1 17L6 7L12 17L18 7L23 17Z','M2 5H18L22 9V15L18 19H3M9 13L3 19L9 24','M2 16L13 5L16 8L22 2V14L19 11L8 22Z','M3 21L20 4M9 4H20V15','Garrison','M4 7L12 2L20 7V17L12 22L4 17ZM9 12H15','Marines','Airborne','M2 21L7 14L10 17L2 21M8 12L18 2L22 6L12 16Z','M4 20L8 13L18 3L22 7L12 17ZM3 21H21','M2 4H11V13H2ZM13 11H22V20H13Z','M4 6H20M8 6V3H16V6M6 9L8 21H16L18 9']
 const screens=['Government','Research','Doctrine','Industry','Production','Recruit','Logistics','Air','Naval','Home front','Intel','Dispatch']
 const icons=['M2 9L12 3L22 9ZM5 12V18M12 12V18M19 12V18M2 21H22','M8 3H16M10 3V10L3 21H21L14 10V3M8 15H16','M2 4L12 7L22 4V17L12 20L2 17ZM12 7V20','M2 21V3H6L7 12L14 7V12L22 7V21ZM7 16H9M14 16H16','Maintenance','Infantry','Logistics','M12 2L14 9L22 14V16L14 14L15 21H9L10 14L2 16V14L10 9Z','Marines','Home guard','Reconnaissance','M4 3H20V21H4ZM8 8H16M8 12H16M8 16H13']
+const generals=await img('./generals.png')
 function portrait(x,y,s,i){
- const skin=['#c9906b','#9a644a','#d6a788','#ac7452','#d7af88'][i],hair=['#394553','#171d26','#baa58e','#302727','#70503b'][i]
- local(x,y,()=>{
-   g.beginPath();g.rect(0,0,64,72);g.clip()
-   box(0,0,64,72,'#35495a')
-   for(let k=-64;k<66;k+=8)line([[k,72],[k+65,0]],'#486073')
-   const poly=(pts,col)=>line(pts,null,0,[],col)
-   poly([[0,72],[3,58],[23,50],[40,49],[60,57],[67,72]],'#192935')
-   poly([[23,40],[39,39],[41,54],[33,62],[22,52]],skin)
-   poly([[16,27],[19,13],[41,9],[48,22],[44,42],[36,50],[30,50],[20,41]],skin)
-   poly([[17,30],[18,17],[27,21],[27,32],[31,38],[26,43],[37,49],[29,50],[20,42]],'#47262265')
-   poly([[30,36],[35,27],[38,38],[32,38]],'#764534')
-   poly([[17,34],[12,20],[18,8],[30,4],[45,8],[50,16],[47,28],[42,17],[25,19],[20,32]],hair)
-   if(i%2===0)poly([[11,14],[9,9],[38,1],[55,9],[44,16],[27,15],[18,21]],'#192a39')
-   if(i===0||i===4)circle(38,9,3,gold)
-   line([[23,27],[30,28]],hair,2);line([[38,27],[43,26]],hair,2)
-   line([[25,30],[29,30]],ink,1.6);line([[38,30],[42,30]],ink,1.6)
-   line([[30,42],[38,42]],'#643832',1.6)
-   poly([[22,50],[33,61],[43,50],[35,72],[29,72]],dim)
-   poly([[11,55],[21,50],[32,72],[17,61],[21,59]],'#334757')
-   poly([[53,55],[43,50],[33,72],[48,61],[44,59]],'#334757')
-   box(7,58,8,3,gold);box(50,58,8,3,gold)
- },0,s/64)
+ g.drawImage(generals,i%3*512+32,Math.floor(i/3)*512+2,448,504,x,y,s,s*72/64)
 }
 function chrome(view){
  const world=view===1
