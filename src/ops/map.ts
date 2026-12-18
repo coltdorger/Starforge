@@ -1,0 +1,117 @@
+/** Pure graph. Geometry and rendering stay outside the simulation. */
+export const terrain = {
+  plains: [1,80], desert:[1.1,80], hills:[1.4,70], forest:[1.5,60],
+  jungle:[1.8,50], marsh:[2,50], mountains:[2.2,40], urban:[1.2,60],
+  tundra:[1.6,70], sea:[1,0],
+} as const
+export type Terrain = keyof typeof terrain
+export type Point = [number,number]
+export type Region = {id:string,name:string,kind:'mega'|'region'|'city'|'sea',center:Point,provinces:string[]}
+export type Province = {
+  id:string,state:string,name:string,terrain:Terrain,center:Point,objective:number,
+  depot:number,port:number,airfield:number,coastal:boolean,neighbors:number[]
+}
+export type Border = {
+  id:number,a:string,b:string,type:'land'|'river_minor'|'river_major'|'strait'|'coast'|'sea',
+  widthKm:number,rail:number,road:number,crossing:'none'|'bridge'|'destroyed',
+  rivers:string[],sea?:string,canal?:string
+}
+export type ProvinceMap = {
+  regions:Record<string,Region>, provinces:Province[], byId:Record<string,Province>, borders:Border[],
+  air:string[][], passages:{name:string,banks:[string,string],sea:string}[]
+}
+export type ProvinceFile = {
+  version:number,states:Omit<Region,'provinces'>[],
+  provinces:[string,string,string,Terrain,number,number,number,number,number,number][],
+  borders:[number,number,Border['type'],number,number,number,Border['crossing']?,string[]?,(number|null)?,string?][],
+  air:string[][],passages:[string,number,number,number][]
+}
+
+export function loadMap(file:ProvinceFile):ProvinceMap {
+  if(file.version!==1) throw Error('Unsupported province version')
+  const regions:ProvinceMap['regions']=Object.create(null)
+  const byId:ProvinceMap['byId']=Object.create(null)
+  for(const state of file.states) {
+    if(regions[state.id]) throw Error('Duplicate region '+state.id)
+    regions[state.id]={...state,provinces:[]}
+  }
+  const provinces=file.provinces.map(([id,state,name,t,x,y,objective,depot,port,airfield]):Province=>{
+    if(byId[id]||!regions[state]||!name||!Object.hasOwn(terrain,t)||!(Math.abs(x)<=180&&Math.abs(y)<=90))
+      throw Error('Invalid province '+id)
+    if((t==='sea')!==(regions[state].kind==='sea')) throw Error('Wrong region type '+id)
+    regions[state].provinces.push(id)
+    return byId[id]={id,state,name,terrain:t,center:[x,y],objective,depot,port,airfield,neighbors:[],coastal:false}
+  })
+  const seen=new Set<string>()
+  const borders=file.borders.map(([i,j,type,widthKm,rail,road,crossing='none',rivers=[],k,canal],id):Border=>{
+    const a=provinces[i],b=provinces[j]
+    const key=Math.min(i,j)+'/'+Math.max(i,j)
+    if(!a||!b||i===j||seen.has(key)||!(widthKm>0)) throw Error('Invalid border '+id)
+    seen.add(key)
+    const water=Number(a.terrain==='sea')+Number(b.terrain==='sea')
+    if(water!==(type==='coast'?1:type==='sea'?2:0)) throw Error('Border domain mismatch '+id)
+    if(type==='strait'&&(k==null||provinces[k]?.terrain!=='sea')) throw Error('Missing strait sea')
+    for(const p of [a,b]){
+      p.neighbors.push(id)
+      if(type==='coast'&&p.terrain!=='sea')p.coastal=true
+    }
+    return {id,a:a.id,b:b.id,type,widthKm,rail,road,crossing,rivers,sea:k==null?undefined:provinces[k].id,canal}
+  })
+  const passages=file.passages.map(([name,a,b,s])=>({
+    name,banks:[provinces[a].id,provinces[b].id] as [string,string],sea:provinces[s].id
+  }))
+  return {regions,provinces,byId,borders,air:file.air,passages}
+}
+
+export function distance([x,y]:Point,[u,v]:Point){
+  const rad=Math.PI/180
+  const h=Math.sin((v-y)*rad/2)**2+Math.cos(y*rad)*Math.cos(v*rad)*Math.sin((u-x)*rad/2)**2
+  return 12742*Math.asin(Math.sqrt(Math.min(1,h)))
+}
+
+export type Travel = {
+  speed:number, engineers?:boolean, armor?:boolean, attacking?:boolean,
+  controls?:(sea:string)=>boolean, canalOpen?:(name:string)=>boolean,
+  crossing?:(b:Border)=>Border['crossing']
+}
+
+export function hours(from:Province,to:Province,b:Border,opt:Travel){
+  if(b.type==='coast')return Infinity
+  if(b.canal&&!opt.canalOpen?.(b.canal))return Infinity
+  const bridge=(opt.crossing?.(b)??b.crossing)==='bridge'
+  if(b.type==='strait'&&!bridge&&(!b.sea||!opt.controls?.(b.sea)))return Infinity
+  if(b.type==='river_major'&&opt.armor&&opt.attacking&&!bridge&&!opt.engineers)return Infinity
+  const delay=b.type==='river_minor'?6:b.type==='river_major'?18:0
+  const extra=b.type==='strait'?24:delay*((bridge||opt.engineers)?0.5:1)
+  return distance(from.center,to.center)*terrain[to.terrain][0]/opt.speed+extra
+}
+
+/** Earliest arrival on static borders. Stable tie order follows the input graph. */
+export function route(map:ProvinceMap,start:string,end:string,opt:Travel){
+  if(!map.byId[start]||!map.byId[end]||!(opt.speed>0))return null
+  const previous=new Map<string,string>()
+  const best=new Map([[start,0]])
+  const open=new Set([start])
+  while(open.size){
+    let id='',cost=Infinity
+    for(const candidate of open){
+      const d=best.get(candidate)!
+      if(d<cost){id=candidate;cost=d}
+    }
+    if(id===end){
+      const path=[id]
+      while(previous.has(id)){id=previous.get(id)!;path.push(id)}
+      return {path:path.reverse(),hours:cost}
+    }
+    open.delete(id)
+    const p=map.byId[id]
+    for(const index of p.neighbors){
+      const b=map.borders[index],next=b.a===id?b.b:b.a
+      const d=cost+hours(p,map.byId[next],b,opt)
+      if(d<(best.get(next)??Infinity)){
+        best.set(next,d);previous.set(next,id);open.add(next)
+      }
+    }
+  }
+  return null
+}
