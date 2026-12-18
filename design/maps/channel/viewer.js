@@ -47,6 +47,10 @@ function unproject(a,b){return [x+(a-w/2)/sx,y-(b-h/2)/sy]}
 function schedule(){
   if(!requested)requested=requestAnimationFrame(()=>{requested=0;draw()})
 }
+// Retain terrain and hydrography around the viewport. Only labels and
+// selection need repainting during a short drag.
+const base=document.createElement('canvas')
+let cache
 function draw(){
   const d=devicePixelRatio
   w=canvas.clientWidth;h=canvas.clientHeight
@@ -55,50 +59,65 @@ function draw(){
   }
   sy=Math.min(h/z,w/(z*(z>30?2:1.12)));sx=sy*(z>30?1:.68)
   c.setTransform(d,0,0,d,0,0)
-  c.fillStyle='#0c2233';c.fillRect(0,0,w,h)
-  c.save();c.translate(w/2-x*sx,h/2+y*sy);c.scale(sx,sy)
-  if(z>30){
-    c.drawImage(earth,-180,-90,360,180)
-    c.fillStyle='#08132065';c.fillRect(-180,-90,360,180)
-  }else{
-    c.globalAlpha=.27
-    c.drawImage(earth,-180,-90,360,180)
-    c.globalAlpha=1
-    c.fillStyle='#293a4070'
-    for(const p of countries)c.fill(p,'evenodd')
-  }
-  c.lineJoin='round';c.lineCap='round'
-  for(const p of provinces){
-    c.fillStyle=colors[p.terrain];c.fill(p.path,'evenodd')
-  }
-  if(z<=30){
-    c.save()
-    const clip=new Path2D()
-    for(const p of provinces)clip.addPath(p.path)
-    c.clip(clip,'evenodd')
-    c.globalCompositeOperation='overlay';c.globalAlpha=.85
-    c.drawImage(shade,-6,-55,17,14)
+  const pad=160
+  const key=[w,h,d,sx,sy].join('/')
+  if(!cache||key!==cache.key||Math.abs((x-cache.x)*sx)>pad-1||Math.abs((y-cache.y)*sy)>pad-1){
+    cache={x,y,key}
+    base.width=Math.ceil((w+pad*2)*d)
+    base.height=Math.ceil((h+pad*2)*d)
+    const c=base.getContext('2d')
+    c.setTransform(d,0,0,d,pad*d,pad*d)
+    c.fillStyle='#0c2233';c.fillRect(-pad,-pad,w+2*pad,h+2*pad)
+    c.save();c.translate(w/2-x*sx,h/2+y*sy);c.scale(sx,sy)
+    if(z>30){
+      c.drawImage(earth,-180,-90,360,180)
+      c.fillStyle='#08132065';c.fillRect(-180,-90,360,180)
+    }else{
+      c.globalAlpha=.27
+      c.drawImage(earth,-180,-90,360,180)
+      c.globalAlpha=1
+      c.fillStyle='#293a4070'
+      for(const p of countries)c.fill(p,'evenodd')
+    }
+    c.lineJoin='round';c.lineCap='round'
+    for(const p of provinces){
+      c.fillStyle=colors[p.terrain];c.fill(p.path,'evenodd')
+    }
+    if(z<=30){
+      c.save()
+      const clip=new Path2D()
+      for(const p of provinces)clip.addPath(p.path)
+      c.clip(clip,'evenodd')
+      c.globalCompositeOperation='overlay';c.globalAlpha=.85
+      c.drawImage(shade,-6,-55,17,14)
+      c.restore()
+    }
+    function stroke(p,color,width){
+      c.lineWidth=width/Math.sqrt(sx*sy);c.strokeStyle=color;c.stroke(p)
+    }
+    if(z<30){
+      const grid=new Path2D(),step=z<4?.5:z<10?1:2
+      for(let i=-20;i<21;i+=step){grid.moveTo(i,-65);grid.lineTo(i,-30)}
+      for(let i=30;i<65;i+=step){grid.moveTo(-20,-i);grid.lineTo(20,-i)}
+      stroke(grid,'#c0deee18',.85)
+      stroke(lines.sea,'#a6d8f744',1)
+      stroke(lines.land,'#0c1c2380',z<6?2:1.1)
+      stroke(lines.land,'#dce4cf65',z<6?.85:.5)
+      stroke(lines.coast,'#9ad2dc',1.5)
+      stroke(lines.state,'#2b251cbb',3.5)
+      stroke(lines.state,'#f2d7a1',1.65)
+      for(const k of ['river_minor','river_major']){
+        const width=(k==='river_major'?3.1:1.45)*Math.max(.7,Math.min(1.55,8/z))
+        stroke(lines[k],'#163f56',width+1.8);stroke(lines[k],k==='river_major'?'#6cd3ff':'#87cee9',width)
+      }
+    }else stroke(lines.state,'#f2d7a1',1)
     c.restore()
   }
+  c.drawImage(base,Math.round((pad+(x-cache.x)*sx)*d),Math.round((pad+(cache.y-y)*sy)*d),canvas.width,canvas.height,0,0,w,h)
+  c.save();c.translate(w/2-x*sx,h/2+y*sy);c.scale(sx,sy)
   function stroke(p,color,width){
     c.lineWidth=width/Math.sqrt(sx*sy);c.strokeStyle=color;c.stroke(p)
   }
-  if(z<30){
-    const grid=new Path2D(),step=z<4?.5:z<10?1:2
-    for(let i=-20;i<21;i+=step){grid.moveTo(i,-65);grid.lineTo(i,-30)}
-    for(let i=30;i<65;i+=step){grid.moveTo(-20,-i);grid.lineTo(20,-i)}
-    stroke(grid,'#c0deee18',.85)
-    stroke(lines.sea,'#a6d8f744',1)
-    stroke(lines.land,'#0c1c2380',z<6?2:1.1)
-    stroke(lines.land,'#dce4cf65',z<6?.85:.5)
-    stroke(lines.coast,'#9ad2dc',1.5)
-    stroke(lines.state,'#2b251cbb',3.5)
-    stroke(lines.state,'#f2d7a1',1.65)
-    for(const k of ['river_minor','river_major']){
-      const width=(k==='river_major'?3.1:1.45)*Math.max(.7,Math.min(1.55,8/z))
-      stroke(lines[k],'#163f56',width+1.8);stroke(lines[k],k==='river_major'?'#6cd3ff':'#87cee9',width)
-    }
-  }else stroke(lines.state,'#f2d7a1',1)
   if(hover){c.fillStyle='#ffdf8738';c.fill(hover.path,'evenodd');stroke(hover.path,'#fff2bb',2.7)}
   c.restore()
   const occupied=[]
@@ -119,6 +138,11 @@ function draw(){
     const [a,b]=project(2,48);c.strokeStyle='#ffcf75';c.lineWidth=2;c.strokeRect(a-10,b-10,20,20)
     label('WESTERN EUROPE',a+105,b-2,15,'#ffe1a2')
     return
+  }
+  if(z>=9){
+    for(const [n,a,b] of [['BRITTANY',-2.6,48],['LOW COUNTRIES',5.45,51.45],['UPPER RHINE',7.55,49.55],['PYRENEES',1,43.15]]){
+      label(n,...project(a,b),13,'#f2d7a1')
+    }
   }
   const places=Object.fromEntries(source.places.map(([n,a,b])=>[n,[a,b]]))
   const main=['London','Paris','Amsterdam','Brussels','Frankfurt','Lyon','Marseille','Bordeaux','Hamburg','Nantes','Cologne','Strasbourg','Rouen','Calais','Lille','Luxembourg','Brest','Tours','Orléans','Dijon','Clermont-Ferrand','Nice','Stuttgart','Le Havre','Bremen','Rotterdam','Oxford','Birmingham','Luton','Dover','Brighton','Reading','Amiens','Reims','Angers','Caen','Rennes','Troyes','Trier','Metz','Münster']
