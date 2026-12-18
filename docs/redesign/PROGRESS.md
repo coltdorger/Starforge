@@ -1,16 +1,19 @@
-# Phase 0 checkpoint · Theater Command
+# Phase 0 · Theater Command
 
-Paused at the user's request. Work stays on `theater-command`. No Phase 1 work or merge.
+Ready for direction review on `theater-command`. [Astra review and open decisions](ASTRA_REVIEW.md). No Phase 1 work or merge.
 
-## Completed
+## Inspect
 
-- Read 00–07 in order at main c7312be. Ran the current Unified Earth opening in Chrome at 1366 × 768.
-- Regional generator, source snapshot, terrain shading and GeoJSON in `design/maps/channel/`. Natural Earth 1:10m physical and cultural vectors plus NOAA ETOPO 2022 surface heights. The snapshot is enough for offline generation.
-- 216 land cells, 13 sea cells, 599 mutual border records, 4 major and 16 minor rivers. London has 27 cells with the Thames, Lea and Wey within two graph steps of the core. All exported river paths lie on shared edges. Input line coverage within three metres after generalization ranges from 99.75% to 100%. Validation passed, including two identical rebuilds (1.24 and 0.89 seconds after module initialization).
+Run `npm run dev` at the repository root with port 5173 available. Open the [regional viewer](http://localhost:5173/design/maps/channel/) and [direction gallery](http://localhost:5173/design/ui/redesign/). Drag the map, scroll to zoom, hover cells or choose a preset. The gallery is a set of static design studies. World context uses the project's [Earth artwork](../../design/maps/earth/README.md).
 
-## Reproduce from repository root
+- [World](../../design/ui/redesign/01-world.png) · [Theater](../../design/ui/redesign/02-theater.png) · [Compact theater](../../design/ui/redesign/02-compact.png) · [Close](../../design/ui/redesign/03-close.png) · [Agenda](../../design/ui/redesign/09-agenda.png)
+- [Counters](../../design/ui/redesign/18-counters.png) · [Supports and states](../../design/ui/redesign/18-support.png) · [Order markings](../../design/ui/redesign/19-lines.png)
 
-Python 3.13 with Shapely 2.1.2, pyshp 2.3.1, pyproj, numpy, scipy and Pillow. On this workstation the extra dependencies are in the temporary folder below. On a clean machine install those packages in a virtual environment instead.
+## Reproduce
+
+Read 00–07 in order against main c7312be and inspected the current Unified Earth opening in Chrome at 1366 × 768. The offline snapshot under `design/maps/channel/` includes the Natural Earth vector extract and NOAA height grid. Only run extract.py to refresh them from the network.
+
+Use Python 3.13 with Shapely 2.1.2, pyshp 2.3.1, pyproj, numpy, scipy and Pillow. On this workstation the extra dependencies are under the temporary path below. Omit the first line in a configured virtual environment. The last two commands require Vite running, Playwright and Chrome.
 
 ```powershell
 $env:PYTHONPATH="$env:TEMP/sf-geo"
@@ -18,14 +21,12 @@ $env:PYTHONUTF8=1
 python -B design/maps/channel/build.py
 python -B design/maps/channel/validate.py
 python -B design/maps/channel/relief.py
+node design/maps/channel/bench.mjs
+node design/ui/redesign/export.mjs
 ```
 
-Only run extract.py to refresh source.json and elevation.png from the network. It caches downloads under the temporary dependency directory.
+## Checks
 
-## Resume here
-
-1. Finish cartographic review. This is a regional planar proof using curated settlement seeds and noded river constraints. Micro-segments at joins are generalized. Terrain uses elevation and curated forest, marsh and urban overrides pending global land cover. Review small islands, state edges, bridges and place assignments visually. Existing eu_lon is centered at -2,54 and its current polygon misses the real city. Keep the ID and document why the proof corrects it. Borders include road placeholders and indicative railway crossings.
-2. Build the standalone viewer under design/maps with zoom, hover, state and province labels, terrain and rivers. Measure frame rate and estimate global performance and regeneration time. No global benchmark yet.
-3. Make the original counter and order sheets and mockups 1, 2, 3 and 9 under design/ui/redesign. Use 1920 × 1080 and a second theater frame at 1366 × 768. The current side panels leave about 716 pixels for the map at minimum width.
-4. Write ASTRA_REVIEW.md with findings by section, recommendations for all nine decisions, dataset links, and accurate feasibility limits. Run remaining checks, push and request direction approval. The game suite, typecheck and build have not been rerun for this checkpoint.
-
+- Regional validation passed for 216 land and 13 sea cells, 599 border records, four major and 16 minor rivers. Two identical regenerations. See the review for coverage, performance, state corrections and global limitations.
+- Viewer hover, drag and wheel checks passed. All four cached pan presets averaged 60 fps. Eight gallery images exported without page errors at 1920 × 1080 except compact at 1366 × 768.
+- `npm test` passed 139 tests in 16 files. `npm run typecheck` and `npm run build` passed. Vite warned about chunks above 500 kB after minification. These game checks are separate from the design tools.
