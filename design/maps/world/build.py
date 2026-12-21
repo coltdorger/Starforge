@@ -399,14 +399,15 @@ def pack(G,P,pairs,lines):
                 indices.append(ids[xy])
     river={segment:(2 if name in major else 1) for _,name,parts in lines for segment in parts}
     edges=[]
-    for (a,b),parts in sorted(pairs.items()):
+    for index,((a,b),parts) in enumerate(sorted(pairs.items())):
         for seg in parts:
             style=river.get(seg,3 if P[a][1]!=P[b][1] else 0)
-            edges.append((*seg[0],*seg[1],style))
+            edges.append((*seg[0],*seg[1],style,index))
     edges.sort(key=lambda row:row[4])
-    return b''.join([struct.pack('<4sIII',b'SF01',len(vertices),len(indices),len(edges)),
+    border_ids=np.asarray([e[5] for e in edges],'<u2').tobytes()
+    return border_ids,b''.join([struct.pack('<4sIII',b'SF01',len(vertices),len(indices),len(edges)),
                      np.asarray(vertices,'<f4').tobytes(),np.asarray(indices,'<u4').tobytes(),
-                     np.asarray(edges,'<f4').tobytes()])
+                     np.asarray(edges,'<f4')[:,:5].tobytes()])
 
 def generate(n):
     st=atlas()
@@ -437,8 +438,10 @@ def generate(n):
         features.append(dict(type='Feature',properties=dict(river=name,border=idx),geometry=g.geometry.mapping(g.line_merge(line))))
     rules=dict(version=1,states=list(st.values()),provinces=P,borders=B,air=air(st),passages=gates,passes=passes)
     def dump(obj):return json.dumps(obj,separators=(',',':'),ensure_ascii=False).encode()
+    border_ids,mesh=pack(G,P,pairs,L)
     return {'src/data/ops/provinces.json':dump(rules),
-            'public/map/provinces.bin':pack(G,P,pairs,L),
+            'public/map/provinces.bin':mesh,
+            'public/map/edges.bin':border_ids,
             'design/maps/earth/provinces.geojson':dump(dict(type='FeatureCollection',features=features))}
 
 if __name__=='__main__':
