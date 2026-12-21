@@ -1,4 +1,17 @@
-# Phase 2 · Divisions and command
+# Phase 3 · Combat and supply
+
+On `theater-command`, open [Unified Earth](http://localhost:5173/?map=provinces&command=unified) or [US President](http://localhost:5173/?map=provinces&command=president). Choose **First contact** to start the scenario while paused. The default garrisons face an attack across the Somme at Reims or the Passaic at New York. A redeployment can change the opening crossing. Each mode autosaves in `starforge.ops.3.<mode>`. Phase 2 and original campaign saves remain separate.
+
+- Select a battle marker or **Battles** to review commanders, strength, cohesion, frontage, reserves, tactics, modifiers and the hourly log. Choose a posture, commit reserves, or call off an Earth attack. **Replay forecast** simulates a copy for up to 72 hours, including the other battles. The loss estimate covers Earth worldwide. New orders can change the result. Space runs the clock and battle conclusions pause it.
+- Use **Supply** or S after contact. Close the battle panel to inspect a province's supply, demand, stock and connection. Supply updates every six hours. The network uses friendly rail bottlenecks, ports, terrain, roads, river crossings, Spires and fading landing sites. The scenario assumes friendly sea access at unblocked Earth ports. Opening garrisons avoid islands without a connected supply source.
+- `src/ops/war.ts` advances both deployment and combat via `warHour`. `src/ops/battle.ts` handles contact, simultaneous fire, reserves, rout and overrun. `src/ops/supply.ts` tracks shortages, supply, fuel consumption and personnel losses. Tuning is provisional. Strength lost counts as personnel losses, including surrenders, not confirmed deaths.
+- This is a local six-host encounter with objective-seeking AI. Contact is manual. Full campaign waves, automated fronts, logistics construction, fuel production, air and naval support, weather, doctrine, and the campaign morale and newspaper integration are outside this preview. Fuel is a finite scenario reserve. The forecast uses current visible scenario data with no intelligence layer yet.
+
+## Verification
+
+All 162 tests in 19 files passed. Type checking and production build passed with the existing Vite warning for the campaign bundle over 500 kB. The 13 combat scenarios include a player-ordered river crossing, reserve replacement and cancellation, armor, interruption, retreat, overrun, supply bands, encirclement, capture and replay. Run `node design/maps/world/combat.mjs` and `node design/maps/world/command.mjs` with Chrome and Vite on port 5173. Both passed at 1366 × 768. The combat check selects Hold, advances an hour, inspects supply, reloads, forecasts and plays through resolution. The Somme defense held at hour 16 and the Passaic attackers won at hour 17. Both matched the replay including subsequent personnel losses. The original campaign remains on its state map.
+
+## Phase 2 · Divisions and command
 
 On `theater-command`, start Vite and choose **Theater Command** on the title screen. [Unified Earth](http://localhost:5173/?map=provinces&command=unified) controls 264 divisions in 12 armies. [US President](http://localhost:5173/?map=provinces&command=president) controls 76 of 300 in 16 armies worldwide. The original campaign and standalone province map remain available. Each preview has a separate local autosave and opens paused. **New game** resets only the current preview after confirmation.
 

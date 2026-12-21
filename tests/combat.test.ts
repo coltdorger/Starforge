@@ -29,6 +29,29 @@ function scenario(){
 }
 
 describe('Province battles',()=>{
+  it('turns a manual crossing into a battle, admits reserves and lets the attacker call off',()=>{
+    const {f,map,w,add}=scenario()
+    const troops=Array.from({length:4},()=>add('B'))
+    land(f,'C',2,true)
+    expect(order(f,map,troops.map(d=>d.id),'C')).toBeNull()
+    warHour(f,map)
+    const b=w.battles[0]
+    expect(b.province).toBe('C')
+    expect(b.elvenAttack).toBe(false)
+    expect(b.attack.line).toHaveLength(2)
+    expect(b.attack.reserve).toHaveLength(2)
+    expect(troops.every(d=>d.province==='B'&&d.battle===b.id)).toBe(true)
+    troops[0].cohesion=0
+    warHour(f,map)
+    expect(troops[0].retreat?.to).toBe('A')
+    b.attack.commit=true
+    warHour(f,map)
+    expect(b.attack.line).toHaveLength(2)
+    expect(b.attack.reserve).toHaveLength(1)
+    finish(f,map,b,false)
+    expect(f.hostile).toContain('C')
+    expect(troops.every(d=>!d.battle&&!d.move)).toBe(true)
+  })
   it('limits a mountain crossing, penalizes overflow and opens a second direction',()=>{
     const {f,map,add}=scenario()
     const troops=[add('B','armor'),add('B','fire'),add('B','armor')]
