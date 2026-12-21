@@ -276,7 +276,7 @@ function showStart(confirmNew = false): void {
       ${confirmNew ? '<button data-a="close">Cancel</button>' : ''}
     </div>
     ${!confirmNew ? `<section class="ops-launch">
-      <b>Theater Command</b>　<span class="dim">Division movement preview</span>
+      <b>Theater Command</b>　<span class="dim">Combat and supply · choose First contact to fight</span>
       <div><button id="opsEarth">Unified Earth · 264</button><button id="opsUS">US President · 76</button>
       <button id="provinceMap">Province Map</button></div>
     </section>` : ''}`);

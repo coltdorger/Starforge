@@ -1,0 +1,28 @@
+.command-view #contact{color:#ffcf83;background:#332a20;border-color:#b59262;margin-right:6px}
+#battlePanel{position:absolute;right:12px;top:10px;bottom:10px;width:386px;box-sizing:border-box;overflow:auto;
+  color:#eaf3fa;background:#101d28fa;border:1px solid #597182;border-top:3px solid #ffcb78;padding:12px;
+  font:14px 'Segoe UI',sans-serif;scrollbar-color:#668196 #142334}
+#battlePanel .command-row{margin-bottom:7px;gap:5px}
+#battlePanel select{flex:1;min-width:0}
+#battlePanel button{font-size:14px}
+#battlePanel h2{font:700 22px 'Segoe UI',sans-serif;text-transform:none;margin:6px 0}
+#battlePanel h3{font-size:14px;color:#9bd6ff;margin-top:12px}
+#battlePanel small{display:block;font-size:13px;line-height:1.5;color:#cad8e5}
+#battlePanel .balance{margin:9px 0 2px;background:#d89df9;height:7px}
+#battlePanel .balance div{background:#75dfcb;height:100%}
+#battlePanel small+.command-row{margin-top:10px}
+#prediction{color:#ffdc8b;margin:6px 0}
+#battlePanel .forces{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+#battlePanel .force-column{min-width:0}
+#battlePanel strong{display:block;padding:0;font-size:15px;color:#e2acff;border:none}
+#battlePanel .force-column strong.earth{color:#89dcff}
+#battlePanel .force-column b{display:block;margin-top:6px}
+#battlePanel .force-column button{height:auto;display:block;width:100%;padding:5px;margin:4px 0;font-size:13px;text-align:left;white-space:normal}
+#battlePanel .force-column button:hover{background:#344e62;color:#fff}
+#battlePanel .effects{color:#d5e1ed;font-size:13px;border-top:1px solid #435565;margin-top:7px;padding-top:6px}
+.battle-open #readout{display:none}
+#warLedger,#supplyKey{position:absolute;background:#0d1924ed;border:1px solid #456278;font:600 13px 'Segoe UI',sans-serif;padding:6px 12px;pointer-events:none;left:50%;transform:translateX(-50%);white-space:nowrap}
+#warLedger{top:8px}
+#supplyKey{bottom:8px;border-bottom:4px solid;border-image:linear-gradient(to right,#ba508a 20%,#e36249 20% 40%,#ecb857 40% 60%,#44bc8c 60% 80%,#58c3dc 80%) 1}
+@media(max-width:1420px){.command-view header button{padding:4px 7px}.command-view #jumpTo{width:150px}}
+@media(max-width:1250px){.command-view header a{display:none}}

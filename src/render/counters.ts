@@ -19,7 +19,7 @@ export function paintForces(ctx:CanvasRenderingContext2D,f:Forces,map:ProvinceMa
   ctx.save()
   for(const id of selected){
     const d=f.divisions[id],m=d.move
-    if(!m)continue
+    if(!m||!d.strength)continue
     const key=d.province+m.path.join('/')+m.strategic
     if(drawn.has(key))continue
     drawn.add(key)
@@ -43,7 +43,8 @@ export function paintForces(ctx:CanvasRenderingContext2D,f:Forces,map:ProvinceMa
   }
   const stacks=new Map<string,Division[]>()
   for(const d of f.divisions){
-    const key=world?'a'+d.army:close?'d'+d.id:d.province
+    if(!d.strength)continue
+    const key=d.host!=null?'host'+(close?d.id:d.province):world?'a'+d.army:close?'d'+d.id:d.province
     if(!stacks.has(key))stacks.set(key,[])
     stacks.get(key)!.push(d)
   }
@@ -55,7 +56,8 @@ export function paintForces(ctx:CanvasRenderingContext2D,f:Forces,map:ProvinceMa
     const [px,py]=place(ds[Math.floor(ds.length/2)].province)
     if(px<0||py<0||px>width||py>height)continue
     const chosen=ds.some(d=>selected.has(d.id))
-    const color=chosen?'#ffda80':controls(f,lead)?'#86d5ff':'#b6bfca'
+    const alien=lead.host!=null
+    const color=alien?'#e2acff':chosen?'#ffda80':controls(f,lead)?'#86d5ff':'#b6bfca'
     let x=Math.round(px),y=Math.round(py)-h/2-8
     // Fan congested counters out from their actual province. A leader connects displaced tiles.
     let found=false
@@ -72,15 +74,21 @@ export function paintForces(ctx:CanvasRenderingContext2D,f:Forces,map:ProvinceMa
     ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(x,y);ctx.stroke()
     ctx.fillStyle=color;ctx.fillRect(px-2,py-2,4,4)
     ctx.save();ctx.translate(x,y)
+    if(alien){
+      ctx.beginPath()
+      for(const [u,v] of [[-w/2,0],[-w/2+8,-h/2],[w/2-8,-h/2],[w/2,0],[w/2-8,h/2],[-w/2+8,h/2]])ctx.lineTo(u,v)
+      ctx.closePath();ctx.fillStyle='#301d43';ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke()
+    }else{
     ctx.fillStyle='#08131e';ctx.fillRect(-w/2-2,-h/2-2,w+4,h+4)
     ctx.fillStyle=chosen?'#493a24':'#172937';ctx.fillRect(-w/2,-h/2,w,h)
     ctx.strokeStyle=color;ctx.lineWidth=chosen?2:1;ctx.strokeRect(-w/2,-h/2,w,h)
+    }
     ctx.fillStyle=color
     const counts=new Map<string,number>()
     if(!world)for(const d of ds)counts.set(glyph(d),(counts.get(glyph(d))??0)+1)
     const majority=[...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]
     ctx.font=world?'bold 14px Segoe UI':'bold 19px Segoe UI Symbol'
-    ctx.fillText(world?officers[army.commander].name.split(' ').map(n=>n[0]).join(''):majority,-w*.21,-3)
+    ctx.fillText(alien?['W','S','H'][lead.host!]:world?officers[army.commander].name.split(' ').map(n=>n[0]).join(''):majority,-w*.21,-3)
     ctx.font='bold 14px Segoe UI'
     ctx.fillStyle='#fff'
     ctx.fillText(close?String(lead.id+1):String(ds.length),w*.21,-3)
@@ -96,9 +104,9 @@ export function paintForces(ctx:CanvasRenderingContext2D,f:Forces,map:ProvinceMa
       ctx.fillStyle=ink;ctx.fillRect(-w/2+4,h/2-offset,(w-8)*average(ds,stat)/100,3)
     }
     const moving=ds.find(d=>d.move)
-    if(moving||ds.some(d=>d.pin)){
+    if(moving||ds.some(d=>d.pin||d.retreat||d.battle||d.supply<50)){
       ctx.fillStyle='#0a1722';ctx.fillRect(w/2-11,-h/2-4,17,15)
-      ctx.fillStyle='#ffda80';ctx.fillText(moving?.move?.strategic?'⇉':moving?'➜':'◆',w/2-3,-h/2+3)
+      ctx.fillStyle='#ffda80';ctx.fillText(ds.some(d=>d.retreat)?'↩':ds.some(d=>d.battle)?'⚔':ds.some(d=>d.supply<50)?'!':moving?.move?.strategic?'⇉':moving?'➜':'◆',w/2-3,-h/2+3)
     }
     ctx.restore()
   }

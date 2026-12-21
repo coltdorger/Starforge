@@ -13,10 +13,10 @@ const map=loadMap(file as unknown as ProvinceFile)
 const cities=map.provinces.filter(p=>p.objective===50)
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const title=(s:string)=>s[0].toUpperCase()+s.slice(1)
-function palette(tinted:boolean){
+function palette(tinted:boolean,overlay?:(p:Province)=>string|undefined){
   const result=new Uint32Array(map.provinces.length+1)
   for(const [i,p] of map.provinces.entries()){
-    const color=tinted?colors[p.terrain]:p.terrain==='sea'?'224e68':'9ba686'
+    const color=overlay?.(p)??(tinted?colors[p.terrain]:p.terrain==='sea'?'224e68':'9ba686')
     const k=(i*7%17)-8
     const rgb=[0,2,4].map(j=>parseInt(color.slice(j,j+2),16)+k)
     result[i+1]=rgb[0]+256*rgb[1]+65536*rgb[2]+0xff000000
@@ -61,11 +61,11 @@ export async function start(){
   function detail(){return z>=4?2:z>=1.65?1:0}
   function updateCache(){
     const level=detail()
-    if(!world)world=mesh.bake(-180,90,4096/360,4096,2048,palette(tinted),0)
+    if(!world)world=mesh.bake(-180,90,4096/360,4096,2048,palette(tinted,ops?.combat.color),0)
     if(!level)cache=world
     else {
       const k=scale*1.25,bw=Math.ceil(w*1.75),bh=Math.ceil(h*1.75)
-      cache=mesh.bake(lon-bw/k/2,lat+bh/k/2,k,bw,bh,palette(tinted),level)
+      cache=mesh.bake(lon-bw/k/2,lat+bh/k/2,k,bw,bh,palette(tinted,ops?.combat.color),level)
     }
   }
   function schedule(){
@@ -76,7 +76,8 @@ export async function start(){
     return [w/2+wrap(x-lon)*scale,h/2+(lat-y)*scale]
   }
   function inspect(p?:Province){
-    if(current===p&&$('readout').dataset.lock===String(!!pinned))return
+    if(current===p&&$('readout').dataset.lock===String(!!pinned)&&$('readout').dataset.revision===String(ops?.combat.hour()))return
+    $('readout').dataset.revision=String(ops?.combat.hour())
     current=p
     const info=$('readout')
     info.dataset.lock=String(!!pinned)
@@ -98,6 +99,7 @@ export async function start(){
       ${width?'<div>Movement ×'+cost+'　·　Frontage '+width+'</div>':''}
       ${features.length?'<p class="facilities">'+features.map(s=>'<span>'+s+'</span>').join('')+'</p>':''}
       ${rivers.length?'<p>Rivers　'+rivers.join(', ')+'</p>':''}`
+    if(ops)info.insertAdjacentHTML('beforeend',ops.combat.inspect(p))
     info.querySelector('h2')!.textContent=p.name
     info.querySelector('div')!.textContent=map.regions[p.state].name
   }
@@ -118,6 +120,7 @@ export async function start(){
       g.beginPath();g.arc(x,y,p.objective===50?4:2.5,0,Math.PI*2);g.stroke();g.fill()
     }
     if(z<15)return
+    if(ops?.overlaps(x,y-16,24))return
     const icons=[p.port&&'⚓',p.airfield&&'✈',p.depot&&'▣'].filter(Boolean)
     if(!icons.length)return
     g.fillStyle='#10202dd9';g.fillRect(x-icons.length*9,y-25,icons.length*18,17)
@@ -140,7 +143,8 @@ export async function start(){
       const size=core?16:city?14:13
       const width=label.length*size*.29+7
       const cy=y+(city||p.pass?14:0)
-      if(tinted&&cy>h-57)continue
+      if((tinted||ops?.combat.supplying())&&cy>h-57)continue
+      if(ops?.combat.contested(p.id))continue
       if(ops?.overlaps(x,cy,width))continue
       if(x-width<0||x+width>w||used.some(([a,b,r])=>Math.abs(a-x)<r+width&&Math.abs(b-cy)<23))continue
       used.push([x,cy,width])
@@ -187,20 +191,21 @@ export async function start(){
       if(x>w||x+span<0)continue
       g.drawImage(relief,x,top,span,span/2)
       if(layer===global){
-        g.globalAlpha=tinted?.52:.13
+        g.globalAlpha=ops?.combat.supplying()?.75:tinted?.52:ops?.combat.atWar()?.45:.13
         g.drawImage(layer.canvas,x,top,span,span/2)
         g.globalAlpha=1
       }
     }
     if(layer!==global){
       const sw=layer.w*scale/layer.scale,sh=layer.h*scale/layer.scale
-      g.globalAlpha=tinted?.62:.48
+      g.globalAlpha=ops?.combat.supplying()?.76:tinted?.62:.48
       g.drawImage(layer.canvas,w/2+dx*scale-sw/2,h/2+dy*scale-sh/2,sw,sh)
       g.globalAlpha=1
     }
     pick()
     ops?.draw(g,position,z)
     labels()
+    ops?.combat.draw(g,position)
     if(dragged&&pointer&&moved){
       const [x,y]=pointer
       g.save()
@@ -273,11 +278,13 @@ export async function start(){
   }
   canvas.onpointerup=e=>{
     if(e.button!==0)return
+    if(!moved&&ops?.combat.click(e.offsetX,e.offsetY)){
+      dragged=undefined;drag=undefined;return
+    }
     if(dragged&&ops){
       pinned=undefined
       if(moved){
-        ops.prepareDrag(dragged)
-        ops.move(destination(e))
+        if(ops.prepareDrag(dragged))ops.move(destination(e))
       }else{
         ops.select(dragged.ids,e.shiftKey)
 
@@ -302,7 +309,7 @@ export async function start(){
     ops?.key(e)
     if(e.key.startsWith('Arrow')){e.preventDefault();keys.add(e.key);refresh()}
     if(e.key==='Escape'){pinned=undefined;refresh()}
-    if(e.key.toLowerCase()==='t'&&!e.repeat)mode(!tinted)
+    if(e.key.toLowerCase()==='t'&&!e.repeat)$(tinted?'atlasMode':'terrainMode').click()
     if(e.key==='='||e.key==='+')zoom(1.3)
     if(e.key==='-')zoom(1/1.3)
   }
@@ -315,7 +322,7 @@ export async function start(){
       pinned=undefined;pointer=undefined
       ;[lon,lat]=p.center
       zoom(18/z)
-    },refresh)
+    },refresh,()=>{world=cache=undefined;current=undefined;refresh()})
     document.title='Starforge · Theater Command'
   }else{
     const header=document.querySelector('header')!

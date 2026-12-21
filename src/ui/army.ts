@@ -2,7 +2,10 @@ import first from '../../design/ui/redesign/generals.png'
 import rest from '../render/officers.png'
 import {officers,templates,ranks} from '../data/ops/formations'
 import {earthForces} from '../data/ops/earthForces'
-import {advance,commandFactor,controls,newArmy,moveGroup,order,reassign,sheets,stop,type Forces,type Division} from '../ops/divisions'
+import {battleUI} from './opsBattle'
+import {warHour} from '../ops/war'
+import {enemy} from '../ops/warState'
+import {commandFactor,controls,newArmy,moveGroup,order,reassign,sheets,stop,type Forces,type Division} from '../ops/divisions'
 import type {ProvinceMap,Province} from '../ops/map'
 import {average,glyph,paintForces,type Hit} from '../render/counters'
 import './army.css'
@@ -15,15 +18,15 @@ function portrait(id:number){
 const clock=(n:number)=>`Day ${1+Math.floor(n/24)}　${String(n%24).padStart(2,'0')}:00`
 const bars=(ds:Division[])=>`<span class="meters"><span style="width:${average(ds,'cohesion')}%"></span><span style="width:${average(ds,'strength')}%"></span></span>`
 
-export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>void,refresh:()=>void){
-  const key='starforge.ops.2.'+mode
+export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>void,refresh:()=>void,invalidate:()=>void){
+  const key='starforge.ops.3.'+mode
   let f=earthForces(map,mode)
   try{
     const saved=localStorage.getItem(key)
     if(saved){
       const candidate:Forces=JSON.parse(saved)
-      if(candidate.mode===mode&&candidate.divisions.length===f.divisions.length&&
-          candidate.divisions.every(d=>map.byId[d.province]&&candidate.armies[d.army]))f=candidate
+      if(candidate.mode===mode&&candidate.divisions.filter(d=>!enemy(d)).length===f.divisions.length&&
+          candidate.divisions.every(d=>map.byId[d.province]&&(enemy(d)||candidate.armies[d.army])))f=candidate
     }
   }catch{ /* Private browsing may disable storage. */ }
   const selected=new Set<number>(),faces:Hit[]=[]
@@ -33,7 +36,7 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
   document.body.classList.add('command-view')
   document.querySelector('header strong')!.outerHTML=`<div id="opsClock"><b id="date"></b><button id="pause">▶ Run</button><button id="step" title="Advance one hour">+1 h</button><button id="rate">1×</button></div>`
   document.querySelector('main')!.insertAdjacentHTML('beforeend','<div id="armyPanel" hidden></div><output id="notice" hidden></output>')
-  document.querySelector('footer')!.insertAdjacentHTML('beforebegin',`<div id="armyBar"><div class="command-row"><b>${mode==='unified'?'UNIFIED EARTH':'US PRESIDENT'}</b><span>${f.divisions.filter(d=>controls(f,d)).length} divisions</span><div id="groups"></div><button id="createArmy">+ Army</button><button id="restart">New game</button></div><div id="tiles"></div></div>`)
+  document.querySelector('footer')!.insertAdjacentHTML('beforebegin',`<div id="armyBar"><div class="command-row"><b>${mode==='unified'?'UNIFIED EARTH':'US PRESIDENT'}</b><span id="activeCount"></span><div id="groups"></div><button id="createArmy">+ Army</button><button id="restart">New game</button></div><div id="tiles"></div></div>`)
   document.querySelector('footer span')!.textContent='Select counters · Shift adds · Right-click or drag to move · Space pauses · Esc clears'
   document.querySelector('footer span:last-child')!.textContent='LAND COMMAND'
   let timeout=0
@@ -45,6 +48,11 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     try{localStorage.setItem(key,JSON.stringify(f))}catch{tell('Storage unavailable. Progress is temporary.')}
   }
   function select(ids:number[],add=false){
+    if(ids.some(i=>enemy(f.divisions[i]))){
+      const d=f.divisions[ids[0]]
+      tell(d.name+' · '+Math.round(d.strength)+'% strength · '+Math.round(d.supply)+'% supply')
+      return
+    }
     const remove=add&&ids.every(i=>selected.has(i))
     if(!add){selected.clear();filter=''}
     for(const id of ids)if(remove)selected.delete(id);else selected.add(id)
@@ -56,6 +64,9 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     if(ids.length)focus(map.byId[f.divisions[ids[Math.floor(ids.length/2)]].province])
   }
   function status(d:Division){
+    if(d.battle)return 'In battle'
+    if(d.retreat)return 'Retreat → '+map.byId[d.retreat.to].name
+    if(d.isolated)return 'Cut off · '+(120-d.isolated)+' h left'
     const m=d.move
     if(m)return `${m.strategic?'Rail':'March'} → ${map.byId[m.path.at(-1)!].name} · ${m.due.at(-1)!-f.hour} h`
     return d.pin?'Holding position':d.entrench?'Digging in':'Ready'
@@ -130,7 +141,7 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
   function updateOrders(){
     if(!selected.size)return
     const ds=members(),moving=ds.filter(d=>d.move)
-    $('orders').textContent=!can()?'Allied forces · view only':moving.length?
+    $('orders').textContent=ds.some(d=>d.battle)?'In combat · open Battles for orders':!can()?'Allied forces · view only':moving.length?
       moving.length+' moving · last arrival '+clock(Math.max(...moving.map(d=>d.move!.due.at(-1)!))):
       (ds.every(d=>d.pin)?'Holding · ':'')+(rail?'Right-click a connected rail destination':'Right-click a land province to march')
   }
@@ -141,7 +152,7 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
       const moving=ds.filter(d=>d.move).length
       return `<button draggable="true" data-army="${i}" aria-pressed="${a.divisions.some(n=>selected.has(n))}" title="${a.owner} · Double-click to locate">
         ${portrait(general.id)}<span><b>${a.name} · ${general.name.split(' ').at(-1)}</b>
-        <small>${ds.length}/24　${!controls(f,a)?'Allied':moving?moving+' moving':ds.some(d=>d.pin)?'Holding':'Ready'}</small>${bars(ds)}</span></button>`
+        <small>${ds.length}/24　${!controls(f,a)?'Allied':ds.some(d=>d.battle)?'In combat':ds.some(d=>d.supply<50)?'Low supply':moving?moving+' moving':ds.some(d=>d.pin)?'Holding':'Ready'}</small>${bars(ds)}</span></button>`
     }).join('')
     const g=f.groups[group]
     if(g.armies.length<5){
@@ -151,9 +162,11 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
         <small>Marshal ${g.marshal} · ${ids.length} divisions · ${moves} moving</small>
         <small>Double-click a tile to locate</small></div>`)
     }
+    $('activeCount').textContent=f.divisions.filter(d=>d.strength&&controls(f,d)).length+' divisions'
     $('date').textContent=clock(f.hour)
   }
-  function render(){panel();bar();refresh()}
+  const combat=battleUI(map,()=>f,focus,changed,pause,select,tell,invalidate)
+  function render(){panel();bar();combat.update();refresh()}
   function changed(){save();render()}
   function target(e:Event,attr:string){return (e.target as HTMLElement).closest<HTMLElement>('[data-'+attr+']')}
   $('armyBar').onclick=e=>{
@@ -213,7 +226,14 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     else {speed=rate;$('pause').textContent='Ⅱ Pause'}
   }
   function tick(n:number){
-    for(let i=0;i<n;i++)advance(f)
+    for(let i=0;i<n;i++){
+      const before=f.war?.history[0]?.id
+      warHour(f,map)
+      if(f.war?.history[0]?.id!==before){pause();break}
+    }
+    for(const i of selected)if(!f.divisions[i].strength)selected.delete(i)
+    if(!selected.size)panel()
+    combat.tick()
     save();bar();refresh()
     if(selected.size){
       updateOrders()
@@ -240,16 +260,23 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
   }
   render()
   return {
-    draw:(ctx:CanvasRenderingContext2D,position:(x:number,y:number)=>number[],z:number)=>paintForces(ctx,f,map,position,z,selected,faces),
+    combat,
+    draw(ctx:CanvasRenderingContext2D,position:(x:number,y:number)=>number[],z:number){
+      paintForces(ctx,f,map,position,z,selected,faces)
+
+    },
     overlaps:(x:number,y:number,w:number)=>faces.some(b=>Math.abs(x-b.x)<b.w/2+w&&Math.abs(y-b.y)<b.h/2+11),
     hit:(x:number,y:number)=>faces.find(b=>Math.abs(x-b.x)<=b.w/2+2&&Math.abs(y-b.y)<=b.h/2+2),
     province:(hit:Hit)=>map.byId[f.divisions[hit.ids[Math.floor(hit.ids.length/2)]].province],
     prepareDrag(hit:Hit){
+      if(enemy(f.divisions[hit.ids[0]]))return false
       if(!hit.ids.some(id=>selected.has(id)))select(hit.ids)
+      return true
     },
     select,move,center,
     key(e:KeyboardEvent){
       if(e.key==='Escape')select([])
+      if(e.key.toLowerCase()==='s'&&f.war)$('supplyMode').click()
       if(e.code==='Space'&&!e.repeat){e.preventDefault();toggle()}
       if(e.key.toLowerCase()==='n'&&!e.repeat)create()
     }
