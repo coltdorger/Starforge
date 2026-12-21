@@ -29,7 +29,7 @@ function front(f:Forces,map:ProvinceMap,b:Battle){
   b.room=terrain[map.byId[b.province].terrain][1]*(1+.5*Math.max(0,directions(f,b)-1))
   for(const side of [b.attack,b.defense])allocate(f,side,b.room,b.hours===0)
 }
-function detach(d:Division,b:Battle){
+export function detach(d:Division,b:Battle){
   for(const s of [b.attack,b.defense]){
     s.line=s.line.filter(i=>i!==d.id);s.reserve=s.reserve.filter(i=>i!==d.id)
   }

@@ -1,3 +1,4 @@
+import {staffHour} from './staff'
 import {balance as cfg,hosts} from '../data/ops/combat'
 import {advance,sheets,type Forces,type Division} from './divisions'
 import {distance,hours,type ProvinceMap} from './map'
@@ -61,7 +62,7 @@ function think(f:Forces,map:ProvinceMap){
     }
     if(!best)continue
     const edge=choices.find(e=>e.id===best)!.b
-    const time=hours(start,map.byId[best],edge,{speed:10,engineers:sheets[d.template].engineers})
+    const time=hours(start,map.byId[best],{...edge,crossing:w.bridges[edge.id]??edge.crossing},{speed:10,engineers:sheets[d.template].engineers})
     d.move={path:[best],started:f.hour,due:[f.hour+Math.max(1,Math.ceil(time))],strategic:false}
   }
 }
@@ -82,6 +83,7 @@ function capture(f:Forces,map:ProvinceMap){
       w.spires=w.spires.filter(x=>x!==id)
       delete w.landings[id]
     }
+    if(f.plans)w.updated=-1
     w.stock[id]=(w.stock[id]??0)/2
     w.works[id]=0
     const region=map.regions[p.state]
@@ -98,7 +100,9 @@ function travel(f:Forces,map:ProvinceMap,d:Division){
   const defenders=f.divisions.filter(t=>active(t)&&t.province===id&&enemy(t)!==alien)
   if(m.strategic&&(f.hostile.includes(id)||defenders.length)){delete d.move;return}
   if(defenders.some(t=>!t.move?.strategic)){
-    if(!engage(f,map,id,[d]))delete d.move
+    const b=engage(f,map,id,[d])
+    if(!b)delete d.move
+    else if(m.staff&&d.reason?.startsWith('Probe'))b.attack.posture='Probe'
     return
   }
   if(m.due[0]>f.hour)return
@@ -107,15 +111,25 @@ function travel(f:Forces,map:ProvinceMap,d:Division){
   d.province=m.path.shift()!
   m.started=m.due.shift()!
   if(!m.path.length){
-    if(m.strategic)d.cohesion=Math.max(1,d.cohesion-25)
+    if(m.strategic&&!m.withdrawal)d.cohesion=Math.max(1,d.cohesion-25)
     delete d.move
   }
   reinforce(f,d)
 }
 export function warHour(f:Forces,map:ProvinceMap){
+  staffHour(f,map)
   if(!f.war){advance(f);return}
   const w=f.war
   f.hour++
+  if(f.plans?.atlantic===f.hour){
+    const ground=['eu_bri_03','eu_bri_01','eu_bri_04','eu_bri_02','eu_ibe_02'].find(id=>
+      !f.divisions.some(d=>active(d)&&d.province===id))
+    if(ground){
+      land(f,ground,12,true)
+      w.ai=true;w.started=f.hour
+      report(f,'Landing at '+map.byId[ground].name)
+    }else report(f,'Beachhead denied · coast fully occupied')
+  }
   if(w.updated<0||f.hour-w.updated>=cfg.supplyInterval)updateSupply(f,map)
   if(w.ai&&(f.hour-w.started)%12===0)think(f,map)
   for(const d of f.divisions){
@@ -131,6 +145,7 @@ export function warHour(f:Forces,map:ProvinceMap){
       continue
     }
     if(d.move){
+      if(d.move.withdrawal)d.cohesion=Math.min(100,d.cohesion+1)
       if(!d.cohesion){delete d.move;continue}
       if(enemy(d)!==f.hostile.includes(d.province))d.move.due=d.move.due.map(n=>n+1)
       else travel(f,map,d)
@@ -142,6 +157,7 @@ export function warHour(f:Forces,map:ProvinceMap){
   }
   for(const b of [...w.battles])fight(f,map,b)
   capture(f,map)
+  if(w.updated<0)updateSupply(f,map)
 }
 
 // Replay exactly the same simulation, including the saved random stream and other engagements.

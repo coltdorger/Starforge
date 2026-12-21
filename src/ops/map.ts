@@ -70,7 +70,7 @@ export function distance([x,y]:Point,[u,v]:Point){
 }
 
 export type Travel = {
-  slowed?:(a:string,b:string)=>boolean, strategic?:boolean, contested?:(id:string)=>boolean, friendly?:(id:string)=>boolean,
+  blocked?:(id:string)=>boolean, slowed?:(a:string,b:string)=>boolean, strategic?:boolean, contested?:(id:string)=>boolean, friendly?:(id:string)=>boolean,
   speed:number, engineers?:boolean, armor?:boolean, attacking?:boolean,
   controls?:(sea:string)=>boolean, canalOpen?:(name:string)=>boolean,
   crossing?:(b:Border)=>Border['crossing']
@@ -113,6 +113,7 @@ export function route(map:ProvinceMap,start:string,end:string,opt:Travel){
     const p=map.byId[id]
     for(const index of p.neighbors){
       const b=map.borders[index],next=b.a===id?b.b:b.a
+      if(opt.blocked?.(next))continue
       const d=cost+hours(p,map.byId[next],b,opt)
       if(d<(best.get(next)??Infinity)){
         best.set(next,d);previous.set(next,id);open.add(next)

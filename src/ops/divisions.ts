@@ -25,7 +25,7 @@ export function stats(t:Template){
     trainingDays:line.some(b=>b.armor>=50)?120:60,engineers}
 }
 export const sheets=Object.fromEntries(Object.entries(templates).map(([id,t])=>[id,stats(t)])) as Record<Design,ReturnType<typeof stats>>
-export type March={path:string[],due:number[],strategic:boolean,started:number}
+export type March={staff?:boolean,withdrawal?:boolean,path:string[],due:number[],strategic:boolean,started:number}
 export type Division={
   id:number,name:string,owner:string,army:number,template:Design,province:string,
   strength:number,cohesion:number,xp:number,entrench:number,supply:number,
@@ -36,7 +36,7 @@ export type Army={id:number,name:string,owner:string,commander:number,group:numb
 export type Group={name:string,marshal:string,theater:string,armies:number[]}
 export type Forces={
   mode:'president'|'unified',hour:number,armies:Army[],groups:Group[],divisions:Division[],
-  hostile:string[],war?:War
+  hostile:string[],war?:War,plans?:import('./plans').Planning
 }
 export const controls=(f:Forces,d:Division|Army)=>d.owner!=='Elven'&&(f.mode==='unified'||d.owner==='United States')
 export function commandFactor(a:Army){
@@ -82,7 +82,7 @@ export function stop(f:Forces,ids:number[],pin=false){
 }
 
 // Plan the entire selection before committing any order. Identical origins and speeds share searches.
-export function order(f:Forces,map:ProvinceMap,ids:number[],target:string,strategic=false){
+export function order(f:Forces,map:ProvinceMap,ids:number[],target:string,strategic=false,staff=false){
   if(!ids.length)return 'Select a division or army first'
   if(!map.byId[target]||map.byId[target].terrain==='sea')return 'Choose a land province'
   const zones=new Map<string,Set<number>>()
@@ -107,6 +107,7 @@ export function order(f:Forces,map:ProvinceMap,ids:number[],target:string,strate
     let march=plans.get(key)
     if(!march){
       const options={speed,engineers,armor,strategic,
+        blocked:staff?(p:string)=>p!==target&&f.hostile.includes(p):undefined,
         crossing:(b:import('./map').Border)=>f.war?.bridges[b.id]??b.crossing,
         contested:(p:string)=>f.hostile.includes(p),
         slowed:(a:string,b:string)=>[...(zones.get(a)??[])].some(n=>zones.get(b)?.has(n)),
@@ -121,7 +122,7 @@ export function order(f:Forces,map:ProvinceMap,ids:number[],target:string,strate
         time+=hours(p,map.byId[next],edge,options)
         return Math.ceil(time)
       })
-      march={path,due,strategic,started:f.hour}
+      march={path,due,strategic,started:f.hour,staff}
       plans.set(key,march)
     }
     pending.set(d,march)
@@ -141,15 +142,16 @@ export function advance(f:Forces){
     if(!march){
       const sheet=sheets[d.template]
       d.cohesion=Math.min(100,d.cohesion+sheet.recovery)
-      d.entrench=Math.min(sheet.entrenchCap,d.entrench+sheet.entrenchRate)
+      d.entrench=Math.min(sheet.entrenchCap+2*(f.plans?.works[d.province]??0),d.entrench+sheet.entrenchRate)
       continue
     }
+    if(march.withdrawal)d.cohesion=Math.min(100,d.cohesion+1)
     while(march.due.length&&march.due[0]<=f.hour){
       march.started=march.due.shift()!
       d.province=march.path.shift()!
     }
     if(!march.path.length){
-      if(march.strategic)d.cohesion=Math.max(1,d.cohesion-25)
+      if(march.strategic&&!march.withdrawal)d.cohesion=Math.max(1,d.cohesion-25)
       delete d.move
     }
   }

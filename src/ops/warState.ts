@@ -20,7 +20,7 @@ export type War={
 export function initWar(f:Forces,capital:string):War{
   return f.war={seed:75319,capital,started:f.hour,nextId:1,ai:false,adaptation:0,
     battles:[],history:[],reports:[],losses:0,hostLosses:0,captured:0,landings:{},spires:[],
-    closedPorts:[],airDrops:[],works:{},bridges:{},capture:{},occupied:[],fuel:balance.fuel,
+    closedPorts:[],airDrops:[],works:{...f.plans?.works},bridges:{},capture:{},occupied:[],fuel:balance.fuel,
     capacity:balance.capacity,trucks:{},stock:{},supply:{},demand:{},rail:{},pockets:[],updated:-1}
 }
 export const enemy=(d:Division)=>d.owner==='Elven'
