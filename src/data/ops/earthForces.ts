@@ -25,6 +25,14 @@ export function earthForces(map:ProvinceMap,mode:Forces['mode']):Forces{
     ['South','Africa & Middle East','N. Diallo'],['East','Asia & Pacific','Y. Park']
   ].map(([name,theater,marshal])=>({name,theater,marshal,armies:[] as number[]}))
   const state:Forces={mode,hour:0,armies:[],divisions:[],groups,hostile:[]}
+  // Do not deploy garrisons on isolated islands that have no port or supply route.
+  const supplied=new Set(map.provinces.filter(p=>p.port||p.depot===3).map(p=>p.id))
+  for(const id of supplied)for(const index of map.byId[id].neighbors){
+    const edge=map.borders[index]
+    if(edge.type==='land'||edge.type.startsWith('river')){
+      supplied.add(edge.a);supplied.add(edge.b)
+    }
+  }
   const deployed:Record<string,number>={}
   for(const [key,total,generals,group] of mode==='unified'?unified:president){
     const seeds=opening[mode].filter(u=>typeof key==='string'?u.owner===key:commandRegions[key].nodes.includes(u.state))
@@ -38,7 +46,9 @@ export function earthForces(map:ProvinceMap,mode:Forces['mode']):Forces{
       state.armies.push(army)
       groups[group].armies.push(id)
       for(const u of units.slice(Math.floor(j*total/generals.length),Math.floor((j+1)*total/generals.length))){
-        const cells=map.regions[u.state].provinces
+        const available=map.regions[u.state].provinces
+        const reachable=available.filter(id=>supplied.has(id))
+        const cells=reachable.length?reachable:available
         const index=deployed[u.state]??0
         deployed[u.state]=index+1
         const province=cells[index%cells.length]

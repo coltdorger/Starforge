@@ -70,7 +70,7 @@ export function distance([x,y]:Point,[u,v]:Point){
 }
 
 export type Travel = {
-  strategic?:boolean, friendly?:(id:string)=>boolean,
+  slowed?:(a:string,b:string)=>boolean, strategic?:boolean, contested?:(id:string)=>boolean, friendly?:(id:string)=>boolean,
   speed:number, engineers?:boolean, armor?:boolean, attacking?:boolean,
   controls?:(sea:string)=>boolean, canalOpen?:(name:string)=>boolean,
   crossing?:(b:Border)=>Border['crossing']
@@ -86,10 +86,10 @@ export function hours(from:Province,to:Province,b:Border,opt:Travel){
   if(b.canal&&!opt.canalOpen?.(b.canal))return Infinity
   const bridge=(opt.crossing?.(b)??b.crossing)==='bridge'
   if(b.type==='strait'&&!bridge&&(!b.sea||!opt.controls?.(b.sea)))return Infinity
-  if(b.type==='river_major'&&opt.armor&&opt.attacking&&!bridge&&!opt.engineers)return Infinity
+  if(b.type==='river_major'&&opt.armor&&(opt.attacking||opt.contested?.(to.id))&&!bridge&&!opt.engineers)return Infinity
   const delay=b.type==='river_minor'?6:b.type==='river_major'?18:0
   const extra=b.type==='strait'?24:delay*((bridge||opt.engineers)?0.5:1)
-  return distance(from.center,to.center)*terrain[to.terrain][0]/opt.speed+extra
+  return distance(from.center,to.center)*terrain[to.terrain][0]/opt.speed*(opt.slowed?.(from.id,to.id)?2:1)+extra
 }
 
 /** Earliest arrival on static borders. Stable tie order follows the input graph. */

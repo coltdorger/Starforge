@@ -1,4 +1,5 @@
 import {battalions,companies,equipment,templates,type Template,type Gear,type Design} from '../data/ops/formations'
+import {shortage,type War} from './warState'
 import {hours,route,type ProvinceMap} from './map'
 
 export function stats(t:Template){
@@ -28,15 +29,16 @@ export type March={path:string[],due:number[],strategic:boolean,started:number}
 export type Division={
   id:number,name:string,owner:string,army:number,template:Design,province:string,
   strength:number,cohesion:number,xp:number,entrench:number,supply:number,
-  pin:boolean,move?:March
+  pin:boolean,move?:March,host?:number,landed?:number,battle?:number,isolated?:number,
+  retreat?:{to:string,due:number,pursued:boolean},reason?:string,preparation?:number
 }
 export type Army={id:number,name:string,owner:string,commander:number,group:number,divisions:number[]}
 export type Group={name:string,marshal:string,theater:string,armies:number[]}
 export type Forces={
   mode:'president'|'unified',hour:number,armies:Army[],groups:Group[],divisions:Division[],
-  hostile:string[]
+  hostile:string[],war?:War
 }
-export const controls=(f:Forces,d:Division|Army)=>f.mode==='unified'||d.owner==='United States'
+export const controls=(f:Forces,d:Division|Army)=>d.owner!=='Elven'&&(f.mode==='unified'||d.owner==='United States')
 export function commandFactor(a:Army){
   return Math.min(1,24/Math.max(1,a.divisions.length))
 }
@@ -74,7 +76,7 @@ export function moveGroup(f:Forces,id:number,target:number,before?:number){
 export function stop(f:Forces,ids:number[],pin=false){
   for(const i of ids){
     const d=f.divisions[i]
-    if(!controls(f,d))continue
+    if(!controls(f,d)||d.battle||d.retreat)continue
     delete d.move;d.pin=pin
   }
 }
@@ -83,16 +85,32 @@ export function stop(f:Forces,ids:number[],pin=false){
 export function order(f:Forces,map:ProvinceMap,ids:number[],target:string,strategic=false){
   if(!ids.length)return 'Select a division or army first'
   if(!map.byId[target]||map.byId[target].terrain==='sea')return 'Choose a land province'
+  const zones=new Map<string,Set<number>>()
+  if(f.war&&!strategic)for(const unit of f.divisions){
+    if(unit.owner!=='Elven'||!unit.strength||unit.retreat)continue
+    for(const i of map.byId[unit.province].neighbors){
+      const b=map.borders[i],id=b.a===unit.province?b.b:b.a
+      if(!zones.has(id))zones.set(id,new Set())
+      zones.get(id)!.add(unit.id)
+    }
+  }
   const plans=new Map<string,March>()
   const pending=new Map<Division,March>()
   for(const i of new Set(ids)){
     const d=f.divisions[i]
     if(!d||!controls(f,d))return 'These divisions answer to an allied command'
-    const {speed,engineers}=sheets[d.template]
-    const key=[d.province,speed,engineers].join('/')
+    if(!d.strength||d.battle||d.retreat||!d.cohesion)return 'In combat, withdrawing or broken. Use the battle panel.'
+    const sheet=sheets[d.template]
+    const speed=(f.war&&!f.war.fuel&&sheet.fuel?Math.min(5,sheet.speed):sheet.speed)*shortage(d.supply).speed
+    const engineers=sheet.engineers,armor=d.template==='armor'
+    const key=[d.province,speed,engineers,armor].join('/')
     let march=plans.get(key)
     if(!march){
-      const options={speed,engineers,strategic,friendly:(p:string)=>!f.hostile.includes(p)}
+      const options={speed,engineers,armor,strategic,
+        crossing:(b:import('./map').Border)=>f.war?.bridges[b.id]??b.crossing,
+        contested:(p:string)=>f.hostile.includes(p),
+        slowed:(a:string,b:string)=>[...(zones.get(a)??[])].some(n=>zones.get(b)?.has(n)),
+        friendly:(p:string)=>!f.hostile.includes(p)}
       const result=route(map,d.province,target,options)
       if(!result)return (strategic?'No continuous friendly rail line from ':'No land route from ')+map.byId[d.province].name+'. No orders changed.'
       const path=result.path.slice(1)
