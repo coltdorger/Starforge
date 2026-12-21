@@ -172,4 +172,3 @@ it('Atlantic rehearsal · withdrawal and a prepared counterstroke remove the Spi
   }
   expect(book(f).log.some(q=>q.text.includes('Fall back'))).toBe(true)
 },30000)
-

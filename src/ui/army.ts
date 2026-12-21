@@ -1,3 +1,5 @@
+import {planning} from './planning'
+import {atlantic} from '../data/ops/atlantic'
 import first from '../../design/ui/redesign/generals.png'
 import rest from '../render/officers.png'
 import {officers,templates,ranks} from '../data/ops/formations'
@@ -18,14 +20,16 @@ function portrait(id:number){
 const clock=(n:number)=>`Day ${1+Math.floor(n/24)}　${String(n%24).padStart(2,'0')}:00`
 const bars=(ds:Division[])=>`<span class="meters"><span style="width:${average(ds,'cohesion')}%"></span><span style="width:${average(ds,'strength')}%"></span></span>`
 
-export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>void,refresh:()=>void,invalidate:()=>void){
-  const key='starforge.ops.3.'+mode
-  let f=earthForces(map,mode)
+export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>void,refresh:()=>void,invalidate:()=>void,edges:Float32Array,index:Uint16Array){
+  const demo=mode==='unified'&&new URLSearchParams(location.search).get('scenario')==='atlantic'
+  const key='starforge.ops.3.'+mode+(demo?'.atlantic':'')
+  const fresh=()=>demo?atlantic(map):earthForces(map,mode)
+  let f=fresh()
   try{
     const saved=localStorage.getItem(key)
     if(saved){
       const candidate:Forces=JSON.parse(saved)
-      if(candidate.mode===mode&&candidate.divisions.filter(d=>!enemy(d)).length===f.divisions.length&&
+      if(candidate.mode===mode&&candidate.divisions.filter(d=>!enemy(d)).length===f.divisions.filter(d=>!enemy(d)).length&&
           candidate.divisions.every(d=>map.byId[d.province]&&(enemy(d)||candidate.armies[d.army])))f=candidate
     }
   }catch{ /* Private browsing may disable storage. */ }
@@ -79,7 +83,7 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     if(sort==='province')shown.sort((a,b)=>map.byId[a.province].name.localeCompare(map.byId[b.province].name))
     if(sort==='cohesion')shown.sort((a,b)=>a.cohesion-b.cohesion)
     const el=$('roster'),scroll=el.scrollTop
-    el.innerHTML=shown.map(d=>`<button data-division="${d.id}" aria-pressed="${selected.has(d.id)}" title="${d.move?'Direct order · arrives '+clock(d.move.due.at(-1)!):d.pin?'Pinned by player':'Standing by for orders'}">
+    el.innerHTML=shown.map(d=>`<button data-division="${d.id}" aria-pressed="${selected.has(d.id)}" title="${d.reason&&(!d.move||d.move.staff)?d.reason.replaceAll('&','&amp;').replaceAll('\"','&quot;').replaceAll('<','&lt;'):d.move?'Direct order · arrives '+clock(d.move.due.at(-1)!):d.pin?'Pinned by player':'Standing by for orders'}">
       <span>${glyph(d)}　${d.name}</span><small>${map.byId[d.province].name}　·　${status(d)}</small>${bars([d])}</button>`).join('')||'<p>No matching divisions</p>'
     el.scrollTop=scroll
   }
@@ -143,7 +147,7 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     const ds=members(),moving=ds.filter(d=>d.move)
     $('orders').textContent=ds.some(d=>d.battle)?'In combat · open Battles for orders':!can()?'Allied forces · view only':moving.length?
       moving.length+' moving · last arrival '+clock(Math.max(...moving.map(d=>d.move!.due.at(-1)!))):
-      (ds.every(d=>d.pin)?'Holding · ':'')+(rail?'Right-click a connected rail destination':'Right-click a land province to march')
+      (ds.every(d=>d.pin)?'Holding · ':'')+(ds.length===1&&ds[0].reason?ds[0].reason:rail?'Right-click a connected rail destination':'Right-click a land province to march')
   }
   function bar(){
     $('groups').innerHTML=f.groups.map((g,i)=>`<button data-group="${i}" title="${g.theater} · Marshal ${g.marshal}" aria-pressed="${i===group}">${g.name}　${g.armies.length}</button>`).join('')
@@ -166,8 +170,9 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     $('date').textContent=clock(f.hour)
   }
   const combat=battleUI(map,()=>f,focus,changed,pause,select,tell,invalidate)
-  function render(){panel();bar();combat.update();refresh()}
-  function changed(){save();render()}
+  const plans=planning(map,edges,index,()=>f,state=>{f=state},selected,()=>{save();render()},refresh,tell,pause,()=>!speed)
+  function render(){panel();bar();combat.update();plans.update();refresh()}
+  function changed(){plans.invalidateUndo();save();render()}
   function target(e:Event,attr:string){return (e.target as HTMLElement).closest<HTMLElement>('[data-'+attr+']')}
   $('armyBar').onclick=e=>{
     const g=target(e,'group'),a=target(e,'army')
@@ -214,7 +219,7 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
   $('createArmy').onclick=create
   $('restart').onclick=()=>{
     if(confirm('Replace this Theater Command session and return to deployment?')){
-      f=earthForces(map,mode);selected.clear();group=mode==='unified'?0:1;pause();changed()
+      f=fresh();selected.clear();group=mode==='unified'?0:1;pause();changed()
     }
   }
   let rate=1
@@ -229,11 +234,12 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     for(let i=0;i<n;i++){
       const before=f.war?.history[0]?.id
       warHour(f,map)
-      if(f.war?.history[0]?.id!==before){pause();break}
+      if(demo&&f.hour===240){pause();tell(f.war!.reports[0]+' · Select the second army and mark an offensive with O');break}
+      if(!demo&&f.war?.history[0]?.id!==before){pause();break}
     }
     for(const i of selected)if(!f.divisions[i].strength)selected.delete(i)
     if(!selected.size)panel()
-    combat.tick()
+    combat.tick();plans.update()
     save();bar();refresh()
     if(selected.size){
       updateOrders()
@@ -259,9 +265,15 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     changed()
   }
   render()
+  if(demo){
+    select(f.armies[0].divisions)
+    requestAnimationFrame(()=>focus(map.byId.eu_par_06))
+    if(f.hour<240)tell('Atlantic · Landing on day 11. Open Orders to review the withdrawal.')
+  }
   return {
-    combat,
+    combat,plans,
     draw(ctx:CanvasRenderingContext2D,position:(x:number,y:number)=>number[],z:number){
+      plans.draw(ctx,position,z)
       paintForces(ctx,f,map,position,z,selected,faces)
 
     },
@@ -275,6 +287,7 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     },
     select,move,center,
     key(e:KeyboardEvent){
+      if(plans.key(e))return
       if(e.key==='Escape')select([])
       if(e.key.toLowerCase()==='s'&&f.war)$('supplyMode').click()
       if(e.code==='Space'&&!e.repeat){e.preventDefault();toggle()}

@@ -277,9 +277,10 @@ function showStart(confirmNew = false): void {
     </div>
     ${!confirmNew ? `<section class="ops-launch">
       <b>Theater Command</b>　<span class="dim">Combat and supply · choose First contact to fight</span>
-      <div><button id="opsEarth">Unified Earth · 264</button><button id="opsUS">US President · 76</button>
+      <div><button id="atlantic">Atlantic · Plans</button><button id="opsEarth">Unified Earth · 264</button><button id="opsUS">US President · 76</button>
       <button id="provinceMap">Province Map</button></div>
     </section>` : ''}`);
+  document.getElementById('atlantic')?.addEventListener('click', () => location.assign('?map=provinces&command=unified&scenario=atlantic'))
   document.getElementById('opsEarth')?.addEventListener('click', () => location.assign('?map=provinces&command=unified'))
   document.getElementById('opsUS')?.addEventListener('click', () => location.assign('?map=provinces&command=president'))
   document.getElementById('provinceMap')?.addEventListener('click', () => location.assign('?map=provinces'))

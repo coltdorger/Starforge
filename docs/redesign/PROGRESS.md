@@ -1,3 +1,21 @@
+# Phase 4 · Fronts and plans
+
+On **theater-command**, open [Atlantic · Plans](http://localhost:5173/?map=provinces&command=unified&scenario=atlantic). This rehearsal has its own autosave in `starforge.ops.3.unified.atlantic`. The regular Unified Earth and US President previews also have the orders toolbar. The campaign remains separate.
+
+1. Army 1 starts on Delay from Brest to Bordeaux. **Orders** shows its withdrawal chain and the Loire and Seine construction priorities. The landing pauses the clock on day 11. The initial plan allows six hours after landing before falling back, or earlier if two sectors fall or cohesion drops below 40%. A quarter of the army covers the withdrawal for 12 hours. Bridges are checked for friendly traffic before demolition.
+2. Select Army 2, press **O** and click occupied Nantes. Press **M** and drag from Tours to Nantes for a main effort. Use a subset of divisions to pick the spearhead yourself. Otherwise staff selects Assault and Mobile. Leave the army on Hold back while it prepares. Use **Orders** to see stocks, cohesion, preparation, tempo and the staff log.
+3. Run at 24× to about day 26, then press **Enter** to execute. The staff handles staging, attack and consolidation. In the tested run Nantes fell back into Earth hands by hour 740. Holding forward and withdrawing without a counterattack both left the Spire intact at the same hour. The successful operation cost more Earth personnel.
+
+## Drawing orders
+
+Select an army tile. Shift adds armies for joint sectors. **F** takes a coast or enemy contact, **L** draws a defensive line and Alt bypasses snapping. **E** edits the selected line. **P** paints a posture. **W** lets you pick lines in order, then choose **Link**. Configure triggers separately on each line. **I** adds an intermediate objective. **G** assigns states and **R** marks a rally point. Escape or right-click cancels drawing. Undo is available for the latest paused edit. Manual movement and pins take priority. With lines present, counters group by province until 26× zoom.
+
+## Checks and limits
+
+The 171 tests across 20 files include nine planning tests in `tests/plans.test.ts`. Run the Chrome checks with Vite on port 5173 using `node design/maps/world/command.mjs`, `node design/maps/world/combat.mjs` and `node design/maps/world/plans.mjs`. Type checking and the production build passed with the existing large campaign chunk warning.
+
+The Atlantic rehearsal presets the initial dispositions. The test for two axes cutting supply at Tours is a separate engagement. Readiness uses a local 72-hour exchange forecast, not a campaign-wide first-week projection. Snapping ranks borders per province. Staff supply limits and rotations are heuristics. Air support, amphibious orders, resistance, civilian and industry evacuation, economy integration and the full Elven campaign staff remain for subsequent work. Full-scale performance and campaign balance have not been certified.
+
 # Phase 3 · Combat and supply
 
 On `theater-command`, open [Unified Earth](http://localhost:5173/?map=provinces&command=unified) or [US President](http://localhost:5173/?map=provinces&command=president). Choose **First contact** to start the scenario while paused. The default garrisons face an attack across the Somme at Reims or the Passaic at New York. A redeployment can change the opening crossing. Each mode autosaves in `starforge.ops.3.<mode>`. Phase 2 and original campaign saves remain separate.

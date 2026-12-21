@@ -12,7 +12,7 @@ export const glyph=(d:Division)=>symbol[templates[d.template].role]
 export function paintForces(ctx:CanvasRenderingContext2D,f:Forces,map:ProvinceMap,locate:Locate,
   zoom:number,selected:Set<number>,faces:Hit[]){
   const {width,height}=ctx.canvas
-  const world=zoom<1.65,close=zoom>=12
+  const world=zoom<1.65,close=zoom>=(f.plans?.lines.length?26:12)
   const w=world?72:close?60:52,h=world?36:close?42:33
   const place=(id:string)=>locate(...map.byId[id].center)
   const drawn=new Set<string>()

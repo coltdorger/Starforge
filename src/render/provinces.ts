@@ -257,10 +257,14 @@ export async function start(){
   }
   canvas.oncontextmenu=e=>{
     if(!ops)return
-    e.preventDefault();ops.move(destination(e))
+    e.preventDefault();if(ops.plans.cancel())return;ops.move(destination(e))
   }
   canvas.onpointerdown=e=>{
     if(e.button!==0)return
+    if(ops?.plans.active()){
+      canvas.setPointerCapture(e.pointerId);pinned=undefined;pointer=[e.offsetX,e.offsetY];pick()
+      ops.plans.start(e,current?.id,position);return
+    }
     dragged=ops?.hit(e.offsetX,e.offsetY)
     if(dragged)pinned=undefined
     canvas.setPointerCapture(e.pointerId)
@@ -268,6 +272,7 @@ export async function start(){
   }
   canvas.onpointermove=e=>{
     pointer=[e.offsetX,e.offsetY]
+    if(ops?.plans.drawing()){pick();ops.plans.sample(e,current?.id,position);return}
     if(drag){
       const dx=e.clientX-drag[0],dy=e.clientY-drag[1]
       if(Math.hypot(dx,dy)>3)moved=true
@@ -278,6 +283,7 @@ export async function start(){
   }
   canvas.onpointerup=e=>{
     if(e.button!==0)return
+    if(ops?.plans.drawing()){ops.plans.end(e);return}
     if(!moved&&ops?.combat.click(e.offsetX,e.offsetY)){
       dragged=undefined;drag=undefined;return
     }
@@ -298,7 +304,7 @@ export async function start(){
     }
     drag=undefined;refresh()
   }
-  canvas.onpointercancel=()=>{drag=undefined;dragged=undefined;canvas.style.cursor=''}
+  canvas.onpointercancel=()=>{ops?.plans.cancel();drag=undefined;dragged=undefined;canvas.style.cursor=''}
   canvas.ondblclick=e=>{
     const hit=ops?.hit(e.offsetX,e.offsetY)
     if(hit)ops?.center(hit.ids)
@@ -322,7 +328,8 @@ export async function start(){
       pinned=undefined;pointer=undefined
       ;[lon,lat]=p.center
       zoom(18/z)
-    },refresh,()=>{world=cache=undefined;current=undefined;refresh()})
+    },refresh,()=>{world=cache=undefined;current=undefined;refresh()},mesh.edges,
+      new Uint16Array(await (await fetch('/map/edges.bin')).arrayBuffer()))
     document.title='Starforge · Theater Command'
   }else{
     const header=document.querySelector('header')!

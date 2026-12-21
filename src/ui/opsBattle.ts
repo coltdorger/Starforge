@@ -49,7 +49,7 @@ export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void
   $('contact').onclick=()=>{
     const f=get()
     pause()
-    if(f.war){if(open){open=false;update()}else show(0);return}
+    if(f.war){if(!open&&!f.war.battles.length&&!f.war.history.length){tell(f.war.reports[0]??'No battles yet');return}if(open){open=false;update()}else show(0);return}
     const capital=map.provinces.find(p=>p.name===(f.mode==='unified'?'Geneva':'Washington D.C.'))!
     const b=contact(f,map,capital.id,f.mode==='unified'?'eu_par_04':'na_ny_01')
     if(!b){tell('No open crossing next to a garrison');return}

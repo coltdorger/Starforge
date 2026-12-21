@@ -47,3 +47,19 @@
 @media(max-width:1200px){.command-view header a,#armyBar .command-row>span{display:none}#tiles button{min-width:210px}#tiles{overflow:auto}}
 .group-info-ops{margin-left:auto;padding:0 8px;text-align:right;color:#9fd5f4;white-space:nowrap}
 @media(max-width:1279px){.group-info-ops{display:none}}
+
+#planBar,#planPanel,#planHint{position:absolute;background:#101d28f7;border:1px solid #506e83;color:#e0eef6;font:14px/1.42 'Segoe UI',sans-serif;box-sizing:border-box;z-index:2}
+#planBar{bottom:8px;left:340px;max-width:calc(100% - 350px);padding:5px;display:flex;gap:3px;flex-wrap:wrap;border-top:2px solid #86cdea}
+#planBar[hidden],.battle-open #planPanel,.battle-open #planBar,.plan-open #readout{display:none}
+#planBar button,#planPanel button,#planPanel select{padding:3px 6px;height:30px;font-size:13px}
+#planBar b,#planPanel strong{color:#9edfff}
+#planBar [aria-pressed=true],#planPanel [aria-pressed=true],#planBar [data-tool=enter]{border-color:#f2c773;background:#413827;color:#ffde99}
+#planPanel{top:9px;bottom:87px;right:10px;width:308px;overflow:auto;padding:11px;border-top:3px solid #ffc971;scrollbar-color:#63849b #101d28}
+#planPanel .command-row strong{margin-right:auto}
+#planPanel p{margin:7px 0}
+#planPanel button,#planPanel select{margin:2px 3px 2px 0}
+#planPanel hr{border:0;border-bottom:1px solid #435869}
+#planPanel progress{accent-color:#73dace}
+#planHint,.army-selected #notice{bottom:88px;left:50%;transform:translateX(-50%);padding:7px 10px;color:#ffdf98;pointer-events:none;z-index:3}
+.army-selected #notice{z-index:4}
+.army-selected #key,.army-selected #supplyKey{bottom:85px}
