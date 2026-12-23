@@ -1,6 +1,6 @@
 # Starforge redesign: Theater Command
 
-Status: proposal, written 2026-12-17. Nothing in this folder is built yet.
+**Phase 5 is playable.** This is the original proposal. See [Progress](PROGRESS.md) for implementation evidence and [Delivery roadmap](08_DELIVERY_ROADMAP.md) for reviews, gaps and Phases 6–10.
 
 This folder specifies a rework of how Starforge is played. The setting, the Elven, the home
 front, the newspaper and the story stay. What changes is the level the player commands at.

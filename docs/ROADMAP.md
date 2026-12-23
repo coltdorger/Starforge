@@ -1,8 +1,14 @@
 # Starforge roadmap
 
+Start with [Theater Command delivery roadmap](redesign/08_DELIVERY_ROADMAP.md). It links the complete spec set, reviews Phases 0–5, identifies remaining work and sets exit checks for Phases 6–10. [Progress](redesign/PROGRESS.md) records the current playable build and the commands to verify it.
+
+## Historical roadmap for the retired state-map game
+
+The sections below describe the earlier campaign. Its units, saves and balance results are historical.
+
 See [Chapter 1 playtest results](CHAPTER_ONE_QA.md) for the current balance pass.
 
-## Built and playable
+### Earlier implementation
 
 - Chapter 1, Defense of Earth: 120-day preparation, Elven landings, Spires, win and lose.
 - 199 land territories and 71 sea zones, six mega cities, terrain, fortification.

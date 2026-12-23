@@ -1,3 +1,5 @@
+> **Version note** · This document predates the province campaign. See the [specification register and migration review](redesign/08_DELIVERY_ROADMAP.md) for active requirements and [Progress](redesign/PROGRESS.md) for implemented features.
+
 # Starforge design: Chapter 1 slice
 
 This is the approved design outline for the first playable build, updated with what was built.

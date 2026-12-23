@@ -1,104 +1,34 @@
-# Starforge
+# Starforge · Defense of Earth
 
-An original real-time grand strategy game set in space, played in the browser.
+Lead Earth through 120 days of preparation, an invasion and the battle for three fleets in orbit. The Theater Command campaign uses 2,400 land provinces and 350 sea zones. Give orders to armies, build industry and keep the front supplied.
 
-Play **Chapter 1, Defense of Earth**. You have 120 days to
-prepare for an Elven invasion, then you fight to hold six mega cities and take the planet back.
-The Elven are stronger unit for unit but have never fought a modern combined army, and they get
-better the longer the war lasts.
+[Current build and known limits](docs/redesign/PROGRESS.md) · [Complete specifications and future work](docs/redesign/08_DELIVERY_ROADMAP.md) · [After Earth](docs/AFTER_EARTH.md)
 
-## Play on a laptop
+## Play
 
-Download [the main branch ZIP](https://github.com/coltdorger/Starforge/archive/refs/heads/main.zip) and extract it, or pull the latest main branch. Install [Node.js 24](https://nodejs.org). On Windows, double-click **Start Starforge.cmd** in the extracted folder. Keep the terminal open while playing. On other platforms use the commands below.
-
-Choose **US President** for the 300-formation campaign. The separate **Unified Earth** option starts with 137 formations under joint command and a smaller invasion. Existing saves keep their original forces and countdown. Browser saves are local to the device, browser profile and port.
+Use the [theater-command branch](https://github.com/coltdorger/Starforge/tree/theater-command). Install Node.js 24. On Windows, double-click **Start Starforge.cmd** and keep its terminal open. To run the development build from a terminal, use
 
 ```
 npm ci
 npm run dev -- --open
 ```
 
-Then open the address it prints (usually http://localhost:5173).
+Open the printed address, usually [localhost:5173](http://localhost:5173/). Browser saves are specific to the device, profile and port. The Windows preview normally uses port 4173. Each mode saves separately. The v5 province campaign cannot import earlier stack or preview saves.
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Start the game locally with live reload |
-| `npm test` | Run the rules tests |
-| `npm run build` | Type-check and build a production copy into `dist/` |
+- **Unified Earth** commands 264 divisions from Geneva.
+- **US President** commands 76 divisions alongside allied armies.
+- **Atlantic · Plans** is a separate rehearsal in France with prepared withdrawal orders.
 
-## The first 120 days
+## Your first campaign
 
-- Issue the first public statement. Intel updates as satellite observations turn suspected sightings into a confirmed fleet.
-- In **Intel → Coalition summit**, spend influence on negotiations. A delegation grants command of its industry and forces at 100% support. Automatic production only uses idle allied cities and protects resource reserves. Select Manual to stop new automatic contracts.
-- Drag a counter to order it directly. Shift-drag to select a group. In the bottom tray, set the count and drag the tile to detach. Lock keeps formations separate. Right-click to order and Shift-right-click to add a waypoint.
-- Select aircraft to see their combat and rebase ranges. Select a fleet to see eligible coastlines and right-click water to position it. Open F1 for controls and settings.
-- Save version 12 upgrades versions 10 and 11. Older maps require a new campaign. See [interface](docs/UI_SPEC.md) and [tuning](docs/COMMAND_BALANCE.md).
-- On first contact, 150–200 Elven formations arrive at 12 sites in the presidential campaign. Spires are counted separately. Occupied land produces new units after five uncontested days. Inspect captured regions for production timers.
+1. Choose **Industry** and queue two Facilities to accelerate orbital defense. **Production** allocates arsenals to demand. Choose Quantity, Balanced or Quality, and fix any lines you want to manage yourself.
+2. Open **Recruit**. Raise infantry into strategic reserve. Training needs full manpower and at least half of each equipment type. Use Maintain count for standing orders. Check **Logistics** for missing supplies.
+3. Select an army. Use F for a front, L for a defensive line, W to link fallback positions and R for reserve. Drag the map or pan with arrow keys. Scroll to zoom. Drag a counter or right-click to intervene directly.
+4. Press Space to run. After contact, open **Campaign** to locate Spires. Select an army, press O and click an enemy objective. Add a main effort with M. Check Orders, then press Enter to execute. Assign trained reserves to a distant operation if a friendly local supply hub is available.
+5. Hold the mega cities and protect morale. Defeat the hosts and eliminate Spires to bring down the final fleet and recover the interstellar drive.
 
-[Playtest report and screenshots](docs/CHAPTER_ONE_QA.md) · [Proposed story for Chapters 2 and 3](docs/AFTER_EARTH.md)
+## Development and checks
 
-## How to play
+The simulation in `src/ops` takes the map and serializable campaign state as arguments. `src/data/ops` holds the Earth scenario and formation data. The display lives in `src/render` and `src/ui`. The former state-map engine is isolated in `tests/reference` for regression comparisons. Its historical features are listed in the [migration review](docs/redesign/08_DELIVERY_ROADMAP.md).
 
-- Open **3D city** to inspect a district. Use **City buildings** to commission projects. Ordinary cities have two slots and mega cities have three. Naval yards require a coast.
-- Click morale or unity to open the Home Front. Check Operations for live battles and select a battle to see losses.
-- Left-click a territory to select it. Drag the map or use the arrow keys to pan. More map folds the side panels. Scroll to zoom.
-- Build units in your cities from the left panel. Start research on the right; the technology
-  and military trees each research one project at a time.
-- To move units, choose how many with + or All, then right-click the destination.
-- Research Strategic Airlift for automatic travel between friendly cities and Strategic Sealift for sea crossings.
-- In Intel, choose Guard cities or Counterattack to delegate the war. Lock a formation to reserve it for manual control. A priority city gets extra defenders.
-- Use Print $1,000 in Intel when cash runs low. Each issue adds four points of persistent inflation and reduces real revenue.
-- Use the city production filters to browse Land, Air, Sea and Missiles. Select any unit name, including locked units, to see a 3D preview and the required research.
-- Radar stations, mobile radar and AWACS improve local landing warnings. Only the best warning bonus applies. Stationary theater defense also helps neighboring regions.
-- In peaceful regions, stationary supply trucks restore land units on friendly ground. Carriers restore aircraft. Repairs pause during shortages.
-- Fire from a cruise battery or stopped destroyer. They reload after 24 or 36 hours respectively. Nuclear missiles require separate confirmation and are single-use.
-- Artillery and cruisers fire into the next territory without being hit back.
-- Terrain matters: armor on plains and desert, infantry in cities, forests and mountains.
-  Mountains can be fortified further than anywhere else.
-- Adopt doctrines in the Doctrine tab. Some choices close others for the rest of the war.
-- Watch morale and unity in the top bar. Random events will ask you for decisions that move
-  them, and The Earth Dispatch reports how the war and your choices are going.
-- In Intel, choose Quantity for basic forces, Balanced for combined arms or Quality for advanced equipment. Nuclear launches always require your authorization.
-- Track estimated human deaths and orbital defenses in Intel. Ten major assaults follow first contact at 21-day intervals. Destroy Spires to cut reinforcements and research orbital defenses to speed up fleet kills.
-- Reclaim all territory and clear the invasion so Earth can shoot down the command fleet and salvage its drive. You lose if all six mega
-  cities fall, or if morale collapses to zero.
-
-The game saves in your browser once per in-game day and when you press Save.
-
-See [Chapter 1 screenshots, campaign tests and balance results](docs/CHAPTER_ONE_QA.md).
-
-## How the code is organized
-
-```
-src/
-  data/      Game content as data: map, terrain, units, tech, doctrines, events.
-  game/      The rules. engine.ts runs the war, society.ts runs the home front
-             (morale, unity, doctrines, events, newspaper). No renderer or browser code.
-  render/    Three.js top-down 3D view and model loading.
-  ui/        Panels, top bar, and modals.
-  main.ts    Wires the engine, view, and UI together.
-tests/       Rules tests (Vitest).
-docs/        Design, roadmap, and the model and interface specs for Astra 6.3.
-public/models/final/   Final 3D models go here.
-```
-
-The rules in `src/game` never import from `src/render` or `src/ui`. The whole game is one
-JSON-serializable state object advanced by `tick()`, so it can be tested without a browser and
-moved to a server later for multiplayer.
-
-## Adding or replacing a 3D model
-
-Astra 6.3 is the primary designer of the visual models. Until a final model exists, the game
-draws a simple placeholder shape for each unit.
-
-To replace one, export it as `<unit id>.glb` and put it in `public/models/final/`. Reload the
-game and it is used automatically. Unit ids and model requirements are in
-[docs/ASSET_SPEC.md](docs/ASSET_SPEC.md).
-
-## Documents
-
-- [docs/DESIGN.md](docs/DESIGN.md): the rules, the Elven escalation, terrain, and the home front.
-- [docs/ROADMAP.md](docs/ROADMAP.md): what is built, what is waiting on design, and what comes next.
-- [docs/UI_SPEC.md](docs/UI_SPEC.md): every screen and element of the interface, for Astra 6.3.
-- [docs/ASSET_SPEC.md](docs/ASSET_SPEC.md): every 3D model needed and its technical rules.
-- [docs/ASTRA_SETUP_PROMPT.md](docs/ASTRA_SETUP_PROMPT.md): the prompt that starts Astra 6.3 on the project.
+Run `npm test`, `npm run typecheck` and `npm run build`. With Chrome installed and Vite serving port 5173, run `npm run browser` and the command, combat and plans scripts under `design/maps/world`. Run `node design/maps/world/campaign.mjs --mobilize` for a seeded campaign using army orders, or `--idle` for the baseline.
