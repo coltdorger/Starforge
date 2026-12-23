@@ -1,5 +1,4 @@
-import {templates} from '../data/ops/formations'
-import {controls,type Forces} from '../ops/divisions'
+import {pattern,controls,type Forces} from '../ops/divisions'
 import type {ProvinceMap} from '../ops/map'
 import {assign,book,chain,command,drawLine,execute,lineBy,measure,note,postures,queueAttack,trace,unique,
   type Trigger,type Posture,type Line} from '../ops/plans'
@@ -206,7 +205,7 @@ export function planning(map:ProvinceMap,edges:Float32Array,index:Uint16Array,ge
         if(tool==='i')p.phases.push(goals)
         else {
           const all=f.armies[id].divisions,subset=all.filter(i=>selected.has(i))
-          let chosen=subset.length<all.length?subset:all.filter(i=>['Assault','Mobile'].includes(templates[f.divisions[i].template].role))
+          let chosen=subset.length<all.length?subset:all.filter(i=>['Assault','Mobile'].includes(pattern(f.divisions[i]).role))
           if(!chosen.length)chosen=all.slice(0,Math.ceil(all.length/3))
           const previous=p.axes.at(-1)
           if(previous&&subset.length===all.length&&previous.ids.length>1)chosen=previous.ids.splice(Math.floor(previous.ids.length/2))

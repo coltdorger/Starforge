@@ -1,14 +1,14 @@
 import {adjust} from './ledger';
-import { commandRegions } from '../data/forces';
-import { NODES } from '../data/map';
-import { UNITS } from '../data/units';
+import { commandRegions } from '../../src/data/forces';
+import { NODES } from '../../src/data/map';
+import { UNITS } from '../../src/data/units';
 import { addLog } from './core';
-import type { GameState,Unit } from './types';
+import type { GameState,Unit } from '../../src/game/types';
 
 // Fictional coalition blocs and scenario weights. All locations are game abstractions.
 export const US='United States';
 const bloc=(name:string,nodes:string[],strength:number,support:number)=>({name,nodes,strength,support});
-import { additions } from '../data/atlas';
+import { additions } from '../../src/data/atlas';
 const extraIds=new Set(additions.map(a=>a.id));
 const region=(i:number)=>commandRegions[i].nodes.filter(id=>!extraIds.has(id));
 export const blocs=[

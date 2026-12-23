@@ -8,7 +8,7 @@ try{
     const errors=[]
     p.on('pageerror',e=>errors.push(e.message))
     p.setDefaultTimeout(12000)
-    const read=()=>p.evaluate(mode=>JSON.parse(localStorage.getItem('starforge.ops.3.'+mode)),mode)
+    const read=()=>p.evaluate(mode=>JSON.parse(localStorage.getItem('starforge.ops.5.'+mode)),mode)
     await p.goto(process.env.BASE_URL||'http://localhost:5173/')
     await p.click(mode==='unified'?'#opsEarth':'#opsUS')
     await p.click('#contact')

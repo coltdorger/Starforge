@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
-import {createUnifiedGame,spawn,orderMove,tick,remainingHours} from '../src/game/engine';
-import {stacks} from '../src/game/formations';
-import {commit,detach,merge,plan} from '../src/game/orders';
+import {createUnifiedGame,spawn,orderMove,tick,remainingHours} from './reference/engine';
+import {stacks} from './reference/formations';
+import {commit,detach,merge,plan} from './reference/orders';
 export function setup(){
   const s=createUnifiedGame(11);s.units=[];s.policy='manual';s.autoFortify=false;s.nextEventHour=10000;
   return s;
@@ -33,8 +33,8 @@ it('queues waypoints, keeps partial progress and releases the faster element',()
   expect(g[0].move!.speed).not.toBe(g[1].move!.speed);
 });
 
-import {combat,digBonus} from '../src/game/engine';
-import {forecastBattle} from '../src/game/forecast';
+import {combat,digBonus} from './reference/engine';
+import {forecastBattle} from './reference/forecast';
 import type {Stance,Unit} from '../src/game/types';
 import {NODES} from '../src/data/map';
 

@@ -1,0 +1,33 @@
+#national{display:flex;gap:4px}
+#national button{height:28px;font-size:14px;padding:2px 14px}
+#briefing{white-space:nowrap;color:#ffe3a4}
+#economy{width:96vw;max-width:1720px;height:94dvh;max-height:94dvh;background:#111d29;color:#edf6ff;padding:0;border:1px solid #536e84;font:15px/1.45 'Segoe UI',sans-serif}
+#economy[open]{display:flex;flex-direction:column}
+#economy::backdrop{background:#040c16bd}
+.econNav,.strip{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:13px 18px;background:#1b2c3c;border-bottom:1px solid #436077}
+.econNav strong{color:#a4defe;letter-spacing:.09em;margin-right:18px}
+.econNav span{margin-left:auto;color:#ffda86}
+#econContent{overflow:auto;padding:16px 20px;flex:1;scrollbar-color:#56758e #0a1721}
+#economy .split{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+#economy section{background:#142433;padding:18px;min-width:0}
+#economy table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#economy th,#economy td{padding:8px 5px;text-align:left;border-bottom:1px solid #35495b;white-space:nowrap}
+#economy th{background:#1b3144;color:#b1d9f0;position:sticky;top:-16px;z-index:2}
+#economy tr:hover,#economy article:hover{background:#20374a}
+#economy h2,#economy h3{color:#9bd8ff;margin:8px 0 14px}
+#economy p{margin:8px 0;color:#c2d3e1}
+#economy article{padding:12px 0;border-bottom:1px solid #476074}
+#economy select,#economy input{width:auto;max-width:216px;font:14px 'Segoe UI';color:white;background:#101f2b;padding:4px 6px;border:1px solid #52697c}
+#economy input[type=range]{width:85px;vertical-align:middle}
+#economy button{padding:4px 9px}
+#economy progress{width:88px;accent-color:#64d1b6}
+#economy .slots{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+#economy .slots select{width:100%;min-width:0}
+#economy .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;color:#c4d7e9}
+#economy .gain{color:#7bf0c3}
+#economy .loss,#economy em,#econMessage{color:#ffad91}
+#econMessage:not(:empty){padding:12px 20px}
+#economy .highlight{background:#493719}
+#economy [data-act=save],#economy [data-act=build],#economy [data-act^="raise:"]{color:#ffdb89;border-color:#ac8a4d}
+#readout[data-lock=true]{pointer-events:auto}
+@media(max-width:1200px){#briefing{overflow:hidden;text-overflow:ellipsis}#economy .split{grid-template-columns:1fr}}

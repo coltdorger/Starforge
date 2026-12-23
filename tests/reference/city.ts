@@ -1,7 +1,7 @@
 import { governs } from './presidency';
-import { NODES } from '../data/map';
-import { UNITS } from '../data/units';
-import type { GameState } from './types';
+import { NODES } from '../../src/data/map';
+import { UNITS } from '../../src/data/units';
+import type { GameState } from '../../src/game/types';
 
 export const facilities: Record<string, {name:string; credits:number; materials:number; hours:number; effect:string}> = {
   station:{name:'Broadcast station',credits:180,materials:80,hours:48,effect:'Extends new campaigns by 2 days. Halves local strike risk.'},

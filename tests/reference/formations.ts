@@ -1,9 +1,9 @@
 import {coastReach} from './sea';
-import { NODES,NODE_LIST,distKm } from '../data/map';
-import { UNITS } from '../data/units';
+import { NODES,NODE_LIST,distKm } from '../../src/data/map';
+import { UNITS } from '../../src/data/units';
 import { combatRadius,base,missile } from './air';
 import { commandsUnit } from './presidency';
-import type { GameState, Unit } from './types';
+import type { GameState, Unit } from '../../src/game/types';
 
 export const mobileUnit=(u:Unit)=>!u.carriedBy&&!missile(u)&&UNITS[u.type].domain!=='static';
 

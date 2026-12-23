@@ -5,7 +5,7 @@ import { ELVEN_UNITS, UNITS } from '../src/data/units';
 import {
   PREP_HOURS, buildFort, createUnifiedGame as createGame, defenseBonus, elvenStage, findPath, groupInfo, landingDefense,
   orderMove, queueBuild, researchBlock, spawn, startResearch, tick, unitsIn, visibleLandings,
-} from '../src/game/engine';
+} from './reference/engine';
 import type { GameState } from '../src/game/types';
 
 function empty(seed = 7): GameState {

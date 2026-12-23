@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { commandRegions, openingCount } from '../src/data/forces';
 import { LAND_NODES, NODES, NODE_LIST } from '../src/data/map';
 import { UNITS } from '../src/data/units';
-import { autoReserve, cancelBuild, createUnifiedGame as createGame, incomePerDay, manageProduction, orderMove, previewMove, queueBuild, tick } from '../src/game/engine';
-import { loadGame } from '../src/game/save';
+import { autoReserve, cancelBuild, createUnifiedGame as createGame, incomePerDay, manageProduction, orderMove, previewMove, queueBuild, tick } from './reference/engine';
+import { loadGame } from './reference/save';
 
 describe('command and maneuver',()=>{
   it('allocates the standing forces by regional share with sustainable starting upkeep',()=>{

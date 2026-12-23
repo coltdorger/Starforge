@@ -1,0 +1,12 @@
+.start{height:100dvh;overflow:auto;display:grid;align-items:center;padding:4vh 10vw;background:linear-gradient(90deg,#081321 10%,#0e2032ee 40%,#0e20326b),url(/earth/relief.webp) 72% 38%/cover}
+.start section{width:min(530px,80vw)}
+.start .eyebrow{letter-spacing:.22em;color:#ffdb88;font-weight:700}
+.start h1{font:800 clamp(46px,6vw,94px)/1.1 'Segoe UI',sans-serif;letter-spacing:.02em;margin:14px 0}
+.start p{font-size:19px;color:#d8e5ee;margin:0 0 28px}
+.start a{color:var(--human);text-decoration:none;font-weight:600}
+.start small{display:block;color:#c1d2e0;font-size:14px;font-weight:400;margin-top:6px}
+.routes a{display:flex;align-items:center;gap:20px;background:#122335eb;border:1px solid #506478;border-left:4px solid #81ceff;padding:13px 20px;margin:10px 0;color:white;font-size:19px}
+.routes div{flex:1}
+.routes span{font:16px Consolas;color:#81ceff}
+.routes a:hover,.routes a:focus-visible{background:#233d55;border-color:#ffdb88}
+.routes{margin-bottom:22px}

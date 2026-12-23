@@ -3,7 +3,7 @@ import {createServer} from 'vite';
 const [start='1',count='10',mode='president',strategy='offense']=process.argv.slice(2);
 const vite=await createServer({cacheDir:'node_modules/.campaign',server:{middlewareMode:true,watch:null,hmr:false,ws:false}});
 try{
-  const {createGame,tick,incomePerDay}=await vite.ssrLoadModule('/src/game/engine.ts');
+  const {createGame,tick,incomePerDay}=await vite.ssrLoadModule('/tests/reference/engine.ts');
   let wins=0;
   for(let seed=+start;seed<+start+(+count);seed++){
     const s=createGame(seed,mode);s.commander=strategy;

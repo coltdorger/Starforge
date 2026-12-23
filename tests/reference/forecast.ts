@@ -1,10 +1,10 @@
 import {combat,defenseBonus,digBonus} from './engine';
 import {inTransit} from './air';
-import {NODES} from '../data/map';
-import {TERRAIN,FORT_DEFENSE_PER_LEVEL,MEGA_DEFENSE,MAX_DEFENSE} from '../data/terrain';
+import {NODES} from '../../src/data/map';
+import {TERRAIN,FORT_DEFENSE_PER_LEVEL,MEGA_DEFENSE,MAX_DEFENSE} from '../../src/data/terrain';
 import {getMods} from './society';
 import {pledged,heldCity} from './resistance';
-import type {GameState,Unit} from './types';
+import type {GameState,Unit} from '../../src/game/types';
 
 export function protection(s:GameState,node:string,group:Unit[]){
   const n=NODES[node],terrain=TERRAIN[n.terrain];

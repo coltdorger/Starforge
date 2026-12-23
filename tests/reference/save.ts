@@ -1,7 +1,7 @@
-import { UNITS,retiredLift } from '../data/units';
-import { NODE_LIST } from '../data/map';
+import { UNITS,retiredLift } from '../../src/data/units';
+import { NODE_LIST } from '../../src/data/map';
 import { SAVE_VERSION } from './engine';
-import type { GameState } from './types';
+import type { GameState } from '../../src/game/types';
 
 const KEY = 'starforge.save.v1';
 

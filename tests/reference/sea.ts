@@ -1,7 +1,7 @@
-import water from '../data/water.json';
-import {NODES,distanceBetween} from '../data/map';
-import {UNITS} from '../data/units';
-import type {GameState,Unit,Point} from './types';
+import water from '../../src/data/water.json';
+import {NODES,distanceBetween} from '../../src/data/map';
+import {UNITS} from '../../src/data/units';
+import type {GameState,Unit,Point} from '../../src/game/types';
 
 const zones:Record<string,number[][][][]>=water;
 export const ENGAGE=420,SHORE=550;

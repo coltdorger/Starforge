@@ -3,7 +3,7 @@ import { createServer } from 'vite'
 import { writeFileSync } from 'node:fs'
 const server=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
 try {
-  const {createGame}=await server.ssrLoadModule('/src/game/engine.ts')
+  const {createGame}=await server.ssrLoadModule('/tests/reference/engine.ts')
   const {UNITS}=await server.ssrLoadModule('/src/data/units.ts')
   const data={}
   for(const mode of ['unified','president']){

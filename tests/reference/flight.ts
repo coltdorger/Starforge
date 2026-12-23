@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { distKm, NODES } from '../data/map';
-import { longitudeDelta, missile } from '../game/air';
-import type { GameState,Unit } from '../game/types';
+import { distKm, NODES } from '../../src/data/map';
+import { longitudeDelta, missile } from './air';
+import type { GameState,Unit } from '../../src/game/types';
 
 export type Pose = (hour:number, seconds:number)=>void;
 

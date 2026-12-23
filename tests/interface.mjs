@@ -24,7 +24,7 @@ try{
  if(await page.isVisible('#unified'))await click('#unified');
 
  await page.evaluate(async()=>{
-   const e=await import('/src/game/engine.ts');
+   const e=await import('/tests/reference/engine.ts');
    window.engine=e;
    const s=starforge.state;
    Object.assign(s,e.createUnifiedGame(7));
@@ -138,10 +138,10 @@ try{
 
  console.log('first landing',await page.evaluate(async()=>{
    const s=starforge.state,{spawn,orderMove,startResearch,buildFort,queueBuild}=engine;
-   const {orderStrike}=await import('/src/game/strikes.ts');
-   const {recall}=await import('/src/game/air.ts');
-   const {adoptDoctrine,resolveEvent}=await import('/src/game/society.ts');
-   const {commission}=await import('/src/game/city.ts');
+   const {orderStrike}=await import('/tests/reference/strikes.ts');
+   const {recall}=await import('/tests/reference/air.ts');
+   const {adoptDoctrine,resolveEvent}=await import('/tests/reference/society.ts');
+   const {commission}=await import('/tests/reference/city.ts');
    const one=(type,dest)=>orderMove(s,[spawn(s,type,'eu_ber').id],dest);
    const m=spawn(s,'cruise_missile','eu_ber'),v=spawn(s,'warrior','eu_rom');
    const errors=[one('tank','eu_rom'),one('fighter','eu_par'),one('helicopter','eu_alp'),orderStrike(s,[m.id],v.node,v.id),

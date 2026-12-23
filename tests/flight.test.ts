@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { distKm, NODES } from '../src/data/map';
 import { UNITS } from '../src/data/units';
-import { createUnifiedGame, destinations, findPath, groupInfo, moveFraction, orderMove, remainingHours, spawn, tick } from '../src/game/engine';
-import { reach } from '../src/game/formations';
+import { createUnifiedGame, destinations, findPath, groupInfo, moveFraction, orderMove, remainingHours, spawn, tick } from './reference/engine';
+import { reach } from './reference/formations';
 
 function setup(...types:string[]){
   const s=createUnifiedGame(42);

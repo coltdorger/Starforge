@@ -7,7 +7,7 @@ import { civilianLoss, removeDestroyed } from './casualties';
 import {report as publishReport} from './ministry';
 import {commandTurn} from './commander';
 import {point,ENGAGE,surfaceLeg,contact,coastReach,stations,blockaded} from './sea';
-import {distanceBetween} from '../data/map';
+import {distanceBetween} from '../../src/data/map';
 import {stacks} from './formations';
 import {captureHours,heldCity,manpower,mobilized,pledgeName,pledged,strain} from './resistance';
 import {adjust} from './ledger';
@@ -17,18 +17,18 @@ import { advanceAir, airBlock, base, checkBases, inTransit, launch, missile, syn
 import { falloutTick, resolveStrikes, present } from './strikes';
 import { contactTick } from './contact';
 import { blocs, commandsUnit, entitled, governs, influencePerDay, inaugurate } from './presidency';
-import { opening, commandRegions } from '../data/forces';
-import { LAND_NODES, MEGA_CITIES, NODES, NODE_LIST, distKm, type MapNode } from '../data/map';
-import { FORT_DEFENSE_PER_LEVEL, MAX_DEFENSE, MEGA_DEFENSE, TERRAIN } from '../data/terrain';
-import { TECHS, TECH_LIST } from '../data/tech';
-import { UNITS, retiredLift } from '../data/units';
+import { opening, commandRegions } from '../../src/data/forces';
+import { LAND_NODES, MEGA_CITIES, NODES, NODE_LIST, distKm, type MapNode } from '../../src/data/map';
+import { FORT_DEFENSE_PER_LEVEL, MAX_DEFENSE, MEGA_DEFENSE, TERRAIN } from '../../src/data/terrain';
+import { TECHS, TECH_LIST } from '../../src/data/tech';
+import { UNITS, retiredLift } from '../../src/data/units';
 import { facilities, factoryRate } from './city';
 import { addLog, pick, rand } from './core';
 import {
   START_MORALE, START_UNITY, getMods, moraleCombat, moraleEconomy, newWeek, onCapture, onEnd, onGameStart,
   onInvasion, onLandingRepelled, onLosses, onSpireDestroyed, onTech, societyTick, unityCombat, unityEconomy,
 } from './society';
-import type { Faction, GameState, Resources, Unit, UnitClass } from './types';
+import type { Faction, GameState, Resources, Unit, UnitClass } from '../../src/game/types';
 
 export { addLog } from './core';
 

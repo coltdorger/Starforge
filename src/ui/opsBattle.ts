@@ -1,5 +1,6 @@
 import {commander,finish,modifiers,roster,width} from '../ops/battle'
 import {controls,type Forces,type Division} from '../ops/divisions'
+import {campaignHour} from '../ops/campaign'
 import {contact,forecast} from '../ops/war'
 import {adjacent,enemy,type Battle,type Posture,type Wing} from '../ops/warState'
 import type {Province,ProvinceMap} from '../ops/map'
@@ -53,6 +54,7 @@ export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void
     const capital=map.provinces.find(p=>p.name===(f.mode==='unified'?'Geneva':'Washington D.C.'))!
     const b=contact(f,map,capital.id,f.mode==='unified'?'eu_par_04':'na_ny_01')
     if(!b){tell('No open crossing next to a garrison');return}
+    if(f.campaign){f.campaign.stage='Invasion';f.campaign.brief='First contact · stop the landing';f.war!.fuel=f.industry!.fuel}
     select(b.defense.line.filter(i=>controls(f,f.divisions[i])))
     show(b.id)
     change()
@@ -119,7 +121,7 @@ export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void
     if(b.outcome)return
     $('forecast').onclick=()=>{
       pause()
-      const r=forecast(f,map,b.id)!
+      const r=forecast(f,map,b.id,72,campaignHour)!
       prediction=`${r.outcome? r.outcome+' wins in '+r.elapsed+' h':'Still fighting after 72 h'} · ${r.losses.toLocaleString()} projected Earth losses worldwide`
       update()
     }
@@ -151,7 +153,7 @@ export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void
     const base=w.spires.includes(p.id)?'Spire':w.landings[p.id]!=null?'Landing ground':p.id===w.capital?'Capital depot':''
     return `<p>${side(f.hostile.includes(p.id))}　${base} ${w.capture[p.id]?'· Capture '+w.capture[p.id]+' h':''}
       <br>Supply ${Math.round(w.supply[p.id]??0)} · Demand ${Math.round(w.demand[p.id]??0)}
-      ${p.depot?'<br>Stock '+Math.round(w.stock[p.id]??0)+' · Rail link '+(w.rail[p.id]??0):''}
+      ${p.depot||f.industry?.assets[p.id]?.Depot?'<br>Stock '+Math.round(w.stock[p.id]??0)+' · Rail link '+(w.rail[p.id]??0):''}
       ${pocket?'<br>Pocket · '+(left/24).toFixed(1)+' days left':''}</p>`
   }
   function draw(g:CanvasRenderingContext2D,position:(x:number,y:number)=>number[]){

@@ -1,13 +1,13 @@
-import {distKm,MEGA_CITIES,NODES,LAND_NODES} from '../data/map';
-import {TECH_LIST,TECHS} from '../data/tech';
-import {UNITS} from '../data/units';
+import {distKm,MEGA_CITIES,NODES,LAND_NODES} from '../../src/data/map';
+import {TECH_LIST,TECHS} from '../../src/data/tech';
+import {UNITS} from '../../src/data/units';
 import {commandsUnit,blocs,negotiate,entitled} from './presidency';
 import {issueRelease} from './contact';
 import {adoptDoctrine,resolveEvent} from './society';
 import {orderMove,researchBlock,startResearch,visibleLandings} from './engine';
 import {launcher,airBlock,inTransit} from './air';
 import {orderStrike} from './strikes';
-import type {GameState,Unit} from './types';
+import type {GameState,Unit} from '../../src/game/types';
 
 const techOrder=['research_network','industrial_surge','grid_hardening','early_warning','orbital_tracking',
   'fortifications_1','fortifications_2','mil_artillery','mil_rocket_artillery','mil_fighter','airlift','mil_naval','sealift','mil_tank'];

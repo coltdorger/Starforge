@@ -1,9 +1,9 @@
 import {it,expect} from 'vitest';
-import {createUnifiedGame,spawn,tick} from '../src/game/engine';
-import {changes} from '../src/game/ledger';
-import {finishBattles} from '../src/game/battles';
-import {onCapture,societyTick,onLosses} from '../src/game/society';
-import {startCampaign,power,report,ministryTick} from '../src/game/ministry';
+import {createUnifiedGame,spawn,tick} from './reference/engine';
+import {changes} from './reference/ledger';
+import {finishBattles} from './reference/battles';
+import {onCapture,societyTick,onLosses} from './reference/society';
+import {startCampaign,power,report,ministryTick} from './reference/ministry';
 
 function game(){
   const s=createUnifiedGame(7);

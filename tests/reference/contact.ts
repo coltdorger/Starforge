@@ -1,6 +1,6 @@
 import {adjust} from './ledger';
 import { addLog } from './core';
-import type { GameState } from './types';
+import type { GameState } from '../../src/game/types';
 import { publish } from './society';
 
 export const releases={

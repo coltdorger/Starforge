@@ -1,9 +1,9 @@
-import {campaigns,funding} from '../data/campaigns';
+import {campaigns,funding} from '../../src/data/campaigns';
 import {addLog,rand} from './core';
 import {adjust} from './ledger';
 import {commandOf,US,governs} from './presidency';
 import {publish} from './society';
-import type {GameState,Story} from './types';
+import type {GameState,Story} from '../../src/game/types';
 
 export const ceiling=(s:GameState)=>s.doctrines.total_mobilization?80:100;
 export const leakRisk=(s:GameState)=>s.doctrines.total_mobilization?.08:s.doctrines.free_press_charter?.32:.2;

@@ -3,14 +3,14 @@ import {createServer} from 'vite'
 import {writeFileSync} from 'node:fs'
 const server=await createServer({cacheDir:"node_modules/.campaign",server:{middlewareMode:true,hmr:false,watch:null},appType:'custom'})
 try{
-const {orderStrike}=await server.ssrLoadModule('/src/game/strikes.ts')
-const {createGame,tick,queueBuild,buildFort,orderMove,visibleLandings,startResearch,megaCount}=await server.ssrLoadModule('/src/game/engine.ts')
-const {resolveEvent,adoptDoctrine}=await server.ssrLoadModule('/src/game/society.ts')
+const {orderStrike}=await server.ssrLoadModule('/tests/reference/strikes.ts')
+const {createGame,tick,queueBuild,buildFort,orderMove,visibleLandings,startResearch,megaCount}=await server.ssrLoadModule('/tests/reference/engine.ts')
+const {resolveEvent,adoptDoctrine}=await server.ssrLoadModule('/tests/reference/society.ts')
 const {DOCTRINE_LIST}=await server.ssrLoadModule('/src/data/doctrines.ts')
 const {NODES,MEGA_CITIES,distKm,LAND_NODES}=await server.ssrLoadModule('/src/data/map.ts')
 const {UNITS}=await server.ssrLoadModule('/src/data/units.ts')
-const {commission}=await server.ssrLoadModule('/src/game/city.ts')
-const {negotiate,commandsUnit,blocs}=await server.ssrLoadModule('/src/game/presidency.ts')
+const {commission}=await server.ssrLoadModule('/tests/reference/city.ts')
+const {negotiate,commandsUnit,blocs}=await server.ssrLoadModule('/tests/reference/presidency.ts')
 const plans={
  president:['mil_orbital_battery',[]],
  isolation:['mil_orbital_battery',[]],

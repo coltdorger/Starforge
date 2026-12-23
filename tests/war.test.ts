@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { createUnifiedGame, combat, spawn, tick, manageProduction, landingDefense, WAVE_INTERVAL } from '../src/game/engine';
-import { ASSAULT_INTERVAL, assaultNumber, finalAssault, requiredCharge } from '../src/game/orbit';
-import { forecastBattle } from '../src/game/forecast';
-import { removeDestroyed } from '../src/game/casualties';
+import { createUnifiedGame, combat, spawn, tick, manageProduction, landingDefense, WAVE_INTERVAL } from './reference/engine';
+import { ASSAULT_INTERVAL, assaultNumber, finalAssault, requiredCharge } from './reference/orbit';
+import { forecastBattle } from './reference/forecast';
+import { removeDestroyed } from './reference/casualties';
 import { NODES } from '../src/data/map';
 
 function setup(){

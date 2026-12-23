@@ -1,10 +1,10 @@
 import { removeDestroyed } from './casualties';
-import { distanceBetween, distKm, NODES, NODE_LIST } from '../data/map';
-import { UNITS } from '../data/units';
+import { distanceBetween, distKm, NODES, NODE_LIST } from '../../src/data/map';
+import { UNITS } from '../../src/data/units';
 import { addLog } from './core';
 import { commandsUnit } from './presidency';
 import { onLosses, publish } from './society';
-import type { AirOrder, Faction, GameState, Point, Target, Unit } from './types';
+import type { AirOrder, Faction, GameState, Point, Target, Unit } from '../../src/game/types';
 
 export const RESERVE=200, HOLD=100, SERVICE=6;
 export const combatRadius=(fuel:number)=>Math.max(0,(fuel-RESERVE)/2);

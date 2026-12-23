@@ -1,5 +1,5 @@
-import { NODES } from '../data/map';
-import type { GameState } from './types';
+import { NODES } from '../../src/data/map';
+import type { GameState } from '../../src/game/types';
 
 // Scenario estimates per destroyed formation. Manpower is a recruitment cost,
 // not a headcount. Expended weapons never represent a lost crew.

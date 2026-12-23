@@ -1,12 +1,12 @@
 import {findPath,orderMove,remainingHours,groupInfo} from './engine';
 import {stackKey,efficiency} from './formations';
 import {commandsUnit} from './presidency';
-import {UNITS} from '../data/units';
+import {UNITS} from '../../src/data/units';
 import {inside,sail,point} from './sea';
 import {missile,combatRadius} from './air';
-import type {Point} from './types';
-import {distanceBetween,NODES} from '../data/map';
-import type {GameState,Unit,March} from './types';
+import type {Point} from '../../src/game/types';
+import {distanceBetween,NODES} from '../../src/data/map';
+import type {GameState,Unit,March} from '../../src/game/types';
 
 export function detach(s:GameState,group:Unit[],type?:string,count=Infinity){
   const chosen=group.filter(u=>commandsUnit(s,u)&&(!type||u.type===type)).slice(0,count);

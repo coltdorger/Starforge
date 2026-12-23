@@ -1,6 +1,6 @@
 import type {ProvinceMap} from '../ops/map'
-import {controls,type Forces,type Division} from '../ops/divisions'
-import {templates,officers} from '../data/ops/formations'
+import {pattern,controls,type Forces,type Division} from '../ops/divisions'
+import {officers} from '../data/ops/formations'
 
 export type Hit={x:number,y:number,w:number,h:number,ids:number[]}
 type Locate=(x:number,y:number)=>number[]
@@ -8,7 +8,7 @@ export function average(ds:Division[],k:'strength'|'cohesion'|'xp'|'supply'){
   return Math.round(ds.reduce((n,d)=>n+d[k],0)/Math.max(1,ds.length))
 }
 const symbol={Line:'╳',Mobile:'»',Assault:'⬡',Special:'✦',Garrison:'⬟'}
-export const glyph=(d:Division)=>symbol[templates[d.template].role]
+export const glyph=(d:Division)=>symbol[pattern(d).role]
 export function paintForces(ctx:CanvasRenderingContext2D,f:Forces,map:ProvinceMap,locate:Locate,
   zoom:number,selected:Set<number>,faces:Hit[]){
   const {width,height}=ctx.canvas

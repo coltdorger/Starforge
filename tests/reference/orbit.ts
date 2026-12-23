@@ -1,7 +1,7 @@
-import { LAND_NODES } from '../data/map';
+import { LAND_NODES } from '../../src/data/map';
 import { addLog } from './core';
 import { publish } from './society';
-import type { GameState } from './types';
+import type { GameState } from '../../src/game/types';
 
 export const ASSAULT_INTERVAL=21*24;
 export const ASSAULTS=10;

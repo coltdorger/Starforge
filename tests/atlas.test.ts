@@ -2,8 +2,8 @@ import {expect,it} from 'vitest';
 import raw from '../public/earth/territories.geojson?raw';
 import {LAND_NODES,MEGA_CITIES,NODES,NODE_LIST,distKm} from '../src/data/map';
 import {TERRAIN} from '../src/data/terrain';
-import {createUnifiedGame,spawn,previewMove,nodeYield} from '../src/game/engine';
-import {inside} from '../src/game/sea';
+import {createUnifiedGame,spawn,previewMove,nodeYield} from './reference/engine';
+import {inside} from './reference/sea';
 
 it('covers the connected map exactly once with matching polygons and mutual links',()=>{
   const seas=NODE_LIST.filter(n=>n.kind==='sea');

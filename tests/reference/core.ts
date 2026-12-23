@@ -1,6 +1,6 @@
 // Small helpers shared by the rules modules.
 
-import type { GameState, LogEntry } from './types';
+import type { GameState, LogEntry } from '../../src/game/types';
 
 /** Deterministic random number in [0, 1), driven by the seed stored in the game state. */
 export function rand(s: GameState): number {

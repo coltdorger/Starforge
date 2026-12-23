@@ -8,7 +8,7 @@ try{
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
   const click=selector=>p.locator(selector).click()
-  const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('starforge.ops.3.unified')))
+  const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('starforge.ops.5.unified')))
   const paris='[data-division="8"]'
   const locate=async()=>{
     await click('[data-army="0"]')

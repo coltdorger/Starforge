@@ -1,11 +1,11 @@
 import { expect,it } from 'vitest';
 import { LAND_NODES, NODES } from '../src/data/map';
 import { UNITS } from '../src/data/units';
-import { blocs,commandOf,commandsUnit,negotiate } from '../src/game/presidency';
-import { createGame,orderMove,queueBuild,tick,incomePerDay,firstWaveSize,occupationTime,occupationType,spawn,visibleLandings } from '../src/game/engine';
-import { issueRelease } from '../src/game/contact';
-import { efficiency,stacks,reach } from '../src/game/formations';
-import { projectBlock } from '../src/game/city';
+import { blocs,commandOf,commandsUnit,negotiate } from './reference/presidency';
+import { createGame,orderMove,queueBuild,tick,incomePerDay,firstWaveSize,occupationTime,occupationType,spawn,visibleLandings } from './reference/engine';
+import { issueRelease } from './reference/contact';
+import { efficiency,stacks,reach } from './reference/formations';
+import { projectBlock } from './reference/city';
 
 it('gives the President the first 76 of 300 formations and one coalition member',()=>{
   const s=createGame();

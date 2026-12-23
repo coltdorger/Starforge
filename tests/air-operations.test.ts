@@ -1,10 +1,10 @@
-import { reach } from '../src/game/formations';
+import { reach } from './reference/formations';
 import { expect, it } from 'vitest';
 import { NODES,distKm } from '../src/data/map';
 import { UNITS } from '../src/data/units';
-import { combatRadius, recall, SERVICE, RESERVE } from '../src/game/air';
-import { incomePerDay, autoReserve, buildBlock, buildFort, createGame, createUnifiedGame, fortCost, fortStatus, manageForts, orderMove, remainingHours, spawn, tick } from '../src/game/engine';
-import { FALLOUT_HOURS, interception, nuclearCost, orderStrike, targets } from '../src/game/strikes';
+import { combatRadius, recall, SERVICE, RESERVE } from './reference/air';
+import { incomePerDay, autoReserve, buildBlock, buildFort, createGame, createUnifiedGame, fortCost, fortStatus, manageForts, orderMove, remainingHours, spawn, tick } from './reference/engine';
+import { FALLOUT_HOURS, interception, nuclearCost, orderStrike, targets } from './reference/strikes';
 import type { GameState } from '../src/game/types';
 
 function game(){

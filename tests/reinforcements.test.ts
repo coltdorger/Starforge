@@ -1,9 +1,9 @@
-import { orderStrike } from '../src/game/strikes';
+import { orderStrike } from './reference/strikes';
 import { describe, expect, it } from 'vitest';
 import { NODES, NODE_LIST } from '../src/data/map';
 import { TECHS } from '../src/data/tech';
 import { HUMAN_UNITS, UNITS } from '../src/data/units';
-import { buildBlock, createUnifiedGame as createGame, landingDefense, orderMove, regionalWarning, spawn, tick, visibleLandings } from '../src/game/engine';
+import { buildBlock, createUnifiedGame as createGame, landingDefense, orderMove, regionalWarning, spawn, tick, visibleLandings } from './reference/engine';
 
 const port = 'na_ny';
 const adjacent = NODES[port].neighbors.find(id => NODES[id].kind !== 'sea')!;

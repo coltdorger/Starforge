@@ -1,5 +1,5 @@
 import {floor} from './resistance';
-import type {GameState} from './types';
+import type {GameState} from '../../src/game/types';
 import {clamp} from './core';
 
 export type Meter='morale'|'unity';

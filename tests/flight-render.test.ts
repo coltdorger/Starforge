@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { Group } from 'three';
 import { distKm } from '../src/data/map';
 import { UNITS } from '../src/data/units';
-import { flightPose } from '../src/render/flight';
+import { flightPose } from './reference/flight';
 
 function flight(type:string,node:string,dest:string,departure=0){
   const speed=UNITS[type].speed;

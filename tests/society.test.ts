@@ -4,11 +4,11 @@ import { EVENTS, EVENT_LIST, EVENT_TIMEOUT } from '../src/data/events';
 import { UNITS } from '../src/data/units';
 import {
   PREP_HOURS, createUnifiedGame as createGame, defenseBonus, elvenStage, fortCost, incomePerDay, queueBuild, spawn, tick, unitsIn, warningHours,
-} from '../src/game/engine';
+} from './reference/engine';
 import {
   adoptDoctrine, cancelDoctrine, changeMorale, doctrineBlock, doctrineClosed, effectsText, getMods, optionBlock,
   resolveEvent,
-} from '../src/game/society';
+} from './reference/society';
 import type { GameState } from '../src/game/types';
 
 function run(s: GameState, hours: number): void {

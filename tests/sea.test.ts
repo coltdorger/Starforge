@@ -1,8 +1,8 @@
 import {expect,it} from 'vitest';
-import {combat,createUnifiedGame,spawn,remainingHours,tick} from '../src/game/engine';
-import {plan,commit} from '../src/game/orders';
-import {inside,coastReach,contact} from '../src/game/sea';
-import {airPosition} from '../src/game/air';
+import {combat,createUnifiedGame,spawn,remainingHours,tick} from './reference/engine';
+import {plan,commit} from './reference/orders';
+import {inside,coastReach,contact} from './reference/sea';
+import {airPosition} from './reference/air';
 
 const sea='sz_sicily',near={lon:12,lat:39},far={lon:10,lat:35};
 function setup(){

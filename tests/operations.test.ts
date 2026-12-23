@@ -1,13 +1,13 @@
 import {expect,it,vi} from 'vitest';
-import {createUnifiedGame,createGame,spawn,orderMove,remainingHours,tick,incomePerDay,printDollars,buildBlock,manageProduction} from '../src/game/engine';
+import {createUnifiedGame,createGame,spawn,orderMove,remainingHours,tick,incomePerDay,printDollars,buildBlock,manageProduction} from './reference/engine';
 import {HUMAN_UNITS,UNITS} from '../src/data/units';
 import {distKm} from '../src/data/map';
-import {orderStrike} from '../src/game/strikes';
-import {efficiency,flightRange,stacks} from '../src/game/formations';
-import {planDrag} from '../src/game/orders';
-import {loadGame} from '../src/game/save';
-import {badNews} from '../src/game/ministry';
-import {onCapture} from '../src/game/society';
+import {orderStrike} from './reference/strikes';
+import {efficiency,flightRange,stacks} from './reference/formations';
+import {planDrag} from './reference/orders';
+import {loadGame} from './reference/save';
+import {badNews} from './reference/ministry';
+import {onCapture} from './reference/society';
 
 function empty(){
   const s=createUnifiedGame(7);

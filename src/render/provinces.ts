@@ -100,6 +100,11 @@ export async function start(){
       ${features.length?'<p class="facilities">'+features.map(s=>'<span>'+s+'</span>').join('')+'</p>':''}
       ${rivers.length?'<p>Rivers　'+rivers.join(', ')+'</p>':''}`
     if(ops)info.insertAdjacentHTML('beforeend',ops.combat.inspect(p))
+    if(pinned&&ops?.canBuild(p.id)){
+      const build=document.createElement('button')
+      build.textContent='Build here';build.onclick=()=>ops?.desk?.buildAt(p.id)
+      info.append(build)
+    }
     info.querySelector('h2')!.textContent=p.name
     info.querySelector('div')!.textContent=map.regions[p.state].name
   }
@@ -311,6 +316,7 @@ export async function start(){
   }
   canvas.onpointerleave=()=>{pointer=undefined;refresh()}
   window.onkeydown=e=>{
+    if(ops?.desk?.active())return
     if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.ctrlKey||e.metaKey)return
     ops?.key(e)
     if(e.key.startsWith('Arrow')){e.preventDefault();keys.add(e.key);refresh()}

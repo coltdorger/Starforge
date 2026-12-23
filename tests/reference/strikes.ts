@@ -1,12 +1,12 @@
 import { civilianLoss, removeDestroyed } from './casualties';
 import {casualtyAward,rewardVictory} from './battles';
-import { NODES } from '../data/map';
-import { UNITS } from '../data/units';
+import { NODES } from '../../src/data/map';
+import { UNITS } from '../../src/data/units';
 import { airBlock, inTransit, launch, missile, launcher, reloadHours } from './air';
 import { addLog, rand } from './core';
 import { commandOf, commandsUnit, US } from './presidency';
 import { changeMorale, changeUnity, onLosses, publish } from './society';
-import type { GameState, Target, Unit } from './types';
+import type { GameState, Target, Unit } from '../../src/game/types';
 
 export const CRUISE_DAMAGE=180;
 export const FALLOUT_HOURS=72, FORT_HP=100, ESCALATION_DAYS=10;

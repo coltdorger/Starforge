@@ -1,6 +1,6 @@
-import {DOCTRINE_LIST} from '../data/doctrines';
-import {MEGA_CITIES,NODES} from '../data/map';
-import type {GameState} from './types';
+import {DOCTRINE_LIST} from '../../src/data/doctrines';
+import {MEGA_CITIES,NODES} from '../../src/data/map';
+import type {GameState} from '../../src/game/types';
 import {addLog} from './core';
 import {US} from './presidency';
 

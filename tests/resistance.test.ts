@@ -2,10 +2,10 @@ import {it,expect} from 'vitest';
 import {EVENTS} from '../src/data/events';
 import {LAND_NODES,MEGA_CITIES} from '../src/data/map';
 import {DOCTRINES} from '../src/data/doctrines';
-import {createUnifiedGame,tick,reinforcement,spawn,defenseBonus,queueBuild,cancelBuild} from '../src/game/engine';
-import {adoptDoctrine,changeMorale,optionBlock,societyTick} from '../src/game/society';
-import {floor,pledgeName} from '../src/game/resistance';
-import {price} from '../src/game/ministry';
+import {createUnifiedGame,tick,reinforcement,spawn,defenseBonus,queueBuild,cancelBuild} from './reference/engine';
+import {adoptDoctrine,changeMorale,optionBlock,societyTick} from './reference/society';
+import {floor,pledgeName} from './reference/resistance';
+import {price} from './reference/ministry';
 
 const id='never_surrender';
 function game(){

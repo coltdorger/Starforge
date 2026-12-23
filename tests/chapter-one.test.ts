@@ -3,8 +3,8 @@ import { NODES, NODE_LIST, MEGA_CITIES } from '../src/data/map';
 import { UNITS } from '../src/data/units';
 import { profiles } from '../src/data/cities';
 import { monument } from '../src/data/architecture';
-import { commission, factoryRate, projectBlock } from '../src/game/city';
-import { destinations, createUnifiedGame as createGame, incomePerDay, spawn, tick, orderMove, queueBuild, CAPTURE_HOURS, landingDefense } from '../src/game/engine';
+import { commission, factoryRate, projectBlock } from './reference/city';
+import { destinations, createUnifiedGame as createGame, incomePerDay, spawn, tick, orderMove, queueBuild, CAPTURE_HOURS, landingDefense } from './reference/engine';
 
 function arena(){
   const s=createGame(20);

@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "browser": "node tests/interface.mjs"
+    "browser": "node design/maps/world/industry.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

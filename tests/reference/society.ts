@@ -6,11 +6,11 @@ import {declare,mobilized,pledgeName,pledged,requirements} from './resistance';
 import {adjust,changes} from './ledger';
 import {badNews,leak,ministryTick,power} from './ministry';
 
-import { DOCTRINES, emptyMods, type Mods } from '../data/doctrines';
-import { EVENTS, EVENT_LIST, EVENT_TIMEOUT, INDECISION_UNITY, type EventDef, type EventOption } from '../data/events';
-import { LAND_NODES, MEGA_CITIES, NODES } from '../data/map';
+import { DOCTRINES, emptyMods, type Mods } from '../../src/data/doctrines';
+import { EVENTS, EVENT_LIST, EVENT_TIMEOUT, INDECISION_UNITY, type EventDef, type EventOption } from '../../src/data/events';
+import { LAND_NODES, MEGA_CITIES, NODES } from '../../src/data/map';
 import { addLog, clamp, listNames, rand } from './core';
-import type { GameState, NewsStory, WeekStats } from './types';
+import type { GameState, NewsStory, WeekStats } from '../../src/game/types';
 
 export const START_MORALE = 60;
 export const START_UNITY = 50;

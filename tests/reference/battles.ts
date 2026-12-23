@@ -1,9 +1,9 @@
-import {NODES} from '../data/map';
+import {NODES} from '../../src/data/map';
 import {addLog} from './core';
 import {changes} from './ledger';
 import {changeMorale,publish} from './society';
 import {badNews,power} from './ministry';
-import type {GameState,Unit} from './types';
+import type {GameState,Unit} from '../../src/game/types';
 
 export function casualtyAward(size:number){
   return size<2?0:Math.min(5,size*.55);
