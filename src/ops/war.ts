@@ -1,6 +1,6 @@
 import {staffHour} from './staff'
 import {balance as cfg,hosts} from '../data/ops/combat'
-import {advance,sheets,type Forces,type Division} from './divisions'
+import {profile,advance,type Forces,type Division} from './divisions'
 import {distance,hours,type ProvinceMap} from './map'
 import {active,adjacent,enemy,initWar,report,shortage} from './warState'
 import {engage,fight,pursuit,retreat,reinforce} from './battle'
@@ -62,7 +62,7 @@ function think(f:Forces,map:ProvinceMap){
     }
     if(!best)continue
     const edge=choices.find(e=>e.id===best)!.b
-    const time=hours(start,map.byId[best],{...edge,crossing:w.bridges[edge.id]??edge.crossing},{speed:10,engineers:sheets[d.template].engineers})
+    const time=hours(start,map.byId[best],{...edge,crossing:w.bridges[edge.id]??edge.crossing},{speed:10,engineers:profile(d).engineers})
     d.move={path:[best],started:f.hour,due:[f.hour+Math.max(1,Math.ceil(time))],strategic:false}
   }
 }
@@ -90,7 +90,7 @@ function capture(f:Forces,map:ProvinceMap){
     const total=region.provinces.reduce((n,i)=>n+map.byId[i].objective,0)
     const taken=region.provinces.reduce((n,i)=>n+(f.hostile.includes(i)?map.byId[i].objective:0),0)
     w.occupied=w.occupied.filter(s=>s!==p.state)
-    if(taken*2>total)w.occupied.push(p.state)
+    if(total?taken*2>total:region.provinces.filter(i=>f.hostile.includes(i)).length*2>region.provinces.length)w.occupied.push(p.state)
     report(f,p.name+(alien?' lost':' liberated'))
   }
 }
@@ -150,7 +150,7 @@ export function warHour(f:Forces,map:ProvinceMap){
       if(enemy(d)!==f.hostile.includes(d.province))d.move.due=d.move.due.map(n=>n+1)
       else travel(f,map,d)
     }else{
-      const sheet=sheets[d.template]
+      const sheet=profile(d)
       d.cohesion=Math.min(100,d.cohesion+sheet.recovery*shortage(d.supply).recovery*(map.byId[d.province].objective>=10?1.25:1))
       d.entrench=Math.min(sheet.entrenchCap+(w.works[d.province]??0)*2,d.entrench+sheet.entrenchRate)
     }
@@ -161,11 +161,11 @@ export function warHour(f:Forces,map:ProvinceMap){
 }
 
 // Replay exactly the same simulation, including the saved random stream and other engagements.
-export function forecast(f:Forces,map:ProvinceMap,id:number,limit=72){
+export function forecast(f:Forces,map:ProvinceMap,id:number,limit=72,step=warHour){
   const copy=structuredClone(f)
   const b=copy.war?.battles.find(x=>x.id===id)
   if(!b)return
   let elapsed=0
-  while(!b.outcome&&elapsed<limit){warHour(copy,map);elapsed++}
+  while(!b.outcome&&elapsed<limit){step(copy,map);elapsed++}
   return {elapsed,outcome:b.outcome,losses:copy.war!.losses-f.war!.losses}
 }

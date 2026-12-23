@@ -28,6 +28,7 @@ export const sheets=Object.fromEntries(Object.entries(templates).map(([id,t])=>[
 export type March={staff?:boolean,withdrawal?:boolean,path:string[],due:number[],strategic:boolean,started:number}
 export type Division={
   id:number,name:string,owner:string,army:number,template:Design,province:string,
+  blockedRoute?:{from:string,to:string,retry:number},diluted?:boolean,fit?:{definition:Template,sheet:ReturnType<typeof stats>},design?:string,upgrade?:number,
   strength:number,cohesion:number,xp:number,entrench:number,supply:number,
   pin:boolean,move?:March,host?:number,landed?:number,battle?:number,isolated?:number,
   retreat?:{to:string,due:number,pursued:boolean},reason?:string,preparation?:number
@@ -36,8 +37,11 @@ export type Army={id:number,name:string,owner:string,commander:number,group:numb
 export type Group={name:string,marshal:string,theater:string,armies:number[]}
 export type Forces={
   mode:'president'|'unified',hour:number,armies:Army[],groups:Group[],divisions:Division[],
+  industry?:import('./industry').Industry,campaign?:import('./campaign').Campaign,
   hostile:string[],war?:War,plans?:import('./plans').Planning
 }
+export const profile=(d:Division)=>d.fit?.sheet??sheets[d.template]
+export const pattern=(d:Division)=>d.fit?.definition??templates[d.template]
 export const controls=(f:Forces,d:Division|Army)=>d.owner!=='Elven'&&(f.mode==='unified'||d.owner==='United States')
 export function commandFactor(a:Army){
   return Math.min(1,24/Math.max(1,a.divisions.length))
@@ -100,7 +104,7 @@ export function order(f:Forces,map:ProvinceMap,ids:number[],target:string,strate
     const d=f.divisions[i]
     if(!d||!controls(f,d))return 'These divisions answer to an allied command'
     if(!d.strength||d.battle||d.retreat||!d.cohesion)return 'In combat, withdrawing or broken. Use the battle panel.'
-    const sheet=sheets[d.template]
+    const sheet=profile(d)
     const speed=(f.war&&!f.war.fuel&&sheet.fuel?Math.min(5,sheet.speed):sheet.speed)*shortage(d.supply).speed
     const engineers=sheet.engineers,armor=d.template==='armor'
     const key=[d.province,speed,engineers,armor].join('/')
@@ -140,7 +144,7 @@ export function advance(f:Forces){
   for(const d of f.divisions){
     const march=d.move
     if(!march){
-      const sheet=sheets[d.template]
+      const sheet=profile(d)
       d.cohesion=Math.min(100,d.cohesion+sheet.recovery)
       d.entrench=Math.min(sheet.entrenchCap+2*(f.plans?.works[d.province]??0),d.entrench+sheet.entrenchRate)
       continue

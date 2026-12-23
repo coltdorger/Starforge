@@ -17,7 +17,7 @@ export type Border = {
   rivers:string[],sea?:string,canal?:string
 }
 export type ProvinceMap = {
-  regions:Record<string,Region>, provinces:Province[], byId:Record<string,Province>, borders:Border[],
+  landmass?:Record<string,string>,regions:Record<string,Region>, provinces:Province[], byId:Record<string,Province>, borders:Border[],
   air:string[][], passages:{name:string,banks:[string,string],sea:string}[]
 }
 export type ProvinceFile = {
@@ -60,7 +60,21 @@ export function loadMap(file:ProvinceFile):ProvinceMap {
   const passages=file.passages.map(([name,a,b,s])=>({
     name,banks:[provinces[a].id,provinces[b].id] as [string,string],sea:provinces[s].id
   }))
-  return {regions,provinces,byId,borders,air:file.air,passages}
+  // Connected components for staff marches without naval transport. The path
+  // finder still handles destroyed crossings and hostile control at order time.
+  const landmass:Record<string,string>={}
+  for(const p of provinces){
+    if(p.terrain==='sea'||landmass[p.id])continue
+    const queue=new Set([p.id])
+    for(const id of queue){
+      landmass[id]=p.id
+      for(const n of byId[id].neighbors){
+        const b=borders[n]
+        if(b.type!=='coast'&&(b.type!=='strait'||b.crossing==='bridge'))queue.add(b.a===id?b.b:b.a)
+      }
+    }
+  }
+  return {landmass,regions,provinces,byId,borders,air:file.air,passages}
 }
 
 export function distance([x,y]:Point,[u,v]:Point){

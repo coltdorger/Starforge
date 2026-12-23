@@ -1,13 +1,13 @@
 import {balance as cfg,hosts} from '../data/ops/combat'
-import {templates,officers} from '../data/ops/formations'
-import {commandFactor,sheets,type Forces,type Division} from './divisions'
+import {officers} from '../data/ops/formations'
+import {profile,pattern,commandFactor,type Forces,type Division} from './divisions'
 import {terrain,type ProvinceMap} from './map'
 import {active,adjacent,enemy,random,report,shortage,type Battle,type Wing} from './warState'
 import {loss} from './supply'
 
 const wing=():Wing=>({line:[],reserve:[],posture:'Normal',tactic:'Forming',commit:false})
 export const roster=(s:Wing)=>s.line.concat(s.reserve)
-export const width=(f:Forces,s:Wing)=>s.line.reduce((n,i)=>n+sheets[f.divisions[i].template].frontage,0)
+export const width=(f:Forces,s:Wing)=>s.line.reduce((n,i)=>n+profile(f.divisions[i]).frontage,0)
 export const skill=(f:Forces,d:Division)=>enemy(d)?null:officers[f.armies[d.army].commander]
 export const commander=(f:Forces,d:Division)=>skill(f,d)?.name??'Lord Vael'
 function directions(f:Forces,b:Battle){
@@ -16,9 +16,9 @@ function directions(f:Forces,b:Battle){
 function allocate(f:Forces,s:Wing,room:number,initial:boolean){
   let used=width(f,s)
   for(const id of [...s.reserve]){
-    const d=f.divisions[id],size=sheets[d.template].frontage
+    const d=f.divisions[id],size=profile(d).frontage
     if(used+size>room*cfg.overload)continue
-    const chance=cfg.reserve+(templates[d.template].support.includes('signals')?cfg.signals:0)
+    const chance=cfg.reserve+(pattern(d).support.includes('signals')?cfg.signals:0)
     if(!initial&&s.line.length&&!s.commit&&random(f.war!)>=chance)continue
     s.line.push(id);used+=size
     s.reserve=s.reserve.filter(i=>i!==id)
@@ -96,7 +96,7 @@ function tactic(f:Forces,map:ProvinceMap,b:Battle,s:Wing){
   const attack=s===b.attack
   const lead=f.divisions[s.line[0]]
   const talent=skill(f,lead)?.planning??6
-  const recon=s.line.some(i=>templates[f.divisions[i].template].support.includes('recon'))
+  const recon=s.line.some(i=>pattern(f.divisions[i]).support.includes('recon'))
   const roll=random(f.war!)
   if(!attack){
     if(s.posture==='Delay')return 'Fighting withdrawal'
@@ -104,7 +104,7 @@ function tactic(f:Forces,map:ProvinceMap,b:Battle,s:Wing){
   }
   if(s.line.some(i=>{
     const d=f.divisions[i]
-    return (sheets[d.template].engineers||d.template==='marine')&&
+    return (profile(d).engineers||d.template==='marine')&&
       adjacent(map,b.province).some(x=>x.id===d.province&&x.b.type.startsWith('river'))
   })&&roll<.5)return 'River assault'
   if(s.posture==='Probe')return 'Probing attack'
@@ -116,6 +116,7 @@ export function modifiers(f:Forces,map:ProvinceMap,b:Battle,d:Division){
   const offensive:Record<string,number>={},protection:Record<string,number>={}
   const both=(name:string,v:number)=>{offensive[name]=v;protection[name]=v}
   const officer=skill(f,d),supply=shortage(d.supply),p=map.byId[b.province]
+  if(d.upgrade)both('Modern equipment',d.upgrade*.12)
   both('Experience',cfg.xp[d.xp]-1)
   both('Overcrowding',-Math.min(.8,2*Math.max(0,width(f,s)/b.room-1)))
   offensive.Supply=supply.attack-1;protection.Supply=supply.defense-1
@@ -123,7 +124,7 @@ export function modifiers(f:Forces,map:ProvinceMap,b:Battle,d:Division){
     both('Commander',(attacking?officer.attack:officer.defense)*.02*commandFactor(f.armies[d.army]))
     if(officer.trait==='Armor specialist'&&d.template==='armor')both('Armor specialist',.1)
     if(officer.trait==='Urban defense'&&!attacking&&p.terrain==='urban')protection['Urban defense']=.1
-    if(!w.fuel&&sheets[d.template].fuel)both('No fuel',-.5)
+    if(!w.fuel&&profile(d).fuel)both('No fuel',-.5)
   }else{
     offensive.Host=hosts[d.host??0].power-1
     both('Adaptation',w.adaptation*.05)
@@ -135,7 +136,7 @@ export function modifiers(f:Forces,map:ProvinceMap,b:Battle,d:Division){
     const edge=adjacent(map,b.province).find(e=>e.id===d.province)!.b
     const crossing=w.bridges[edge.id]??edge.crossing
     const river=edge.type==='river_major'?.5:edge.type==='river_minor'?.25:0
-    const aid=crossing==='bridge'||sheets[d.template].engineers
+    const aid=crossing==='bridge'||profile(d).engineers
     both('Terrain',-cfg.terrain[p.terrain])
     if(d.template==='armor'&&['urban','forest','mountains'].includes(p.terrain))both('Difficult ground',-.2)
     if(river){
@@ -168,9 +169,9 @@ export function modifiers(f:Forces,map:ProvinceMap,b:Battle,d:Division){
 function volley(f:Forces,map:ProvinceMap,b:Battle,from:Wing,to:Wing){
   const troops=from.line.map(i=>f.divisions[i]),targets=to.line.map(i=>f.divisions[i])
   const weights=troops.map(d=>{
-    const a=sheets[d.template]
+    const a=profile(d)
     const hit=targets.map(t=>{
-      const hard=sheets[t.template].hardness/100
+      const hard=profile(t).hardness/100
       return a.soft*(1-hard)+a.hard*hard
     })
     const total=hit.reduce((a,v)=>a+v,0)||1
@@ -178,11 +179,11 @@ function volley(f:Forces,map:ProvinceMap,b:Battle,from:Wing,to:Wing){
     return hit.map(v=>power*v*v/total)
   })
   return targets.map((t,j)=>{
-    const target=sheets[t.template]
+    const target=profile(t)
     let cover=(to===b.defense?target.defense:target.breakthrough)*modifiers(f,map,b,t).cover
     let cohesion=0,strength=0
     troops.forEach((d,i)=>{
-      const sheet=sheets[d.template],shots=weights[i][j],blunted=Math.min(cover,shots)
+      const sheet=profile(d),shots=weights[i][j],blunted=Math.min(cover,shots)
       cover-=blunted
       const expected=blunted*cfg.protectedHit+(shots-blunted)*cfg.exposedHit
       const hits=(Math.floor(expected)+(random(f.war!)<expected%1?1:0))*(to.posture==='Delay'?.7:1)*

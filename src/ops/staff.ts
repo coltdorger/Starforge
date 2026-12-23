@@ -1,5 +1,5 @@
-import {officers,templates} from '../data/ops/formations'
-import {order,controls,sheets,type Forces,type Division} from './divisions'
+import {officers} from '../data/ops/formations'
+import {profile,pattern,order,controls,type Forces,type Division} from './divisions'
 import {distance,terrain,type ProvinceMap} from './map'
 import {active,enemy,adjacent} from './warState'
 import {detach,engage,fight,roster,finish} from './battle'
@@ -21,7 +21,7 @@ export function readiness(f:Forces,map:ProvinceMap,a:number){
   const placed=ds.filter(d=>!d.move&&!d.retreat&&d.supply>=75&&(!here.length||here.includes(d.province)))
   const local=new Set([...here,...nearby(map,here)])
   const stock=[...local].reduce((n,id)=>n+(f.war?.stock[id]??0),0)
-  const demand=ds.reduce((n,d)=>n+sheets[d.template].supply,0)
+  const demand=ds.reduce((n,d)=>n+profile(d).supply,0)
   const opposing=f.divisions.filter(d=>enemy(d)&&active(d)&&(local.has(d.province)||p?.objectives.includes(d.province)))
   const power=(troops:Division[])=>troops.reduce((n,d)=>n+d.strength*d.cohesion/10000,0)
   return {cohesion:mean(ds,'cohesion'),supply:mean(ds,'supply'),days:stock/Math.max(1,demand),
@@ -51,10 +51,14 @@ function dispatch(f:Forces,map:ProvinceMap,d:Division,id:string,reason:string,ra
     return true
   }
   if(d.move?.path.at(-1)===id)return true
-  if((!rail||order(f,map,[d.id],id,true,true))&&order(f,map,[d.id],id,false,true)){
+  const blocked=d.blockedRoute
+  if(!withdraw&&blocked?.from===d.province&&blocked.to===id&&blocked.retry>f.hour)return false
+  if(map.landmass?.[d.province]!==map.landmass?.[id]||(!rail||order(f,map,[d.id],id,true,true))&&order(f,map,[d.id],id,false,true)){
+    d.blockedRoute={from:d.province,to:id,retry:f.hour+24}
     note(f,d.army,'No land route to '+map.byId[id].name,d)
     return false
   }
+  delete d.blockedRoute
   if(withdraw&&d.move){
     d.move.withdrawal=true
     if(!d.move.strategic)d.move.due=d.move.due.map(n=>f.hour+Math.ceil((n-f.hour)*.65))
@@ -79,7 +83,7 @@ export function fallBack(f:Forces,map:ProvinceMap,a:number,linked=true){
   const safe=next.cells.filter(i=>friendly(f,i))
   if(!safe.length)throw Error('Fallback positions lost')
   const ds=people(f,a).filter(d=>!d.pin&&!d.retreat&&(!d.move||d.move.staff))
-  const sorted=[...ds].sort((d,e)=>Number(templates[e.template].role==='Line')-Number(templates[d.template].role==='Line')||e.cohesion-d.cohesion)
+  const sorted=[...ds].sort((d,e)=>Number(pattern(e).role==='Line')-Number(pattern(d).role==='Line')||e.cohesion-d.cohesion)
   const guards=sorted.filter(d=>old.cells.includes(d.province)).slice(0,Math.floor(ds.length/4))
   assign(f,next)
   if(c.plan)c.plan.state='Cancelled'
@@ -194,7 +198,7 @@ function distribute(f:Forces,map:ProvinceMap,a:number,c:Command,l?:Line){
     const dest=[...pool].sort((x,y)=>rank(x)-rank(y)).find(id=>{
       if(!f.war||c.override||d.province===id)return true
       const capacity=f.war.supply[id]??0
-      return capacity>=((load.get(id)??0)+1)*sheets[d.template].supply
+      return capacity>=((load.get(id)??0)+1)*profile(d).supply
     })
     if(!dest){delete c.slots[d.id];note(f,a,'Waiting · insufficient sector supply',d);continue}
     c.slots[d.id]=dest
@@ -248,7 +252,7 @@ function assault(f:Forces,map:ProvinceMap,a:number,c:Command,p:Offensive){
       for(const d of people(f,a)){
         const inner=l.cells.filter(id=>adjacent(map,id).some(e=>p.pocket?.includes(e.id)))
         const outer=l.cells.filter(id=>!inner.includes(id))
-        const pool=templates[d.template].role==='Line'?inner:outer
+        const pool=pattern(d).role==='Line'?inner:outer
         if(pool.length)c.slots[d.id]=pool[d.id%pool.length]
       }
       note(f,a,'Objective secured · consolidate the new front')
@@ -272,11 +276,20 @@ function assault(f:Forces,map:ProvinceMap,a:number,c:Command,p:Offensive){
     const end=route.findIndex(id=>goals.includes(id))
     const dest=(p.stage<p.phases.length?route.slice(0,end+1):route).find(id=>!friendly(f,id))??goals[d.id%goals.length]
     if(!friendly(f,d.province))continue
+    if(map.landmass?.[d.province]!==map.landmass?.[dest]){
+      d.blockedRoute={from:d.province,to:dest,retry:f.hour+24}
+      note(f,d.army,'No land route to '+map.byId[dest].name,d)
+      continue
+    }
     // Stage on friendly ground bordering the objective. Only release the last step after a replay.
     const approaches=adjacent(map,dest).filter(e=>friendly(f,e.id))
     const options=approaches.length?approaches.map(e=>e.id):
-      f.hostile.flatMap(id=>adjacent(map,id).filter(e=>friendly(f,e.id)).map(e=>e.id))
-    const candidate=[...options].sort((x,y)=>km(map,x,dest)+km(map,x,d.province)-km(map,y,dest)-km(map,y,d.province))[0]
+      f.hostile.filter(id=>map.landmass?.[id]===map.landmass?.[dest]).flatMap(id=>adjacent(map,id).filter(e=>friendly(f,e.id)).map(e=>e.id))
+    let candidate='',best=Infinity
+    for(const id of options){
+      const score=km(map,id,dest)*(approaches.length?1:3)+km(map,id,d.province)
+      if(score<best){candidate=id;best=score}
+    }
     if(!candidate)continue
     if(!options.includes(d.province)||!approaches.length&&km(map,d.province,dest)>km(map,candidate,dest)){
       dispatch(f,map,d,candidate,axis?'Mass on main effort':'Stage for offensive')
@@ -289,11 +302,14 @@ function assault(f:Forces,map:ProvinceMap,a:number,c:Command,p:Offensive){
     if(!attackers.has(next.id))attackers.set(next.id,[])
     attackers.get(next.id)!.push(d)
   }
+  if(!attackers.size&&troops.length&&!troops.some(d=>d.battle||d.move)){
+    p.warning=troops.some(d=>d.blockedRoute)?'No land route · raise local divisions for this army':'Stalled · check supply, terrain and cohesion'
+  }
   for(const [id,group] of attackers){
     const main=p.axes.flatMap(x=>x.ids)
     group.sort((x,y)=>Number(main.includes(y.id))-Number(main.includes(x.id))||
       Number(y.template==='mobile')-Number(x.template==='mobile'))
-    const result=estimate(f,map,id,group)
+    const result=p.tempo==='Relentless'?{odds:1}:estimate(f,map,id,group)
     if(result.odds<(p.tempo==='Cautious'?1:p.tempo==='Steady'?.5:0)){
       p.warning='Forecast unfavorable at '+map.byId[id].name
       note(f,a,p.warning,group[0]);continue
@@ -307,7 +323,7 @@ function prepare(f:Forces,map:ProvinceMap,a:number,c:Command){
   if(p.state==='Waiting'){
     const r=readiness(f,map,a)
     const planning=officers[f.armies[a].commander].planning
-    const signals=people(f,a).some(d=>templates[d.template].support.includes('signals'))
+    const signals=people(f,a).some(d=>pattern(d).support.includes('signals'))
     if(r.ready)p.prep=Math.min(.3,p.prep+(.02/24)*(1+planning/50+(signals?.1:0))*r.ready/Math.max(1,r.total))
   }else if(p.state==='Regroup'){
     const r=readiness(f,map,a)
@@ -325,14 +341,14 @@ function fortify(f:Forces){
   const priority=unique(data.lines.filter(l=>l.kind==='Line').flatMap(l=>l.cells))
   for(const [rank,id] of priority.entries()){
     if(!friendly(f,id)||(works[id]??0)>=5)continue
-    const engineers=at(f,id).filter(d=>!enemy(d)&&!d.move&&sheets[d.template].engineers).length
+    const engineers=at(f,id).filter(d=>!enemy(d)&&!d.move&&profile(d).engineers).length
     data.construction[id]=(data.construction[id]??0)+Math.min(2,engineers)+Math.max(.25,1-rank*.05)
     if(data.construction[id]>=96){works[id]=(works[id]??0)+1;data.construction[id]=0}
   }
 }
 export function staffHour(f:Forces,map:ProvinceMap){
   if(!f.plans)return
-  fortify(f)
+  if(!f.industry)fortify(f)
   for(const [key,c] of Object.entries(f.plans.armies)){
     const a=Number(key)
     if(!controls(f,f.armies[a]))continue
@@ -359,7 +375,7 @@ export function staffHour(f:Forces,map:ProvinceMap){
       }
       for(const d of people(f,a)){
         if(l.cells.includes(d.province)&&!d.move&&!d.battle&&(f.war?.works[d.province]??f.plans.works[d.province]??0)>0)
-          d.entrench=Math.min(sheets[d.template].entrenchCap+10,d.entrench+1)
+          d.entrench=Math.min(profile(d).entrenchCap+10,d.entrench+1)
       }
     }
     if(c.rear)continue
@@ -372,7 +388,7 @@ export function staffHour(f:Forces,map:ProvinceMap){
       const p=c.plan
       for(const id of p.pocket!.filter(i=>!friendly(f,i))){
         const group=people(f,a).filter(d=>available(d)&&!d.move&&d.cohesion>65&&d.supply>=50&&
-          adjacent(map,id).some(e=>e.id===d.province)&&templates[d.template].role==='Line')
+          adjacent(map,id).some(e=>e.id===d.province)&&pattern(d).role==='Line')
         if(group.length&&estimate(f,map,id,group).odds>=(p.tempo==='Relentless'?0:p.tempo==='Cautious'?1:.5))
           for(const d of group)dispatch(f,map,d,id,'Reduce pocket')
       }
