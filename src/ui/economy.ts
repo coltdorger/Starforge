@@ -1,12 +1,17 @@
 import {equipment,battalions,companies,type Template,type Battalion,type Support} from '../data/ops/formations'
 import {controls,stats,type Forces} from '../ops/divisions'
 import {terrain,type ProvinceMap} from '../ops/map'
-import {capacity,demand,allocate,families,used,line,switchLine,projects,buildCost,queueBuild,recruit,deploy,completion,cancelCourse,saveDesign,editCost,type Family,type Project} from '../ops/industry'
+import {genOpen,genProject,capacity,demand,allocate,families,used,line,switchLine,projects,buildCost,queueBuild,recruit,deploy,completion,cancelCourse,saveDesign,editCost,type Family,type Project} from '../ops/industry'
 import {ended,fleets,salvage,preparation} from '../ops/campaign'
+import {projectById} from '../data/ops/research'
 import {hosts,balance} from '../data/ops/combat'
 import {engage,fight} from '../ops/battle'
 import {adjacent,initWar} from '../ops/warState'
 import {land} from '../ops/war'
+import {alerts,nationPages,nationTabs} from './nation'
+import {preparationText} from './coach'
+import {introduction,nextStep,resistancePage} from './resistance'
+import {occupy,teams} from '../ops/occupation'
 import './economy.css'
 
 const $=(id:string)=>document.getElementById(id)!
@@ -21,7 +26,9 @@ const names=variants.map(v=>gear(v.split('/')[0] as Family,+v.slice(-1)))
 const meter=(n:number)=>`<progress max="1" value="${n}"></progress> ${pct(n)}`
 const table=(heading:string,rows:string[])=>`<table><thead><tr>${heading.split('|').map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`
 const row=(...cells:(string|number)[])=>`<tr>${cells.map(t=>`<td>${t}</td>`).join('')}</tr>`
-const tabs=['Campaign','Industry','Production','Recruit','Logistics']
+const war=['Campaign',...nationTabs.slice(0,4),'Industry','Production','Recruit','Logistics',...nationTabs.slice(4)] as string[]
+/** Open war brings every screen back. Underground there is only what a hidden movement can run. */
+const screens=(f:Forces)=>!f.occupation?war:f.occupation.stage==='Rise'?['Resistance',...war]:['Resistance','Campaign','Research','Dispatch','Settings']
 const actions=(i:number)=>btn('up'+i,'↑')+btn('down'+i,'↓')+btn('remove'+i,'×')
 const safe=(s:string)=>s.replace(/[<>&"']/g,'')
 function preview(map:ProvinceMap,f:Forces,t:Template,host:number,ground:keyof typeof terrain,river:boolean){
@@ -37,17 +44,34 @@ function preview(map:ProvinceMap,f:Forces,t:Template,host:number,ground:keyof ty
   while(!battle.outcome&&battle.hours<72)fight(g,sim,battle)
   return (battle.outcome==='Attack'?'Advance':battle.outcome?'Held off':'Contested')+' · '+battle.hours+' h'
 }
-export function economy(map:ProvinceMap,get:()=>Forces,selected:Set<number>,pause:()=>void,changed:()=>void){
-  document.querySelector('footer')!.innerHTML=`<b id="level"></b><div id="national"></div><span id="briefing"></span>`
+export function economy(map:ProvinceMap,get:()=>Forces,selected:Set<number>,pause:()=>void,changed:()=>void,layer:(mode:string)=>void,io:{save:()=>void,load:()=>void}){
+  document.querySelector('footer')!.innerHTML=`<b id="level"></b><span id="briefing"></span>`
+  document.querySelector('main')!.insertAdjacentHTML('beforeend','<div id="national"></div>')
+  document.querySelector('header')!.insertAdjacentHTML('afterend','<div id="meters"></div>')
+  document.body.classList.add('campaign')
+  const jump=(id:string)=>{const el=$('jumpTo') as HTMLSelectElement;el.value=id;el.dispatchEvent(new Event('change'))}
+  const nation=nationPages(map,get,id=>jump(id),layer,io),cells=resistancePage(map,get,id=>jump(id),layer)
   const dlg=document.createElement('dialog')
   dlg.id='economy';document.body.append(dlg)
   let page='Campaign',army=-1,design='infantry',site=get().campaign!.capital,kind:Project='Arsenal',filter='All',
     count=1,draft:Template,ground:keyof typeof terrain='plains',river=false,drag=-1,find='',highlight='',seen=false
   function update(){
     const f=get(),c=f.campaign!,e=f.industry!
-    $('national').innerHTML=tabs.map(t=>btn(t,t)).join('')
-    $('briefing').textContent=(c.stage==='Preparation'?Math.ceil((preparation-f.hour)/24)+' days to contact':c.stage+' · '+c.wrecks.length+'/3 fleets')+
-      '　·　'+fmt(e.men)+' available　·　'+e.courses.length+' training　·　'+Math.round(c.morale)+'% morale'
+    const n=f.nation!,sign=(v:number)=>(v>=0?'+':'−')+fmt(Math.abs(v))
+    const o=f.occupation,hidden=!!o&&o.stage!=='Rise'
+    if(document.body.classList.contains('underground')!==hidden){document.body.classList.toggle('underground',hidden);window.dispatchEvent(new Event('resize'))}
+    $('national').innerHTML=screens(f).map(t=>btn(t,t)).join('')
+    const item=(page:string,label:string,value:string,title:string)=>`<button data-act="${page}" title="${title}">${label}<b>${value}</b></button>`
+    const shadow=o?item('Resistance','Trust',String(Math.round(c.morale)),'Zero ends the resistance')+item('Resistance','Supplies',fmt(o.supplies),'Spent on hidden orders')+
+      item('Resistance','Teams',Math.max(0,teams(o)-o.tasks.length)+'/'+teams(o),'Free to take an order')+item('Resistance','Anchor',Math.floor(o.anchor)+'%','The war is lost when it closes'):''
+    $('meters').innerHTML=shadow+(hidden?'<span class="gap"></span>':(o?'':item('Government','Morale',String(Math.round(c.morale)),'Zero ends the war. Open the ledger'))+
+      item('Government','Unity',String(Math.round(n.unity)),'Raises income and mandate')+item('Decisions','Mandate',fmt(n.mandate),'Spent on laws, advisers and decisions')+
+      item('Decisions','$',fmt(n.dollars)+' '+sign(n.income),'Treasury and daily balance')+item('Recruit','Personnel',fmt(e.men/1000)+'k','Available to recruit')+
+      item('Logistics','Fuel',fmt((f.war?.fuel??e.fuel)/1000)+'k','Stock for vehicles, aircraft and ships')+item('Doctrine','Command',String(Math.round(n.command)),'Spent on commander abilities')+'<span class="gap"></span>')+
+      alerts(f,map).map(a=>`<button class="alert ${a.urgent?'urgent':''}" data-act="${a.page}" ${a.go?`data-go="${a.go}"`:''}>${a.text}</button>`).join('')
+    if(o)$('briefing').textContent=ended(f)?c.brief:nextStep(f,map)
+    else $('briefing').textContent=(c.stage==='Preparation'?Math.ceil((preparation-f.hour)/24)+' days to contact':c.stage+' · '+c.wrecks.length+'/3 fleets')+
+      '　·　'+e.courses.length+' training　·　'+c.brief
     if(ended(f)&&!seen){seen=true;open('Campaign')}
     if(!ended(f))seen=false
   }
@@ -56,34 +80,53 @@ export function economy(map:ProvinceMap,get:()=>Forces,selected:Set<number>,paus
     const f=get()
     if(!dlg.open){
       const id=[...selected][0]
-      army=id!==undefined&&controls(f,f.divisions[id])?f.divisions[id].army:f.armies.find(a=>controls(f,a))!.id
+      army=f.divisions[id]&&controls(f,f.divisions[id])?f.divisions[id].army:f.armies.find(a=>controls(f,a))!.id
       const target=f.divisions[id]?.province
       if(target&&f.industry!.sites[map.byId[target].state])site=target
       dlg.showModal()
     }
-    page=tab;highlight='';render()
+    page=screens(f).includes(tab)||tab==='Designer'?tab:screens(f)[0];highlight='';if(tab==='Dispatch')nation.latest();render();$('econContent').scrollTop=0
+  }
+  $('meters').onclick=ev=>{
+    const el=(ev.target as HTMLElement).closest<HTMLElement>('[data-act]')
+    if(!el)return
+    if(el.dataset.go)jump(el.dataset.go)
+    else open(el.dataset.act!)
   }
   $('national').onclick=ev=>{
     const k=(ev.target as HTMLElement).dataset.act
     if(k)open(k)
+  }
+  function chapter(f:Forces){
+    const c=f.campaign!,o=f.occupation!,intro=introduction(f),r=o.record
+    const over:Record<string,[string,string]>={Liberation:['Earth is free','The last Spire is down and the drive is yours. The next chapter opens with an armed, poor and united Earth.'],
+      Escape:['One ship got away','The drive is safe beyond the Moon. Earth is still occupied, and freeing it is the first task of the next chapter.'],
+      Silence:['Silence','The resistance has ended. There is no one left to give orders to.']}
+    const end=over[c.stage]
+    return `<div class="split"><section><h2>${end?end[0]:'Occupied Earth · Day '+(Math.floor((f.hour-o.began)/24)+1)}</h2><p>${end?c.brief+' '+end[1]:intro.text}</p>
+      ${end&&r?`<p>${Math.floor((f.hour-o.began)/24)} days under occupation · ${fmt(r.losses)} fighters lost · ${o.raids} raids · ${Object.values(r.cities).filter(Boolean).length} of 6 mega cities free</p><p>Choose New game to begin again.</p>`:`<p>You lead ${intro.leader[0].toLowerCase()+intro.leader.slice(1)}.</p><p><b>${nextStep(f,map)}</b></p>${btn('Resistance','Open Resistance')} ${btn('newGame','New game')}`}
+      </section><section><h2>How Earth fell</h2><p>${{Morale:'The will to fight ran out.',Cities:'All six mega cities were lost.',Army:'No field army was left.'}[o.cause]} Day ${c.record?.day??0}.</p><h3>Latest reports</h3>
+      ${(f.war?.reports??[]).slice(0,16).map(s=>`<p>${safe(s)}</p>`).join('')}</section></div>`
   }
   function render(){
     const f=get(),e=f.industry!,cap=capacity(f),c=f.campaign!,need=demand(f)
     const armies=f.armies.filter(a=>controls(f,a)),options=armies.map(a=>a.id)
     const destination=(key:string,id:number)=>select(key,[-1,...options],id,['Strategic reserve',...armies.map(a=>a.name+' · '+a.divisions.length)])
     const stock=(k:Family)=>e.stock[k]??0,missing=(k:Family)=>(need.field[k]??0)+(need.train[k]??0)-stock(k)
-    let html=''
+    let html=(page==='Resistance'?cells.render():nation.render(page))??''
+    if(page==='Campaign'&&f.occupation)html=chapter(f)
+    else
     if(page==='Campaign'){
       html=`<div class="split"><section><h2>${c.stage} · Day ${Math.floor(f.hour/24)+1}</h2>
-      <p>${c.brief}</p><p>Train divisions and draw lines before day 121 or choose First contact to start early. Defend the six mega cities and keep morale above zero. Clear all hosts and Spires to bring down the last fleet.</p>
+      <p>${c.brief}</p>${ended(f)?'<h2>'+(c.stage==='Victory'?'Earth stands':'Earth has fallen')+'</h2><p>Day '+Math.floor(f.hour/24)+' · deepest loss '+(100*(c.low??0)).toFixed(1)+'% of the land · '+fmt(f.war?.losses)+' military losses</p>'+(c.stage==='Defeat'?'<h3>It does not have to end here</h3><p>Lead the resistance on an occupied Earth. Your veterans, research and record carry over, and the map moves forward three months. This replaces the finished campaign in this save slot.</p>'+btn('occupy','Continue under occupation')+' '+btn('export','Export this campaign first'):'')+'<p>Choose New game to begin again.</p>':''}${ended(f)?'':`<p>Train divisions and draw lines before day 121 or choose First contact to start early. Defend the six mega cities and keep morale above zero. Clear all hosts and Spires to bring down the last fleet.</p>`}
       <h3>Orbital defense　${c.wave}/10 assaults</h3>${meter(c.charge/210)}
       <p>Each facility accelerates charging, up to two. Fleet shields open after assaults 3, 7 and 10.</p>
       ${fleets.map((v,i)=>`<p>${v}　·　${c.wrecks[i]?salvage[i]+' recovered near '+map.byId[c.wrecks[i]].name:'In orbit'}</p>`).join('')}
-      ${ended(f)?'Campaign closed. Choose New game to begin again.':btn('pledge','Never Surrender · '+(c.pledge?'On':'Off'))}
-      <p>Never Surrender permits one government in exile if morale collapses and field forces remain.</p>
+      ${ended(f)?'':'<p>Never Surrender · '+(c.pledge?'Sworn. The government will continue in exile if morale collapses.':'Complete the agenda under Government to continue the war from exile.')+'</p>'}
+      ${preparationText(f)}
       </section><section><h2>Earth Dispatch</h2><p>Morale ${Math.round(c.morale)}% · Earth losses ${fmt(f.war?.losses)}</p>
       ${(f.war?.spires??[]).map(id=>btn('locate:'+id,'Spire · '+map.byId[id].name)).join('')}
-      ${[...f.war?.reports.slice(0,8)??[],...e.notes.slice(0,6)].map(s=>`<p>${safe(s)}</p>`).join('')}</section></div>`
+      ${btn('Dispatch','Open the newspaper')}${[...f.war?.reports.slice(0,10)??[],...e.notes.slice(0,6)].map(s=>`<p>${safe(s)}</p>`).join('')}</section></div>`
     }
     if(page==='Production'){
       html=`<div class="strip">Meet demand ${select('policy',['Off','Balanced','Quantity','Quality'],e.policy)}
@@ -157,7 +200,7 @@ export function economy(map:ProvinceMap,get:()=>Forces,selected:Set<number>,paus
       ${(['reinforcement','upgrades','garrisons'] as const).map(k=>`<label>${k} <input type="range" data-option="${k}" value="${e[k]}"> ${e[k]}%</label>`).join('')}</div>`+
         table('Equipment|Stock|Improved|Field need|Training|Made|Lost|Issued|Net / day|Action',families.map(k=>row(gear(k),fmt(stock(k)),fmt(e.modern[k]),fmt(need.field[k]),fmt(need.train[k]),fmt(e.output[k]),fmt(e.loss[k]),fmt(e.issued[k]),fmt((e.output[k]??0)-(e.issued[k]??0)),btn('show:'+k,missing(k)>0?'Short '+fmt(missing(k)):'Production'))))
     }
-    dlg.innerHTML=`<div class="econNav"><strong>EARTH COMMAND</strong>${tabs.map(t=>btn(t,t)).join('')}<span>Ⅱ Paused</span>${btn('close','Return · Esc')}</div><div id="econContent">${html}</div><output id="econMessage"></output>`
+    dlg.innerHTML=`<div class="econNav">${screens(f).map(t=>btn(t,t)).join('')}<span>Ⅱ Paused</span>${btn('close','Close · Esc')}</div><div id="econContent">${html}</div><output id="econMessage"></output>`
     dlg.querySelector('[data-act="'+page+'"]')?.setAttribute('aria-pressed','true')
   }
   function run(fn:()=>void){
@@ -167,6 +210,8 @@ export function economy(map:ProvinceMap,get:()=>Forces,selected:Set<number>,paus
   }
   dlg.onchange=ev=>{
     const el=ev.target as HTMLInputElement,k=el.dataset.option!,v=el.value,i=Number(k.match(/\d+$/)?.[0])
+    if(page==='Resistance'){run(()=>cells.option(k,el));return}
+    if((nationTabs as readonly string[]).includes(page)){run(()=>{nation.option(k,el)});return}
     const f=get(),e=f.industry!
     if(ended(get())&&!['filter','find','site'].includes(k)){render();return}
     if(k==='count'){count=Math.max(1,Math.min(100,Math.floor(+v)));el.value=String(count);return}
@@ -185,6 +230,7 @@ export function economy(map:ProvinceMap,get:()=>Forces,selected:Set<number>,paus
       if(k.startsWith('dest'))e.courses[i].army=+v
       if(k.startsWith('item')){
         const l=e.lines[i],copy={...l}
+        if(!genOpen(f,v.split('/')[0] as Family,+v.slice(-1)))throw Error('Research '+projectById[genProject[v.split('/')[0] as Family]!].name+' first')
         switchLine(copy,v.split('/')[0] as Family,+v.slice(-1))
         if(confirm('Switch line? Efficiency '+pct(l.eff)+' → '+pct(copy.eff))){Object.assign(l,copy);allocate(f)}
       }
@@ -222,17 +268,33 @@ export function economy(map:ProvinceMap,get:()=>Forces,selected:Set<number>,paus
     if(!ended(get())&&Number.isInteger(j)&&Number.isInteger(drag))run(()=>reorder(drag,j))
   }
   dlg.onclick=ev=>{
-    const k=(ev.target as HTMLElement).dataset.act
+    const k=(ev.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act
     if(!k)return
     if(k==='close'){dlg.close();return}
-    if(tabs.includes(k)){open(k);return}
+    if(screens(get()).includes(k)){open(k);return}
+    if(k==='export'&&page==='Campaign'){io.save();return}
+    if(k==='newGame'){dlg.close();$('restart').click();return}
+    if(k==='occupy'){
+      occupy(get(),map);selected.clear();changed();layer('cells');open('Campaign');return
+    }
+    if(page==='Resistance'){
+      if(ended(get())&&!/^(state|go|cellMap)/.test(k)){$('econMessage').textContent='Campaign ended';return}
+      run(()=>{if(cells.act(k)==='close')dlg.close()});return
+    }
+    if((nationTabs as readonly string[]).includes(page)){
+      if(k.startsWith('branch:')||k==='export'||k==='import'){nation.act(k);return}
+      const strip=dlg.querySelector('.agendas')?.scrollLeft??0
+      run(()=>{if(nation.act(k)==='close')dlg.close()})
+      const trees=dlg.querySelector('.agendas')
+      if(trees)trees.scrollLeft=strip
+      return
+    }
     if(ended(get())&&!k.startsWith('locate:')){$('econMessage').textContent='Campaign ended';return}
     const f=get(),e=f.industry!,i=Number(k.match(/\d+$/)?.[0]),[act,id]=k.split(':')
     run(()=>{
       if(act==='locate'){
-        dlg.close();const jump=$('jumpTo') as HTMLSelectElement;jump.value=id;jump.dispatchEvent(new Event('change'));return
+        dlg.close();jump(id);return
       }
-      if(k==='pledge')f.campaign!.pledge=!f.campaign!.pledge
       if(k==='supply'){
         if(!f.war)throw Error('Supply map opens at first contact')
         dlg.close();if($('supplyMode').getAttribute('aria-pressed')!=='true')$('supplyMode').click();return
@@ -273,5 +335,5 @@ export function economy(map:ProvinceMap,get:()=>Forces,selected:Set<number>,paus
       if(k==='save'||k==='copy'){saveDesign(e,design,draft,k==='copy');page='Recruit'}
     })
   }
-  return {update,open,active:()=>dlg.open,buildAt:(id:string)=>{open('Industry');site=id;render()}}
+  return {update,open,tabs:()=>screens(get()),resist(id:string){cells.pick(id);open('Resistance')},active:()=>dlg.open,buildAt:(id:string)=>{open('Industry');site=id;render()}}
 }

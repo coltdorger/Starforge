@@ -1,9 +1,12 @@
 import {commander,finish,modifiers,roster,width} from '../ops/battle'
 import {controls,type Forces,type Division} from '../ops/divisions'
-import {campaignHour} from '../ops/campaign'
-import {contact,forecast} from '../ops/war'
+import {startWar} from '../ops/campaign'
+import {regionOf} from '../ops/airsea'
+import {contact} from '../ops/war'
+import {odds} from '../ops/staff'
 import {adjacent,enemy,type Battle,type Posture,type Wing} from '../ops/warState'
 import type {Province,ProvinceMap} from '../ops/map'
+import {cellColor,cellText} from './resistance'
 import './opsBattle.css'
 
 const $=(id:string)=>document.getElementById(id)!
@@ -19,15 +22,30 @@ const shades={cut:'863f66',poor:'b05442',low:'c69646',good:'378469',full:'39828f
 export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void,change:()=>void,
   pause:()=>void,select:(ids:number[])=>void,tell:(s:string)=>void,invalidate:()=>void){
   document.querySelector('header nav')!.insertAdjacentHTML('afterbegin',
-    '<button id="contact">First contact</button><button id="supplyMode" hidden>Supply　S</button>')
+    '<button id="contact">First contact</button><button id="supplyMode" hidden>Supply　S</button><button id="airMode" hidden>Air　A</button><button id="seaMode" hidden>Sea　V</button><button id="cellsMode" hidden>Cells　C</button>')
   document.querySelector('main')!.insertAdjacentHTML('beforeend',
     '<section id="battlePanel" hidden></section><div id="warLedger" hidden></div><div id="supplyKey" hidden>Cut off　·　Critical　·　Low　·　Supplied　·　Full</div>')
   const panel=$('battlePanel')
-  let open=false,supply=false,which=0,prediction='',version=''
+  let open=false,supply=false,mode='',which=0,prediction='',version=''
   const markers:{x:number,y:number,id:number}[]=[]
+  function overlay(next:string){
+    if(supply)layer(false)
+    mode=mode===next?'':next
+    for(const k of ['air','sea','cells'])$(k+'Mode').setAttribute('aria-pressed',String(mode===k))
+    $('supplyKey').hidden=!mode
+    $('supplyKey').textContent=mode==='cells'?'Green network　·　Amber watched　·　Red sweep or high attention　·　Purple occupied　·　Blue free':mode==='air'?'Air superiority　·　Pink Elven　·　Amber contested　·　Blue Earth':'Sea control　·　Red closed　·　Amber contested　·　Teal open'
+    if(!mode)$('atlasMode').click()
+    if(mode){
+      $('key').hidden=true
+      for(const id of ['atlasMode','terrainMode'])$(id).setAttribute('aria-pressed','false')
+    }
+    invalidate()
+  }
   function layer(value:boolean){
     supply=value
+    if(value&&mode){mode='';for(const k of ['air','sea','cells'])$(k+'Mode').setAttribute('aria-pressed','false')}
     $('supplyKey').hidden=!supply
+    if(supply)$('supplyKey').textContent='Cut off　·　Critical　·　Low　·　Supplied　·　Full'
     $('supplyMode').setAttribute('aria-pressed',String(supply))
     if(value){
       $('key').hidden=true
@@ -35,7 +53,10 @@ export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void
     }
     invalidate()
   }
-  for(const id of ['atlasMode','terrainMode'])$(id).addEventListener('click',()=>{if(supply)layer(false)})
+  for(const id of ['atlasMode','terrainMode'])$(id).addEventListener('click',()=>{if(supply)layer(false);if(mode)overlay(mode)})
+  $('airMode').onclick=()=>overlay('air')
+  $('seaMode').onclick=()=>overlay('sea')
+  $('cellsMode').onclick=()=>overlay('cells')
   $('supplyMode').onclick=()=>{
     if(supply)$('atlasMode').click()
     else layer(true)
@@ -50,11 +71,16 @@ export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void
   $('contact').onclick=()=>{
     const f=get()
     pause()
+    if(f.campaign&&!f.war){
+      if(!confirm('Begin the war now? Preparation ends and the first landing starts at once.'))return
+      const site=startWar(f,map)
+      if(site)focus(map.byId[site])
+      change();return
+    }
     if(f.war){if(!open&&!f.war.battles.length&&!f.war.history.length){tell(f.war.reports[0]??'No battles yet');return}if(open){open=false;update()}else show(0);return}
     const capital=map.provinces.find(p=>p.name===(f.mode==='unified'?'Geneva':'Washington D.C.'))!
     const b=contact(f,map,capital.id,f.mode==='unified'?'eu_par_04':'na_ny_01')
     if(!b){tell('No open crossing next to a garrison');return}
-    if(f.campaign){f.campaign.stage='Invasion';f.campaign.brief='First contact · stop the landing';f.war!.fuel=f.industry!.fuel}
     select(b.defense.line.filter(i=>controls(f,f.divisions[i])))
     show(b.id)
     change()
@@ -86,12 +112,16 @@ export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void
     panel.hidden=!open
     document.body.classList.toggle('battle-open',open)
     $('contact').textContent=w?'Battles · '+w.battles.length:'First contact'
-    $('supplyMode').hidden=!w
+    const hidden=!!f.occupation&&f.occupation.stage!=='Rise'
+    if(mode==='cells'&&!f.occupation)overlay('cells')
+    $('cellsMode').hidden=!f.occupation
+    $('supplyMode').hidden=!w||hidden
+    $('airMode').hidden=$('seaMode').hidden=!f.air||hidden
     $('warLedger').hidden=!w
     if(!w)return
-    const state=(supply?w.updated:0)+'-'+f.hostile.join()
+    const state=mode+(supply?w.updated:mode?Math.floor(f.hour/24):0)+'-'+f.hostile.join()
     if(version!==state){version=state;if(supply||!$('terrainMode').matches('[aria-pressed=true]'))invalidate()}
-    $('warLedger').textContent=`Earth losses ${w.losses.toLocaleString()}　·　Fuel ${Math.round(w.fuel).toLocaleString()}　·　${f.hostile.length} occupied provinces`
+    $('warLedger').textContent=hidden?`${Object.values(f.occupation!.cells).filter(x=>x.net>=25).length} active networks　·　${w.spires.length} Spires　·　Click a state to give orders`:`Earth losses ${w.losses.toLocaleString()}　·　Fuel ${Math.round(w.fuel).toLocaleString()}　·　${f.hostile.length} occupied provinces`
     if(!open)return
     const scroll=panel.scrollTop
     const b=w.battles.find(x=>x.id===which)??w.history.find(x=>x.id===which)??w.battles[0]??w.history[0]
@@ -107,7 +137,7 @@ export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void
       ${b.outcome?`<p>${b.outcome==='Attack'?'Defenders displaced':'Attack repelled'} after ${b.hours} h</p>`:
       `<div class="balance"><div style="width:${pct(progress(f,b))}"></div></div>
       <small>Earth ${pct(progress(f,b))}　·　Effective strength　·　Elven ${pct(1-progress(f,b))}</small>
-      <div class="command-row"><button id="forecast">Replay forecast</button>${can?`<select id="posture" aria-label="Posture">${(b.elvenAttack?['Normal','Hold','Delay']:['Normal','Probe']).map(t=>`<option ${t===home.posture?'selected':''}>${t}</option>`).join('')}</select>`:''}</div>
+      <div class="command-row"><button id="forecast">Estimate odds</button>${can?`<select id="posture" aria-label="Posture">${(b.elvenAttack?['Normal','Hold','Delay']:['Normal','Probe']).map(t=>`<option ${t===home.posture?'selected':''}>${t}</option>`).join('')}</select>`:''}</div>
       <div id="prediction">${prediction}</div>
       ${can?`<div class="command-row"><button id="commit" ${home.reserve.length?'':'disabled'}>${home.commit?'Reserves called':'Commit reserves'}</button>${!b.elvenAttack?'<button id="callOff">Call off</button>':''}</div>`:''}
       <div class="forces">${columns(f,b,b.attack)}${columns(f,b,b.defense)}</div>`}
@@ -121,8 +151,8 @@ export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void
     if(b.outcome)return
     $('forecast').onclick=()=>{
       pause()
-      const r=forecast(f,map,b.id,72,campaignHour)!
-      prediction=`${r.outcome? r.outcome+' wins in '+r.elapsed+' h':'Still fighting after 72 h'} · ${r.losses.toLocaleString()} projected Earth losses worldwide`
+      const r=odds(f,map,b.id)!,earth=b.elvenAttack?r.defense:r.attack,elven=b.elvenAttack?r.attack:r.defense
+      prediction=`Earth wins ${pct(earth)} · Elven win ${pct(elven)}${r.open>.02?' · undecided after 72 h '+pct(r.open):''}<br><small>About ${Math.round(r.hours)} h and ${(Math.round(r.losses/100)*100).toLocaleString()} losses if nothing else joins</small>`
       update()
     }
     if(can){
@@ -139,6 +169,17 @@ export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void
   }
   function color(p:Province){
     const f=get(),w=f.war
+    if(mode==='cells'&&f.occupation)return p.terrain==='sea'?'1b2f3e':cellColor(f,p.state,f.hostile.includes(p.id))
+    if(mode&&f.air){
+      if(mode==='sea'){
+        if(p.terrain!=='sea')return f.hostile.includes(p.id)?'8a4876':'33424e'
+        const v=f.air.supremacy[p.state]
+        return v===undefined?'2c6680':v<-.35?'9b3f55':v<.1?'b58a48':'2f9a8f'
+      }
+      if(p.terrain==='sea')return '1b2f3e'
+      const r=regionOf(map,p.id),v=f.air.sup[r]
+      return v===undefined?(r%2?'3d4f5c':'445765'):v<-.3?'a0466f':v<.1?'b58a48':v<.5?'4d93ad':'4db4dd'
+    }
     if(!w||p.terrain==='sea')return
     if(!supply)return f.hostile.includes(p.id)?'ae558f':undefined
     if(w.pockets.includes(p.id))return shades.cut
@@ -148,10 +189,11 @@ export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void
   function inspect(p:Province){
     const f=get(),w=f.war
     if(!w||p.terrain==='sea')return ''
+    if(f.occupation&&f.occupation.stage!=='Rise')return cellText(f,map,p.state)
     const pocket=w.pockets.includes(p.id)
     const left=120-Math.max(0,...f.divisions.filter(d=>d.province===p.id&&d.strength).map(d=>d.isolated??0))
     const base=w.spires.includes(p.id)?'Spire':w.landings[p.id]!=null?'Landing ground':p.id===w.capital?'Capital depot':''
-    return `<p>${side(f.hostile.includes(p.id))}　${base} ${w.capture[p.id]?'· Capture '+w.capture[p.id]+' h':''}
+    return (f.occupation?cellText(f,map,p.state):'')+`<p>${side(f.hostile.includes(p.id))}　${base} ${w.capture[p.id]?'· Capture '+w.capture[p.id]+' h':''}
       <br>Supply ${Math.round(w.supply[p.id]??0)} · Demand ${Math.round(w.demand[p.id]??0)}
       ${p.depot||f.industry?.assets[p.id]?.Depot?'<br>Stock '+Math.round(w.stock[p.id]??0)+' · Rail link '+(w.rail[p.id]??0):''}
       ${pocket?'<br>Pocket · '+(left/24).toFixed(1)+' days left':''}</p>`
@@ -176,9 +218,9 @@ export function battleUI(map:ProvinceMap,get:()=>Forces,focus:(p:Province)=>void
     }
     g.restore()
   }
-  return {update,draw,color,inspect,layer,hour:()=>get().hour,
+  return {update,draw,color,inspect,layer,overlay,mode:()=>mode,hour:()=>get().hour,
     contested:(id:string)=>get().war?.battles.some(b=>b.province===id),
-    atWar:()=>!!get().war,supplying:()=>supply,
+    atWar:()=>!!get().war,supplying:()=>supply||!!mode,
     tick(){prediction='';update()},
     click(x:number,y:number){
       const b=markers.find(m=>Math.hypot(m.x-x,m.y-y)<21)

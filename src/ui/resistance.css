@@ -1,0 +1,17 @@
+.cellbar{display:inline-block;width:40px;height:8px;background:#253747;margin-right:6px;vertical-align:1px}
+.cellbar i{display:block;height:100%;width:0;margin:0;border:0;background:#58b98a}
+.cellbar.warm i{background:#e0ad4f}
+.cellbar.hot i{background:#e06a50}
+.cellbar.dull i{background:#8a78a8}
+#economy .split.wide{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+#economy .cells td{padding:4px 5px;vertical-align:middle;white-space:nowrap}
+#economy .cells td:first-child button{text-align:left}
+#economy .cells em{font-style:normal}
+.reach{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+#economy .cellorder{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:start;padding:7px 0}
+#economy .cellorder p{margin:0}
+#economy .cellorder em{font-style:normal;color:#e4b679}
+.province-view.command-view.campaign.underground{grid-template-rows:58px 32px minmax(0,1fr) 34px}
+.underground #armyBar,.underground #planBar,.underground #contact{display:none}
+#economy .cells{font-size:13.5px}
+#economy .cells th{padding:4px 5px}

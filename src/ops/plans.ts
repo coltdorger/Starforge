@@ -1,6 +1,6 @@
 import {controls,type Forces,type Division} from './divisions'
 import {distance,terrain,type Border,type ProvinceMap} from './map'
-import {adjacent} from './warState'
+import {adjacent,held} from './warState'
 
 export const postures=['Defend','Hold','Delay','Probe','Attack','Screen'] as const
 export type Posture=typeof postures[number]
@@ -18,7 +18,7 @@ export type Command={
   primary:'Front'|'Line'|'Garrison'|'Reserve'|'Exercise'|'Idle',line?:number,
   chain:number[],since:number,reserve:number,rally?:string,response:'Hold back'|'Plug gaps'|'Free',
   guards:string[],flags:string[],slots:Record<number,string>,rear?:{until:number,ids:number[],from:number},
-  plan?:Offensive,linked:boolean,override:boolean
+  plan?:Offensive,linked:boolean,override:boolean,auto?:boolean,band?:number,landing?:string
 }
 export type Planning={
   lines:Line[],next:number,armies:Record<number,Command>,works:Record<string,number>,
@@ -50,13 +50,14 @@ export function quality(map:ProvinceMap,b:Border){
   return a.state!==c.state?2:1
 }
 export function contactEdges(f:Forces,map:ProvinceMap,id:string,coast:boolean){
-  if(f.hostile.includes(id)||map.byId[id].terrain==='sea')return []
+  const taken=held(f)
+  if(taken.has(id)||map.byId[id].terrain==='sea')return []
   return map.byId[id].neighbors.map(n=>map.borders[n]).filter(b=>coast?b.type==='coast':
-    b.type!=='strait'&&b.type!=='coast'&&f.hostile.includes(other(b,id)))
+    b.type!=='strait'&&b.type!=='coast'&&taken.has(other(b,id)))
 }
 export function trace(f:Forces,map:ProvinceMap,kind:Line['kind'],path:string[],free=false,hints:number[]=[],stretch=false){
   const cells:string[]=[],edges:number[]=[]
-  const coast=kind==='Front'&&!path.some(id=>f.hostile.includes(id)||contactEdges(f,map,id,false).length)
+  const coast=kind==='Front'&&!path.some(id=>held(f).has(id)||contactEdges(f,map,id,false).length)
   const add=(id:string,b:Border)=>{
     if(!cells.includes(id))cells.push(id)
     if(!edges.includes(b.id))edges.push(b.id)
@@ -65,11 +66,11 @@ export function trace(f:Forces,map:ProvinceMap,kind:Line['kind'],path:string[],f
     const p=map.byId[id]
     if(!p)continue
     if(kind==='Front'){
-      const nearby=f.hostile.includes(id)||p.terrain==='sea'?p.neighbors.map(i=>other(map.borders[i],id)):[id]
+      const nearby=held(f).has(id)||p.terrain==='sea'?p.neighbors.map(i=>other(map.borders[i],id)):[id]
       for(const q of nearby)for(const b of contactEdges(f,map,q,coast)){
         if(q===id||other(b,q)===id)add(q,b)
       }
-    }else if(p.terrain!=='sea'&&!f.hostile.includes(id)){
+    }else if(p.terrain!=='sea'&&!held(f).has(id)){
       const options=adjacent(map,id).map(e=>e.b)
       const chosen=options.filter(b=>hints.includes(b.id)).sort((a,b)=>Number(path.includes(other(a,id)))-Number(path.includes(other(b,id))))[0]??options.sort((a,b)=>quality(map,b)-quality(map,a))[0]
       if(chosen&&!free)add(id,chosen)
@@ -128,7 +129,7 @@ export function chain(f:Forces,a:number,ids:number[]){
   lineBy(f,ids.at(-1))!.triggers=[{kind:'Never',value:0}]
 }
 export function queueAttack(f:Forces,a:number,objectives:string[]):Offensive{
-  if(!objectives.length||objectives.some(id=>!f.hostile.includes(id)))throw Error('Choose an enemy objective')
+  if(!objectives.length||objectives.some(id=>!held(f).has(id)))throw Error('Choose an enemy objective')
   const c=command(f,a)
   note(f,a,'Objective marked · awaiting Execute')
   return c.plan={objectives:unique(objectives),axes:[],phases:[],stage:0,state:'Waiting',prep:0,tempo:'Steady',halt:30,warning:''}

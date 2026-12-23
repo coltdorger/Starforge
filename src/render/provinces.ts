@@ -105,6 +105,15 @@ export async function start(){
       build.textContent='Build here';build.onclick=()=>ops?.desk?.buildAt(p.id)
       info.append(build)
     }
+    if(pinned&&ops){
+      const box=document.createElement('div')
+      box.className='readActions'
+      for(const a of ops.actions(p)){
+        const b=document.createElement('button')
+        b.textContent=a.label;b.onclick=()=>{a.run();current=undefined;refresh()};box.append(b)
+      }
+      if(box.childElementCount)info.append(box)
+    }
     info.querySelector('h2')!.textContent=p.name
     info.querySelector('div')!.textContent=map.regions[p.state].name
   }

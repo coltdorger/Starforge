@@ -1,3 +1,76 @@
+# Occupied Earth
+
+Lose the war and choose **Continue under occupation** on the Campaign screen. It works in both modes and uses the same save slot. Export first to keep the finished war.
+
+- **Three openings.** Morale collapse, six lost cities or no field army each change who leads, trust, supplies and the first networks.
+- **Quiet war.** Nine hidden orders from the **Resistance** screen or from a pinned province. Networks draw attention, attention draws sweeps, and going to ground blunts them. Press C for the cells map.
+- **The Anchor.** A visible clock. Raids and fallen Spires set it back. Hiding forever loses to it.
+- **The rising.** Choose bordering states and a day comes when hidden divisions take the field. All war screens return. More fronts can open later. A crushed rising goes back underground.
+- **Endings.** Liberation, Escape or Silence. Every ending in both campaigns writes an outcome record for the space chapter.
+
+Rules are in `src/ops/occupation.ts`, tuning in `src/data/ops/occupation.ts`, screens in `src/ui/resistance.ts`.
+
+| Simulated, final tuning | Result |
+| --- | --- |
+| Only hiding, only raiding | Both lose |
+| Staff-run, Standard, 5 campaigns | Five liberations, days 550 to 806 of the occupation |
+| Staff-run, Severe, 2 campaigns | One liberation on day 635, one still fighting on day 565 when the run stopped |
+
+**Limits.** The staff policy never lost a finished run, so it may be too easy once the rising starts. Nobody has played it by hand from start to finish. The Escape ending is covered by a rules test, not a played campaign. Smuggling between states and choosing which displaced city to help are not built.
+
+# Phases 6–10 · The full Earth war
+
+Start Vite with `npm run dev`, open [Starforge](http://localhost:5173/) and choose Unified Earth or US President. Saves use `starforge.ops.6.<mode>`. A save from the previous build is brought forward on first load and the old copy stays where it was.
+
+## What is new
+
+- **Government.** About 80 agendas per mode in six branches, with rivals that close each other, plus laws, cabinet and chiefs, and a morale ledger. Click a locked agenda to plan the whole path to it.
+- **Research and doctrine.** 120 projects in ten fields and three to six slots. Working ahead of a tier's date costs extra time. Land, air and sea doctrine each need experience and mastery earned by fighting that way.
+- **Decisions.** Mandate and dollars pay for public addresses, mobilization, coalition and military measures. Crises arrive with a deadline.
+- **Air and sea.** Wings fly missions over 40 air regions. Fleets contest 71 sea regions. Divisions ship between continents, land on hostile coasts and drop from the air. Cruise and nuclear strikes are ordered from a pinned province. A nuclear strike never costs support, but the fleet may answer with an asteroid.
+- **The Elven.** Twelve commanders with three styles lead separate warbands. They mass on a main effort, raise Spires and learn through five stages. Fog of war hides hosts that nobody can see.
+- **Allies.** Allied armies hold their own fronts, counterattack, cross seas and replace losses.
+- **Staff.** Standard autonomy carries out drawn plans. Full autonomy also runs idle armies. The national assistant fills empty agendas, research, industry and recruitment. Both are under Settings.
+- **Finish.** The Earth Dispatch, alerts, an opening guide, three difficulty levels, configurable pauses, larger text, reduced motion, sound cues, save export and import, and number keys for screens.
+- **Next chapters.** [Fleet, solar map and occupied Earth design](09_FLEET_DESIGN.md). Occupied Earth is built. The space chapters are design only.
+
+## Faults found in the Phase 5 build and fixed
+
+| Fault | Result |
+| --- | --- |
+| Allied divisions never moved in President mode | Allied armies now fight |
+| The enemy never adapted, and picked targets one host at a time | Warbands with plans and learning stages |
+| US industry counted seven states | 23 states |
+| Each battle forecast replayed the exact future | Odds are sampled with dice the real battle will not use |
+| Every campaign used the same random seed | New seed per campaign, shown in Settings |
+| Occupied ground with no enemy left stayed occupied for good | It rejoins Earth ring by ring once no host or Spire is within 700 km |
+| A new save format silently ignored old saves | Old saves are upgraded |
+
+## Balance
+
+Simulated with the staff and assistant running everything. Few seeds, so treat these as a direction, not a win rate.
+
+| Campaign | Seeds | Result |
+| --- | --- | --- |
+| Nobody gives orders | 11, 12 in each mode | Four defeats, days 292 to 630 |
+| Unified Earth, staff-run | 11, 12 | Victory on day 521, one war unresolved at day 700. A near-final build won seeds 11, 12 and 13 on days 470 to 513 |
+| US President, staff-run | 11, 12, 13, 14 | Victories on days 571 and 507, defeat on day 474, unresolved at day 700 with 77 hosts left |
+
+A typical staff-run war loses 7 to 15% of the land by about day 330, then recovers it.
+
+## Limits
+
+- **Speed.** Hourly ticks average 3 to 10 ms in long wars against a budget of 4, with 95% under 9 to 45 ms. The worst single ticks took 110 to 290 ms against a budget of 12. At top speed this can show as a short stutter. Moving the simulation to a worker is the next step.
+- 1,000 divisions, the late game on slow hardware, and a full war played by hand have not been tested.
+- Never Surrender allows one exile. Coalition members do not leave or negotiate individually.
+- Sounds are synthesized placeholders. There is no new art for lords, advisers or fleets.
+- Displaced people and debt are not tracked. The fleet chapter needs both.
+- The Atlantic rehearsal still has its province ids written into `src/ops/war.ts`.
+
+## Checks
+
+All 211 tests in 23 files pass. 72 of them cover this game. The rest protect the retired engine. Type checking and the production build pass. With Vite on port 5173, these run in Chrome: `npm run browser`, and `command.mjs`, `combat.mjs`, `plans.mjs`, `strategic.mjs` and `occupied.mjs` under `design/maps/world`. The new rules tests are in `tests/nation.test.ts` and `tests/occupation.test.ts`.
+
 # Phase 5 · Industry, recruitment and logistics
 
 Start Vite with `npm run dev` and open [Starforge](http://localhost:5173/). Unified Earth and US President now run the province campaign. Atlantic remains a standalone rehearsal. Saves use `starforge.ops.5.<mode>` with a separate Atlantic suffix. Old browser slots are untouched and incompatible. The previous stack engine and flight regression helper are test fixtures under `tests/reference`. The built game has no stack command path. The [delivery roadmap](08_DELIVERY_ROADMAP.md) contains the complete specification register, review of prior phases and the backlog through Chapter 2 design.

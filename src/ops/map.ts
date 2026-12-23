@@ -110,27 +110,48 @@ export function hours(from:Province,to:Province,b:Border,opt:Travel){
 export function route(map:ProvinceMap,start:string,end:string,opt:Travel){
   if(!map.byId[start]||!map.byId[end]||!(opt.speed>0))return null
   const previous=new Map<string,string>()
-  const best=new Map([[start,0]])
-  const open=new Set([start])
-  while(open.size){
-    let id='',cost=Infinity
-    for(const candidate of open){
-      const d=best.get(candidate)!
-      if(d<cost){id=candidate;cost=d}
+  const best=new Map([[start,0]]),rank=new Map([[start,0]]),done=new Set<string>()
+  // Binary heap ordered by cost, then by first discovery so equal routes stay stable.
+  const heap:{id:string,cost:number,seq:number}[]=[{id:start,cost:0,seq:0}]
+  const less=(x:typeof heap[number],y:typeof heap[number])=>x.cost<y.cost||x.cost===y.cost&&x.seq<y.seq
+  const push=(node:typeof heap[number])=>{
+    let i=heap.push(node)-1
+    while(i){
+      const up=(i-1)>>1
+      if(!less(heap[i],heap[up]))break
+      ;[heap[i],heap[up]]=[heap[up],heap[i]];i=up
     }
+  }
+  const pop=()=>{
+    const top=heap[0],last=heap.pop()!
+    if(!heap.length)return top
+    heap[0]=last
+    for(let i=0;;){
+      let k=i
+      for(const c of [2*i+1,2*i+2])if(c<heap.length&&less(heap[c],heap[k]))k=c
+      if(k===i)return top
+      ;[heap[i],heap[k]]=[heap[k],heap[i]];i=k
+    }
+  }
+  while(heap.length){
+    const {id,cost}=pop()
+    if(done.has(id))continue
+    done.add(id)
     if(id===end){
       const path=[id]
-      while(previous.has(id)){id=previous.get(id)!;path.push(id)}
+      let at=id
+      while(previous.has(at)){at=previous.get(at)!;path.push(at)}
       return {path:path.reverse(),hours:cost}
     }
-    open.delete(id)
     const p=map.byId[id]
     for(const index of p.neighbors){
       const b=map.borders[index],next=b.a===id?b.b:b.a
-      if(opt.blocked?.(next))continue
+      if(done.has(next)||opt.blocked?.(next))continue
       const d=cost+hours(p,map.byId[next],b,opt)
       if(d<(best.get(next)??Infinity)){
-        best.set(next,d);previous.set(next,id);open.add(next)
+        best.set(next,d);previous.set(next,id)
+        if(!rank.has(next))rank.set(next,rank.size)
+        push({id:next,cost:d,seq:rank.get(next)!})
       }
     }
   }

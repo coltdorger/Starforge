@@ -1,5 +1,6 @@
 import type {ProvinceMap} from '../ops/map'
 import {pattern,controls,type Forces,type Division} from '../ops/divisions'
+import {known,sighted} from '../ops/intel'
 import {officers} from '../data/ops/formations'
 
 export type Hit={x:number,y:number,w:number,h:number,ids:number[]}
@@ -41,10 +42,12 @@ export function paintForces(ctx:CanvasRenderingContext2D,f:Forces,map:ProvinceMa
       ctx.arc(pts[0][0]+frac*(pts[1][0]-pts[0][0]),pts[0][1]+frac*(pts[1][1]-pts[0][1]),4,0,Math.PI*2);ctx.fill()
     }
   }
+  // Unseen hosts stay where they were last reported.
+  const spot=(d:Division)=>d.host!=null&&f.intel?f.intel.seen[d.id]?.p??d.province:d.province
   const stacks=new Map<string,Division[]>()
   for(const d of f.divisions){
-    if(!d.strength)continue
-    const key=d.host!=null?'host'+(close?d.id:d.province):world?'a'+d.army:close?'d'+d.id:d.province
+    if(!d.strength||d.host!=null&&!known(f,d.id))continue
+    const key=d.host!=null?'host'+(close?d.id:spot(d)):world?'a'+d.army:close?'d'+d.id:d.province
     if(!stacks.has(key))stacks.set(key,[])
     stacks.get(key)!.push(d)
   }
@@ -53,10 +56,10 @@ export function paintForces(ctx:CanvasRenderingContext2D,f:Forces,map:ProvinceMa
   const groups=[...stacks.values()].sort((a,b)=>Number(b.some(d=>selected.has(d.id)))-Number(a.some(d=>selected.has(d.id))))
   for(const ds of groups){
     const lead=ds[0],army=f.armies[lead.army]
-    const [px,py]=place(ds[Math.floor(ds.length/2)].province)
+    const [px,py]=place(spot(ds[Math.floor(ds.length/2)]))
     if(px<0||py<0||px>width||py>height)continue
     const chosen=ds.some(d=>selected.has(d.id))
-    const alien=lead.host!=null
+    const alien=lead.host!=null,stale=alien&&!ds.some(d=>sighted(f,d.id))
     const color=alien?'#e2acff':chosen?'#ffda80':controls(f,lead)?'#86d5ff':'#b6bfca'
     let x=Math.round(px),y=Math.round(py)-h/2-8
     // Fan congested counters out from their actual province. A leader connects displaced tiles.
@@ -73,7 +76,7 @@ export function paintForces(ctx:CanvasRenderingContext2D,f:Forces,map:ProvinceMa
     ctx.lineWidth=1;ctx.strokeStyle=color
     ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(x,y);ctx.stroke()
     ctx.fillStyle=color;ctx.fillRect(px-2,py-2,4,4)
-    ctx.save();ctx.translate(x,y)
+    ctx.save();ctx.translate(x,y);if(stale)ctx.globalAlpha=.55
     if(alien){
       ctx.beginPath()
       for(const [u,v] of [[-w/2,0],[-w/2+8,-h/2],[w/2-8,-h/2],[w/2,0],[w/2-8,h/2],[-w/2+8,h/2]])ctx.lineTo(u,v)
@@ -88,7 +91,7 @@ export function paintForces(ctx:CanvasRenderingContext2D,f:Forces,map:ProvinceMa
     if(!world)for(const d of ds)counts.set(glyph(d),(counts.get(glyph(d))??0)+1)
     const majority=[...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]
     ctx.font=world?'bold 14px Segoe UI':'bold 19px Segoe UI Symbol'
-    ctx.fillText(alien?['W','S','H'][lead.host!]:world?officers[army.commander].name.split(' ').map(n=>n[0]).join(''):majority,-w*.21,-3)
+    ctx.fillText(alien?stale?'?':['W','S','H'][lead.host!]:world?officers[army.commander].name.split(' ').map(n=>n[0]).join(''):majority,-w*.21,-3)
     ctx.font='bold 14px Segoe UI'
     ctx.fillStyle='#fff'
     ctx.fillText(close?String(lead.id+1):String(ds.length),w*.21,-3)

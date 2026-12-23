@@ -1,8 +1,9 @@
 import {equipment,templates,type Gear,type Template,type Design} from '../data/ops/formations'
 import {controls,stats,profile,pattern,type Forces,type Division} from './divisions'
 import {distance,type ProvinceMap} from './map'
-import {adjacent} from './warState'
+import {held,adjacent} from './warState'
 import {book} from './plans'
+import {mod} from './nationState'
 
 export type Family=keyof Gear
 export const families=Object.keys(equipment) as Family[]
@@ -19,10 +20,16 @@ export type Industry={
   policy:'Off'|'Balanced'|'Quantity'|'Quality',imports:number,men:number,xp:number,fuel:number,
   reinforcement:number,garrisons:number,upgrades:number,autoFort:boolean,notes:string[],previousLoss:number
 }
+/** Fuel per refinery per day, capped by the energy that feeds it. */
+export const refined=70
 export const used=(s:Site)=>s.Arsenal+s.Civil+s.Refinery+s.Shipyard
 export const factory=(k:Project)=>k==='Civil'||k==='Arsenal'||k==='Shipyard'||k==='Refinery'
 export const level=(f:Forces,id:string,k:Project)=>f.industry?.assets[id]?.[k]??0
 export const line=(item:Family,gen=0):Line=>({item,gen,count:0,manual:false,eff:.2,carry:0,out:0,short:''})
+/** Improved equipment opens with the matching research project. */
+export const genProject:Partial<Record<Family,string>>={rifles:'improved_cartridges',weapons:'top_attack_seekers',carriers:'tracked_carriers',
+  tanks:'heavy_tank_program',guns:'self_propelled_mounts',aa:'theater_defense_network',aircraft:'stealth_fighter'}
+export const genOpen=(f:Forces,k:Family,gen:number)=>!gen||!f.nation||!genProject[k]||f.nation.research.includes(genProject[k]!)
 export function switchLine(l:Line,item:Family,gen:number){
   if(item===l.item&&gen===l.gen)return l.eff
   if(!equipment[item].generations[gen]||gen>1)throw Error('Generation unavailable')
@@ -36,8 +43,9 @@ export function initialize(f:Forces,map:ProvinceMap,states:string[]){
   for(const id of new Set(states)){
     const ps=map.regions[id].provinces.map(i=>map.byId[i])
     const big=ps.some(p=>p.objective>=50),weight=big?4:1
-    sites[id]={slots:weight*12+6,Civil:weight*2,Arsenal:weight*4,Shipyard:+ps.some(p=>p.port>0),
-      Refinery:+big,Infrastructure:1,materials:200*weight,rare:12+ps.filter(p=>p.terrain==='mountains').length*12,energy:weight*14}
+    const home=!!f.homeland
+    sites[id]={slots:weight*12+6,Civil:weight*2,Arsenal:big?14:home?5:1,Shipyard:+ps.some(p=>p.port>0),
+      Refinery:big?3:home?1:+ps.some(p=>p.terrain==='desert'||p.port>1),Infrastructure:1,materials:200*weight,rare:12+ps.filter(p=>p.terrain==='mountains').length*12,energy:weight*14}
   }
   const scale=f.mode==='unified'?4:1
   const e:Industry={sites,designs,lines:families.map(k=>line(k)),stock:{},modern:{},build:[],assets:{},loss:{},issued:{},output:{},
@@ -57,6 +65,7 @@ export function capacity(f:Forces){
   total.Civil=Math.floor(total.Civil*.75)
   const trade=Math.min(e.imports,total.Civil)
   total.Civil-=trade;total.materials+=trade*100;total.rare+=trade*20+(f.campaign?.wrecks.length??0)*100
+  total.materials=Math.round(total.materials*(1+mod(f,'materials')));total.rare=Math.round(total.rare*(1+mod(f,'rare')))
   return total
 }
 function add(g:Gear,k:Family,n:number){g[k]=(g[k]??0)+n}
@@ -70,6 +79,11 @@ export function demand(f:Forces){
   for(const q of e.courses){
     const need=stats(e.designs[q.design].t).gear
     for(const k of families)add(train,k,Math.max(0,(need[k]??0)-(q.gear[k]??0)))
+  }
+  // Air wings, launchers and fleets draw on the same stock.
+  if(f.air){
+    add(field,'aircraft',f.air.wings.reduce((n,w)=>n+w.max-w.planes,0)+40)
+    add(field,'missiles',60);add(field,'ships',2)
   }
   return {field,train}
 }
@@ -100,7 +114,7 @@ export function produce(f:Forces){
   for(const l of e.lines){
     l.short='';l.out=0
     if(!l.count)continue
-    const item=equipment[l.item],work=120*l.count*l.eff
+    const item=equipment[l.item],work=120*l.count*l.eff*(1+mod(f,'factory')-((f.nation?.dollars??0)<0?.1:0))
     const materials=work*item.materials/item.cost,rare=work*(l.gen||item.cost>=75?.08:0)
     const m=pool.materials/materials,r=rare?pool.rare/rare:1
     const ratio=Math.max(0,Math.min(1,m,r))
@@ -108,12 +122,12 @@ export function produce(f:Forces){
     pool.materials-=ratio*materials;pool.rare-=ratio*rare
     l.carry+=ratio*work/(item.cost*(l.gen?1.25:1))
     l.out=Math.floor(l.carry);l.carry-=l.out
-    l.eff=Math.min(1,l.eff+.02*ratio)
+    l.eff=Math.min(1,l.eff+.02*ratio*(1+mod(f,'efficiency')))
     add(e.stock,l.item,l.out);add(e.output,l.item,l.out)
     if(l.gen)add(e.modern,l.item,l.out)
   }
-  const fuel=Math.min(pool.energy,pool.Refinery*35)
-  e.fuel=Math.min(50000,(f.war?.fuel??e.fuel)+fuel)
+  const fuel=Math.min(pool.energy*8,pool.Refinery*refined)
+  e.fuel=Math.min(60000,(f.war?.fuel??e.fuel)+fuel)
   if(f.war)f.war.fuel=e.fuel
 }
 export function editCost(old:Template,next:Template){
@@ -167,7 +181,7 @@ export function deploy(f:Forces,map:ProvinceMap,q:Course){
   const e=f.industry!,{t,base}=e.designs[q.design],sheet=stats(t),ratio=completion(e,q)
   const army=f.armies[q.army]
   if(!army||!controls(f,army)||ratio<.5||q.men<sheet.men||q.days<1||!e.courses.includes(q))return false
-  const safe=(id:string)=>!f.hostile.includes(id)&&(!f.war||f.war.supply[id]>0)&&!f.war?.battles.some(b=>b.province===id)
+  const safe=(id:string)=>!held(f).has(id)&&(!f.war||f.war.supply[id]>0)&&!f.war?.battles.some(b=>b.province===id)
   // Recruit locally at a friendly hub on the objective's landmass. Field divisions
   // still have to march and cannot cross oceans through this deployment rule.
   const cmd=f.plans?.armies[q.army]
@@ -176,7 +190,7 @@ export function deploy(f:Forces,map:ProvinceMap,q:Course){
   if(objective){
     connected.add(objective)
     for(const id of connected)for(const n of adjacent(map,id)){
-      if(!f.hostile.includes(n.id))connected.add(n.id)
+      if(!held(f).has(n.id))connected.add(n.id)
     }
   }
   const hub=[...connected].filter(id=>{
@@ -214,7 +228,7 @@ function train(f:Forces,map:ProvinceMap){
         add(e.stock,k,-n);add(e.modern,k,modern);add(q.modern,k,-modern);add(q.gear,k,n)
       }
     }
-    if(completion(e,q)>=.5)q.days=Math.min(s.trainingDays,q.days+1)
+    if(completion(e,q)>=.5)q.days=Math.min(s.trainingDays,q.days+1+mod(f,'training'))
     if(q.days>=s.trainingDays&&completion(e,q)>=1)deploy(f,map,q)
   }
 }
@@ -226,7 +240,7 @@ export function reinforce(f:Forces){
   const converted=new Set<string>()
   for(const d of f.divisions.filter(d=>controls(f,d)&&d.strength&&d.supply>=50&&!d.retreat&&!d.battle).sort((a,b)=>priority(b)-priority(a))){
     const key=d.design??d.template,t=design(d),s=profile(d)
-    const rate=(t.role==='Garrison'?e.garrisons:e.reinforcement)*.05
+    const rate=(t.role==='Garrison'?e.garrisons:e.reinforcement)*.05*(1+mod(f,'reinforce'))
     const missing=Math.min(100-d.strength,rate*d.supply/100)
     if(missing>0){
       const n=Math.min(missing,e.men*100/s.men,...families.filter(k=>s.gear[k]).map(k=>available(e,k,t)*100/s.gear[k]!))
@@ -263,7 +277,7 @@ export function reinforce(f:Forces){
 export const buildCost=(kind:Project)=>factory(kind)?1800:kind==='Fieldworks'?120:600
 export function queueBuild(f:Forces,map:ProvinceMap,id:string,kind:Project){
   const e=f.industry!,p=map.byId[id],site=e.sites[p.state]
-  if(!site||f.hostile.includes(id)||f.war?.occupied.includes(p.state))throw Error('Choose a controlled province')
+  if(!site||held(f).has(id)||f.war?.occupied.includes(p.state))throw Error('Choose a controlled province')
   if(kind==='Port'&&!p.coastal||kind==='Shipyard'&&!map.regions[p.state].provinces.some(i=>map.byId[i].coastal))throw Error('Coastal site required')
   if(factory(kind)&&used(site)+e.build.filter(b=>factory(b.kind)&&map.byId[b.id].state===p.state).length>=site.slots)throw Error('No factory slots')
   const existing=kind==='Infrastructure'?site.Infrastructure:kind==='Fieldworks'?(f.war?.works??book(f).works)[id]??0:level(f,id,kind)
@@ -274,15 +288,15 @@ function build(f:Forces,map:ProvinceMap){
   const e=f.industry!,works=f.war?.works??book(f).works
   if(e.autoFort&&e.build.length<4){
     const id=f.plans?.lines.filter(l=>l.kind==='Line').flatMap(l=>l.cells).find(id=>
-      e.sites[map.byId[id].state]&&!f.hostile.includes(id)&&!f.war?.occupied.includes(map.byId[id].state)&&
+      e.sites[map.byId[id].state]&&!held(f).has(id)&&!f.war?.occupied.includes(map.byId[id].state)&&
       (works[id]??0)<5&&!e.build.some(b=>b.id===id))
     if(id)queueBuild(f,map,id,'Fieldworks')
   }
-  let work=capacity(f).Civil
+  let work=capacity(f).Civil*(1+mod(f,'construction'))
   for(const b of [...e.build]){
     const state=map.byId[b.id].state
-    if(f.hostile.includes(b.id)||f.war?.occupied.includes(state))continue
-    const n=Math.min(work,buildCost(b.kind)-b.work,60)
+    if(held(f).has(b.id)||f.war?.occupied.includes(state))continue
+    const n=Math.min(work,buildCost(b.kind)-b.work,60*(b.kind==='Fieldworks'?1+mod(f,'works'):1))
     b.work+=n;work-=n
     if(b.work<buildCost(b.kind))continue
     const site=e.sites[state]
@@ -297,9 +311,32 @@ export function industryDay(f:Forces,map:ProvinceMap){
   const e=f.industry!
   e.issued={}
   // Recruitment is independent of civil factories diverted to trade.
-  e.men+=Object.entries(e.sites).reduce((n,[id,s])=>n+(f.war?.occupied.includes(id)?0:s.slots),0)
+  e.men+=Math.round(Object.entries(e.sites).reduce((n,[id,s])=>n+(f.war?.occupied.includes(id)?0:s.slots),0)*(1+mod(f,'manpower')))
   e.xp+=Object.values(f.plans?.armies??{}).filter(c=>c.primary==='Exercise').length*.25
   e.xp+=Math.min(5,((f.war?.losses??0)-e.previousLoss)/500)
   e.previousLoss=f.war?.losses??0
   produce(f);build(f,map);reinforce(f);train(f,map)
+}
+
+/** Economy assistant: keep fuel, orbital defense and new divisions moving without micromanagement. */
+export function assistIndustry(f:Forces,map:ProvinceMap){
+  const e=f.industry!,cap=capacity(f),w=f.war,safe=(id:string)=>!held(f).has(id)&&!w?.occupied.includes(map.byId[id].state)
+  const fuel=w?.fuel??e.fuel,building=(k:Project)=>e.build.filter(b=>b.kind===k).length
+  const place=(kind:Project,near?:string)=>{
+    const options=Object.keys(e.sites).filter(s=>used(e.sites[s])<e.sites[s].slots).map(s=>map.regions[s].provinces[0]).filter(safe)
+    const id=near??options[(e.build.length*7+f.hour/24)%Math.max(1,options.length)|0]
+    if(id)try{queueBuild(f,map,id,kind)}catch{/* A full or lost site simply waits for the next pass. */}
+  }
+  const facilities=Object.entries(e.assets).filter(([id])=>safe(id)).reduce((n,[,a])=>n+(a.Facility??0),0)
+  if(facilities+building('Facility')<2)place('Facility',f.campaign&&safe(f.campaign.capital)?f.campaign.capital:undefined)
+  if(fuel<12000&&building('Refinery')<3)place('Refinery')
+  if(e.build.length<5)place(cap.Arsenal<cap.Civil*.7?'Arsenal':'Civil')
+  // Feed the thinnest armies first, leaning on infantry with a mobile reserve.
+  const pending=(a:number)=>e.courses.filter(q=>q.army===a).length
+  const armies=f.armies.filter(a=>controls(f,a)&&(!f.occupation||a.divisions.length)).sort((a,b)=>a.divisions.length+pending(a.id)-b.divisions.length-pending(b.id))
+  for(let i=0;i<4&&e.courses.length<30&&e.men>(f.occupation?12000:60000);i++){
+    const a=armies[i]
+    if(!a||a.divisions.length+pending(a.id)>=26)break
+    recruit(f,(f.hour/24+i)%4===0&&fuel>8000?'mobile':'infantry',a.id,1)
+  }
 }

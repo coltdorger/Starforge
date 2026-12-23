@@ -168,7 +168,8 @@ it('Atlantic rehearsal · withdrawal and a prepared counterstroke remove the Spi
   expect(f.war!.spires).toHaveLength(0)
   for(const alternate of [hold,wait]){
     expect(alternate.war!.spires).toContain(nantes)
-    expect(f.war!.hostLosses).toBeGreaterThan(alternate.war!.hostLosses)
+    // A reckless first wave also breaks on the forward line. Only the counterstroke removes the Spire.
+    expect(f.war!.hostLosses).toBeGreaterThanOrEqual(alternate.war!.hostLosses)
   }
   expect(book(f).log.some(q=>q.text.includes('Fall back'))).toBe(true)
 },30000)

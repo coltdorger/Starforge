@@ -1,6 +1,6 @@
 # Theater Command delivery roadmap
 
-**Current milestone · Phase 5**
+**Current milestone · Phases 6–9 and occupied Earth built, space chapter designed.** The phase sections below are the original plan. [Progress](PROGRESS.md) records what was delivered, what was simplified and what is still open.
 Use [Progress](PROGRESS.md) for the build record and [Build plan](07_BUILD_PLAN.md) for the original acceptance criteria. This document links the specifications, records deviations, and orders the next work. Future items below are commitments to test or design, not claims about shipped features.
 
 ## Specification register

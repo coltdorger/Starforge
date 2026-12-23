@@ -19,12 +19,15 @@ const president:Sector[]=[
   ['China',46,[5,14],3],['Pacific partners',24,[7],3],['South & Central Asia',20,[3],3],
   ['Middle East & North Africa',16,[9],2],['Americas',14,[15],1],['Sub-Saharan Africa',12,[1],2]
 ]
+/** States whose industry, ports and airfields answer to Washington. */
+const american=['ny','chi','la','sea','rock','tex','mia','alk','bas','pla','app','oz','hudson','neweng','jersey','ches','penn','erie','dakota','cascade','cal','delta','fla'].map(s=>'na_'+s)
 export function earthForces(map:ProvinceMap,mode:Forces['mode']):Forces{
   const groups=[
     ['West','Europe','S. Moreau'],['Atlantic','Americas','L. Davis'],
     ['South','Africa & Middle East','N. Diallo'],['East','Asia & Pacific','Y. Park']
   ].map(([name,theater,marshal])=>({name,theater,marshal,armies:[] as number[]}))
   const state:Forces={mode,hour:0,armies:[],divisions:[],groups,hostile:[]}
+  if(mode==='president')state.homeland=american.filter(id=>map.regions[id])
   // Do not deploy garrisons on isolated islands that have no port or supply route.
   const supplied=new Set(map.provinces.filter(p=>p.port||p.depot===3).map(p=>p.id))
   for(const id of supplied)for(const index of map.byId[id].neighbors){

@@ -6,9 +6,9 @@ try{
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
   p.setDefaultTimeout(8000)
-  const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('starforge.ops.5.unified.atlantic')))
+  const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('starforge.ops.6.unified.atlantic')))
   const click=k=>p.click('[data-tool="'+k+'"]')
-  const waitHour=n=>p.waitForFunction(n=>JSON.parse(localStorage.getItem('starforge.ops.5.unified.atlantic')||'{}').hour>=n,n,{timeout:45000})
+  const waitHour=n=>p.waitForFunction(n=>JSON.parse(localStorage.getItem('starforge.ops.6.unified.atlantic')||'{}').hour>=n,n,{timeout:45000})
   await p.goto(process.env.BASE_URL||'http://localhost:5173/')
   await p.click('#atlantic')
   await p.waitForSelector('[data-tool=orders]')

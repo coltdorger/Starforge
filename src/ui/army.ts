@@ -5,7 +5,15 @@ import rest from '../render/officers.png'
 import {officers,ranks} from '../data/ops/formations'
 import {earthForces} from '../data/ops/earthForces'
 import {battleUI} from './opsBattle'
-import {begin,campaignHour,ended,saveVersion} from '../ops/campaign'
+import {begin,campaignHour,ended,saveVersion,upgrade} from '../ops/campaign'
+import {abilities,ability} from '../ops/nation'
+import {assaultLanding} from '../ops/divisions'
+import {strike,strikeCheck} from '../ops/airsea'
+import {weapons} from '../data/ops/airsea'
+import {orders,type Kind} from '../data/ops/occupation'
+import {give,orderBlock} from '../ops/occupation'
+import {coach} from './coach'
+import {cue,prefs,savePrefs} from './prefs'
 import {economy} from './economy'
 import {enemy} from '../ops/warState'
 import {profile,pattern,commandFactor,controls,newArmy,moveGroup,order,reassign,stop,type Forces,type Division} from '../ops/divisions'
@@ -25,14 +33,15 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
   const demo=mode==='unified'&&new URLSearchParams(location.search).get('scenario')==='atlantic'
   const key='starforge.ops.'+saveVersion+'.'+mode+(demo?'.atlantic':'')
   const fresh=()=>demo?atlantic(map):begin(earthForces(map,mode),map,
-    map.provinces.find(p=>p.name===(mode==='unified'?'Geneva':'Washington D.C.'))!.id,mode==='unified'?'eu_par_04':'na_ny_01')
+    map.provinces.find(p=>p.name===(mode==='unified'?'Geneva':'Washington D.C.'))!.id,mode==='unified'?'eu_par_04':'na_ny_01',1+Math.floor(Math.random()*999999))
   let f=fresh()
   try{
-    const saved=localStorage.getItem(key)
+    // A campaign from the previous save format is brought forward, and the old copy is left in place.
+    const saved=localStorage.getItem(key)??(demo?null:localStorage.getItem('starforge.ops.5.'+mode))
     if(saved){
       const candidate:Forces=JSON.parse(saved)
-      if(candidate.mode===mode&&(demo||candidate.campaign?.version===saveVersion&&candidate.industry)&&
-          candidate.divisions.every(d=>map.byId[d.province]&&(enemy(d)||candidate.armies[d.army])))f=candidate
+      if(candidate.mode===mode&&(demo||[5,saveVersion].includes(candidate.campaign?.version??0)&&candidate.industry)&&
+          candidate.divisions.every(d=>map.byId[d.province]&&(enemy(d)||candidate.armies[d.army])))f=demo?candidate:upgrade(candidate,map)
     }
   }catch{ /* Private browsing may disable storage. */ }
   const selected=new Set<number>(),faces:Hit[]=[]
@@ -117,6 +126,7 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
       <div class="command-row"><button id="locate">Locate</button>${own?`<button id="hold">Hold</button><button id="release">Stop / release</button>`:''}</div>
       ${own?`<div class="command-row"><button id="march" aria-pressed="${!rail}">Tactical</button><button id="rail" aria-pressed="${rail}">Rail</button>
       <select id="assign" aria-label="Reassign divisions"><option value="">Assign…</option>${f.armies.filter(a=>controls(f,a)).map(a=>`<option value="${a.id}">${a.name}</option>`).join('')}</select></div>`:''}
+      ${own&&one&&f.nation?`<div class="command-row">${Object.entries(abilities).map(([k,x])=>`<button data-ability="${k}" title="${x.text}" ${f.nation!.command<x.cost?'disabled':''}>${x.name} ${x.cost}</button>`).join('')}</div>`:''}
       <div id="orders"></div>
       <div class="command-row"><input id="filter" placeholder="Find division or place" aria-label="Filter divisions"><select id="sort" aria-label="Sort divisions"><option value="id">Number</option><option value="province">Location</option><option value="cohesion">Cohesion</option></select></div>
       <div id="roster"></div>`
@@ -173,8 +183,28 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
   }
   const combat=battleUI(map,()=>f,focus,changed,pause,select,tell,invalidate)
   const plans=planning(map,edges,index,()=>f,state=>{f=state},selected,()=>{save();render()},refresh,tell,pause,()=>!speed)
-  const desk=demo?undefined:economy(map,()=>f,selected,pause,changed)
-  function render(){panel();bar();combat.update();plans.update();desk?.update();refresh()}
+  savePrefs()
+  function exportSave(){
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(f)],{type:'application/json'}))
+    a.download='starforge-'+mode+'-day'+Math.floor(f.hour/24)+'.json';a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000)
+  }
+  function importSave(){
+    const input=document.createElement('input')
+    input.type='file';input.accept='.json,application/json'
+    input.onchange=async()=>{
+      try{
+        const next:Forces=JSON.parse(await input.files![0].text())
+        if(next.mode!==mode||!next.industry||!next.campaign||!next.divisions.every(d=>map.byId[d.province]))throw Error()
+        f=upgrade(next,map);selected.clear();changed();tell('Campaign imported')
+      }catch{tell('That file is not a '+(mode==='unified'?'Unified Earth':'US President')+' campaign')}
+    }
+    input.click()
+  }
+  const desk=demo?undefined:economy(map,()=>f,selected,pause,changed,k=>combat.overlay(k),{save:exportSave,load:importSave})
+  const guide=demo?undefined:coach(map,()=>f,k=>desk!.open(k))
+  function render(){panel();bar();combat.update();plans.update();desk?.update();guide?.update();refresh()}
   function changed(){plans.invalidateUndo();save();render()}
   function target(e:Event,attr:string){return (e.target as HTMLElement).closest<HTMLElement>('[data-'+attr+']')}
   $('armyBar').onclick=e=>{
@@ -203,7 +233,11 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     dragArmy=-1;changed()
   }
   $('armyPanel').onclick=e=>{
-    const row=target(e,'division')
+    const row=target(e,'division'),skill=target(e,'ability')
+    if(skill){
+      try{ability(f,members()[0].army,skill.dataset.ability as keyof typeof abilities);changed()}catch(err){tell((err as Error).message)}
+      return
+    }
     if(row)select([Number(row.dataset.division)],e.shiftKey)
   }
   // Tiles are rebuilt after selection, so browser dblclick targets can disappear.
@@ -238,16 +272,30 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     for(let i=0;i<n;i++){
       const before=f.war?.history[0]?.id
       const stage=f.campaign?.stage,wave=f.campaign?.wave,wrecks=f.campaign?.wrecks.length
+      const under=f.occupation?.stage,swept=f.occupation?.sweeps.length??0
+      const news=f.nation?.news[0],agenda=f.nation?.agendas.length,crisis=f.nation?.crisis?.id,free=f.nation?.slots.filter(s=>!s).length
       campaignHour(f,map)
       if(f.campaign&&(stage!==f.campaign.stage||wave!==f.campaign.wave||wrecks!==f.campaign.wrecks.length)){
-        pause();tell(f.campaign.brief);break
+        cue(wrecks!==f.campaign.wrecks.length?'good':'alert');tell(f.campaign.brief)
+        if(prefs.pause.landing||ended(f)){pause();break}
+      }
+      if(f.occupation){
+        // A rising or its collapse rebuilds the order of battle, so old selections mean nothing.
+        if(under!==f.occupation.stage){selected.clear();cue('alert');tell(f.campaign!.brief);save();render();pause();break}
+        if(f.occupation.sweeps.length>swept&&prefs.pause.crisis&&!f.nation!.assist){cue('alert');tell(f.war!.reports.find(r=>r.includes('Sweep forming'))??'Sweep forming');pause();break}
+      }
+      if(f.nation){
+        const n=f.nation
+        if(n.news[0]!==news&&n.news[0]){tell(n.news[0].title);cue('page')}
+        if(prefs.pause.crisis&&n.crisis&&n.crisis.id!==crisis){pause();cue('alert');break}
+        if(prefs.pause.agenda&&(n.agendas.length!==agenda||n.slots.filter(s=>!s).length>free!)){pause();break}
       }
       if(demo&&f.hour===240){pause();tell(f.war!.reports[0]+' · Select the second army and mark an offensive with O');break}
-      if(!demo&&rate<168&&f.war?.history[0]?.id!==before){pause();break}
+      if(!demo&&prefs.pause.battle&&f.war?.history[0]?.id!==before){pause();break}
     }
-    for(const i of selected)if(!f.divisions[i].strength)selected.delete(i)
+    for(const i of selected)if(!f.divisions[i]?.strength)selected.delete(i)
     if(!selected.size)panel()
-    combat.tick();plans.update();desk?.update()
+    combat.tick();plans.update();desk?.update();guide?.update()
     save();bar();refresh()
     if(selected.size){
       updateOrders()
@@ -273,6 +321,7 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     tell(eta===f.hour?'At destination':`${rail?'Rail':'March'} to ${p.name} · ${eta-f.hour} h${speed?'':' · Press Space to run'}`)
     changed()
   }
+  if(f.occupation&&f.occupation.stage!=='Rise'&&!ended(f))combat.overlay('cells')
   render()
   if(demo){
     select(f.armies[0].divisions)
@@ -280,7 +329,38 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     if(f.hour<240)tell('Atlantic · Landing on day 11. Open Orders to review the withdrawal.')
   }
   return {
-    combat,plans,desk,canBuild:(id:string)=>!!f.industry?.sites[map.byId[id].state],
+    /** Orders available on a pinned province, depending on what is selected and stocked. */
+    actions(p:Province){
+      const list:{label:string,run:()=>void}[]=[]
+      const o=f.occupation
+      if(o&&!ended(f)&&o.cells[p.state]&&!o.cells[p.state].free){
+        for(const kind of Object.keys(orders) as Kind[])if(!orderBlock(f,map,kind,p.state))
+          list.push({label:orders[kind].name,run:()=>{
+            try{give(f,map,kind,p.state);tell(orders[kind].name+' · '+map.regions[p.state].name+' · '+orders[kind].days+' days');changed()}catch(err){tell((err as Error).message)}
+          }})
+        list.push({label:'Open in Resistance',run:()=>desk?.resist(p.state)})
+      }
+      if(!f.war||!f.air||ended(f)||o&&o.stage!=='Rise'||!f.hostile.includes(p.id))return list
+      for(const kind of ['cruise','nuclear'] as const){
+        if(kind==='nuclear'&&!f.nation?.research.includes('nuclear_release'))continue
+        list.push({label:kind==='cruise'?'Cruise strike':'Nuclear strike',run:()=>{
+          pause()
+          const err=strikeCheck(f,map,kind,p.id)
+          if(err){tell(err);return}
+          if(!confirm(weapons[kind].name+' at '+p.name+'?'+(kind==='nuclear'?' Fallout will cover the province and its neighbours for 60 days, and the fleet may answer with an asteroid.':' Uses '+weapons[kind].missiles+' missiles.')))return
+          strike(f,map,kind,p.id);cue('strike');tell(f.war!.reports[0]);changed()
+        }})
+      }
+      if(selected.size&&can())for(const by of ['sea','air'] as const){
+        if(by==='sea'&&!p.coastal||by==='air'&&!members().every(d=>d.template==='airborne'))continue
+        list.push({label:by==='sea'?'Land here':'Drop here',run:()=>{
+          const err=assaultLanding(f,map,[...selected],p.id,by)
+          tell(err??(by==='sea'?'Embarking for ':'Dropping on ')+p.name);if(!err)changed()
+        }})
+      }
+      return list
+    },
+    combat,plans,desk,canBuild:(id:string)=>(!f.occupation||f.occupation.stage==='Rise')&&!!f.industry?.sites[map.byId[id].state],
     draw(ctx:CanvasRenderingContext2D,position:(x:number,y:number)=>number[],z:number){
       plans.draw(ctx,position,z)
       paintForces(ctx,f,map,position,z,selected,faces)
@@ -298,6 +378,10 @@ export function armyUI(map:ProvinceMap,mode:Forces['mode'],focus:(p:Province)=>v
     key(e:KeyboardEvent){
       if(desk?.active()||plans.key(e))return
       if(e.key==='Escape')select([])
+      if(desk&&/^[0-9]$/.test(e.key)&&!e.repeat){const tab=desk.tabs()[e.key==='0'?9:+e.key-1];if(tab)desk.open(tab);return}
+      if(e.key.toLowerCase()==='c'&&f.occupation)combat.overlay('cells')
+      if(e.key.toLowerCase()==='a'&&f.air)combat.overlay('air')
+      if(e.key.toLowerCase()==='v'&&f.air)combat.overlay('sea')
       if(e.key.toLowerCase()==='s'&&f.war)$('supplyMode').click()
       if(e.code==='Space'&&!e.repeat){e.preventDefault();toggle()}
       if(e.key.toLowerCase()==='n'&&!e.repeat)create()

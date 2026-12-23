@@ -1,17 +1,30 @@
 import {officers} from '../data/ops/formations'
 import {profile,pattern,order,controls,type Forces,type Division} from './divisions'
 import {distance,terrain,type ProvinceMap} from './map'
-import {active,enemy,adjacent} from './warState'
+import {active,enemy,adjacent,held} from './warState'
 import {detach,engage,fight,roster,finish} from './battle'
+import {mod} from './nationState'
 import {assign,available,book,command,contactEdges,guardTargets,lineBy,note,unique,
   type Command,type Line,type Trigger,type Offensive} from './plans'
 
 const people=(f:Forces,a:number)=>f.armies[a].divisions.map(i=>f.divisions[i]).filter(d=>d.strength>0)
 const mean=(ds:Division[],k:'strength'|'cohesion'|'supply')=>ds.reduce((sum,d)=>sum+d[k],0)/Math.max(1,ds.length)
 const km=(map:ProvinceMap,x:string,y:string)=>distance(map.byId[x].center,map.byId[y].center)
-const at=(f:Forces,id:string)=>f.divisions.filter(d=>active(d)&&d.province===id)
+// Positions do not change while the staff is thinking, so one index serves the whole pass.
+let places:{f:Forces,map:Map<string,Division[]>}|undefined
+const none:Division[]=[]
+const at=(f:Forces,id:string)=>places?.f===f?places.map.get(id)??none:f.divisions.filter(d=>d.province===id&&active(d))
+function locate(f:Forces){
+  const map=new Map<string,Division[]>()
+  for(const d of f.divisions)if(active(d)){
+    const list=map.get(d.province)
+    if(list)list.push(d)
+    else map.set(d.province,[d])
+  }
+  places={f,map}
+}
 const targets=(p:Offensive)=>p.phases[p.stage]??p.objectives
-const friendly=(f:Forces,id:string)=>!f.hostile.includes(id)
+const friendly=(f:Forces,id:string)=>!held(f).has(id)
 const nearby=(map:ProvinceMap,cells:string[])=>unique(cells.flatMap(id=>adjacent(map,id).map(e=>e.id)))
 const facing=(f:Forces,map:ProvinceMap,l:Line)=>unique([...l.cells,...nearby(map,l.cells)]).filter(id=>!friendly(f,id))
 
@@ -53,7 +66,8 @@ function dispatch(f:Forces,map:ProvinceMap,d:Division,id:string,reason:string,ra
   if(d.move?.path.at(-1)===id)return true
   const blocked=d.blockedRoute
   if(!withdraw&&blocked?.from===d.province&&blocked.to===id&&blocked.retry>f.hour)return false
-  if(map.landmass?.[d.province]!==map.landmass?.[id]||(!rail||order(f,map,[d.id],id,true,true))&&order(f,map,[d.id],id,false,true)){
+  const long=km(map,d.province,id)>260
+  if(map.landmass?.[d.province]!==map.landmass?.[id]&&!f.air||(!rail&&!long||order(f,map,[d.id],id,true,true))&&order(f,map,[d.id],id,false,true)){
     d.blockedRoute={from:d.province,to:id,retry:f.hour+24}
     note(f,d.army,'No land route to '+map.byId[id].name,d)
     return false
@@ -61,7 +75,7 @@ function dispatch(f:Forces,map:ProvinceMap,d:Division,id:string,reason:string,ra
   delete d.blockedRoute
   if(withdraw&&d.move){
     d.move.withdrawal=true
-    if(!d.move.strategic)d.move.due=d.move.due.map(n=>f.hour+Math.ceil((n-f.hour)*.65))
+    if(!d.move.strategic)d.move.due=d.move.due.map(n=>f.hour+Math.ceil((n-f.hour)*.65*(1-Math.min(.4,mod(f,'withdraw')))))
   }
   note(f,d.army,reason+' → '+map.byId[id].name,d)
   return true
@@ -213,15 +227,42 @@ function distribute(f:Forces,map:ProvinceMap,a:number,c:Command,l?:Line){
   }
 }
 
+/** Copy only what one engagement can change. The staff rolls its own dice and cannot see the real ones. */
+function sandbox(f:Forces,id:string,troops:Division[]):Forces{
+  const w=f.war!,divisions=f.divisions.slice(),armies=f.armies.slice()
+  const battles=structuredClone(w.battles),busy=new Set(battles.flatMap(b=>[...roster(b.attack),...roster(b.defense)]))
+  for(const d of f.divisions)if(d.province===id&&d.strength||busy.has(d.id)||troops.includes(d)){
+    divisions[d.id]=structuredClone(d)
+    if(d.army>=0)armies[d.army]={...f.armies[d.army]}
+  }
+  return {...f,divisions,armies,industry:f.industry&&{...f.industry,loss:{...f.industry.loss}},
+    war:{...w,battles,history:[],reports:[],seed:(w.seed^(f.hour*2654435761))>>>0}}
+}
 // Use the live exchange and retreat rules on a private snapshot, without recursive staff decisions.
 export function estimate(f:Forces,map:ProvinceMap,id:string,troops:Division[]){
   if(!f.war||!at(f,id).some(enemy))return {odds:1,losses:0,hours:0}
-  const copy=structuredClone(f)
+  const copy=sandbox(f,id,troops)
   const b=engage(copy,map,id,troops.map(d=>copy.divisions[d.id]))
   if(!b)return {odds:0,losses:0,hours:0}
   const start=b.hours
   while(!b.outcome&&b.hours-start<72)fight(copy,map,b)
   return {odds:b.outcome==='Attack'?1:b.outcome==='Defense'?0:.5,losses:copy.war!.losses-f.war.losses,hours:b.hours-start}
+}
+
+/** Chance of each result for a battle in progress, sampled with dice the real battle will not use. */
+export function odds(f:Forces,map:ProvinceMap,id:number,samples=24){
+  const real=f.war?.battles.find(b=>b.id===id)
+  if(!real)return
+  let attack=0,defense=0,hours=0,losses=0
+  for(let i=0;i<samples;i++){
+    const copy=sandbox(f,real.province,[])
+    copy.war!.seed=(copy.war!.seed^Math.imul(i+1,0x9e3779b1))>>>0
+    const b=copy.war!.battles.find(x=>x.id===id)!
+    while(!b.outcome&&b.hours-real.hours<72)fight(copy,map,b)
+    attack+=Number(b.outcome==='Attack');defense+=Number(b.outcome==='Defense')
+    hours+=b.hours-real.hours;losses+=copy.war!.losses-f.war!.losses
+  }
+  return {attack:attack/samples,defense:defense/samples,open:1-(attack+defense)/samples,hours:hours/samples,losses:losses/samples}
 }
 
 function assault(f:Forces,map:ProvinceMap,a:number,c:Command,p:Offensive){
@@ -276,7 +317,7 @@ function assault(f:Forces,map:ProvinceMap,a:number,c:Command,p:Offensive){
     const end=route.findIndex(id=>goals.includes(id))
     const dest=(p.stage<p.phases.length?route.slice(0,end+1):route).find(id=>!friendly(f,id))??goals[d.id%goals.length]
     if(!friendly(f,d.province))continue
-    if(map.landmass?.[d.province]!==map.landmass?.[dest]){
+    if(map.landmass?.[d.province]!==map.landmass?.[dest]&&!f.air){
       d.blockedRoute={from:d.province,to:dest,retry:f.hour+24}
       note(f,d.army,'No land route to '+map.byId[dest].name,d)
       continue
@@ -324,7 +365,7 @@ function prepare(f:Forces,map:ProvinceMap,a:number,c:Command){
     const r=readiness(f,map,a)
     const planning=officers[f.armies[a].commander].planning
     const signals=people(f,a).some(d=>pattern(d).support.includes('signals'))
-    if(r.ready)p.prep=Math.min(.3,p.prep+(.02/24)*(1+planning/50+(signals?.1:0))*r.ready/Math.max(1,r.total))
+    if(r.ready)p.prep=Math.min(.3+mod(f,'prepCap'),p.prep+(.02/24)*(1+mod(f,'prepRate'))*(1+planning/50+(signals?.1:0))*r.ready/Math.max(1,r.total))
   }else if(p.state==='Regroup'){
     const r=readiness(f,map,a)
     if(f.hour-(p.started??0)>=12&&r.cohesion>=60&&r.supply>=75)p.state='Executing'
@@ -346,12 +387,44 @@ function fortify(f:Forces){
     if(data.construction[id]>=96){works[id]=(works[id]??0)+1;data.construction[id]=0}
   }
 }
+/** Local attacks along sectors painted Attack or Probe. Empty ground is reoccupied without stripping the line. */
+function push(f:Forces,map:ProvinceMap,a:number,l:Line){
+  const army=people(f,a),taken=held(f),going=new Set(f.divisions.filter(d=>d.move&&!enemy(d)).map(d=>d.move!.path[0]))
+  for(const id of l.cells){
+    const posture=l.paint[id]??l.posture
+    if(!['Attack','Probe'].includes(posture))continue
+    const group=army.filter(d=>d.province===id&&available(d)&&!d.move&&d.cohesion>=(posture==='Attack'?65:75)&&d.supply>=50)
+      .sort((x,y)=>y.cohesion-x.cohesion)
+    if(!group.length)continue
+    const goals=adjacent(map,id).filter(e=>taken.has(e.id)).map(e=>({id:e.id,foe:at(f,e.id).filter(enemy)}))
+      .sort((x,y)=>x.foe.length-y.foe.length||map.byId[y.id].objective-map.byId[x.id].objective)
+    const open=goals.filter(g=>!g.foe.length&&!going.has(g.id))
+    if(open.length){
+      const spare=group.filter(d=>pattern(d).role!=='Garrison')
+      for(const g of open)if(spare.length>(goals.some(x=>x.foe.length)?1:0))dispatch(f,map,spare.pop()!,g.id,'Reoccupy')
+      continue
+    }
+    const goal=goals[0]
+    if(!goal)continue
+    // Neighbours on the same objective join in, so attacks arrive from several sides.
+    const force=army.filter(d=>available(d)&&!d.move&&d.cohesion>=65&&d.supply>=50&&pattern(d).role!=='Garrison'&&
+      adjacent(map,goal.id).some(e=>e.id===d.province))
+    if(posture==='Probe')force.splice(1)
+    if(!force.length||posture==='Attack'&&force.length<goal.foe.length*.8)continue
+    if(estimate(f,map,goal.id,force).odds>=(posture==='Attack'?1:.5))for(const d of force)dispatch(f,map,d,goal.id,posture)
+  }
+}
 export function staffHour(f:Forces,map:ProvinceMap){
+  if(!f.plans)return
+  locate(f)
+  try{staffPass(f,map)}finally{places=undefined}
+}
+function staffPass(f:Forces,map:ProvinceMap){
   if(!f.plans)return
   if(!f.industry)fortify(f)
   for(const [key,c] of Object.entries(f.plans.armies)){
     const a=Number(key)
-    if(!controls(f,f.armies[a]))continue
+    if(!controls(f,f.armies[a])&&!c.auto)continue
     let l=lineBy(f,c.line)
     if(c.rear)demolition(f,map,a,c)
     if(l&&!c.rear&&c.chain.includes(l.id)&&c.chain.at(-1)!==l.id&&l.triggers.some(t=>triggered(f,map,a,t))){
@@ -393,16 +466,6 @@ export function staffHour(f:Forces,map:ProvinceMap){
           for(const d of group)dispatch(f,map,d,id,'Reduce pocket')
       }
     }
-    if(l&&f.war&&(!c.plan||['Complete','Cancelled'].includes(c.plan.state))){
-      for(const id of l.cells){
-        const posture=l.paint[id]??l.posture
-        if(!['Attack','Probe'].includes(posture))continue
-        const group=people(f,a).filter(d=>available(d)&&!d.move&&d.province===id&&d.cohesion>=75)
-        const goal=adjacent(map,id).find(e=>!friendly(f,e.id))
-        if(!goal||!group.length)continue
-        if(posture==='Probe')group.splice(1)
-        if(estimate(f,map,goal.id,group).odds>=.5)for(const d of group)dispatch(f,map,d,goal.id,posture)
-      }
-    }
+    if(l&&f.war&&(f.hour+a)%6===0&&(!c.plan||['Complete','Cancelled','Waiting'].includes(c.plan.state)))push(f,map,a,l)
   }
 }

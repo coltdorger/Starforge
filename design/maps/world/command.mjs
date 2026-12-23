@@ -8,7 +8,7 @@ try{
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
   const click=selector=>p.locator(selector).click()
-  const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('starforge.ops.5.unified')))
+  const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('starforge.ops.6.unified')))
   const paris='[data-division="8"]'
   const locate=async()=>{
     await click('[data-army="0"]')
@@ -19,7 +19,7 @@ try{
   await p.goto(process.env.BASE_URL||'http://localhost:5173/')
   await click('#opsEarth')
   await locate()
-  await p.mouse.click(814,322,{button:'right'})
+  await p.mouse.click(814,338,{button:'right'})
   assert.match(await p.innerText('#notice'),/March to Dijon/)
   const march=(await read()).divisions[8].move
   assert.ok(march.due[0]>1)
@@ -37,8 +37,8 @@ try{
   await click('#restart')
   await locate()
   await click('#rail')
-  await p.mouse.move(683,299);await p.mouse.down()
-  await p.mouse.move(815,322,{steps:10});await p.mouse.up()
+  await p.mouse.move(683,315);await p.mouse.down()
+  await p.mouse.move(815,338,{steps:10});await p.mouse.up()
   assert.match(await p.innerText('#notice'),/Rail to Dijon/)
   const rail=(await read()).divisions[8].move
   assert.ok(rail.strategic&&rail.due.at(-1)<march.due.at(-1))

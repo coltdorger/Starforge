@@ -1,6 +1,8 @@
 import {balance as cfg} from '../data/ops/combat'
+import {occupation as ground} from '../data/ops/occupation'
 import {profile,type Forces,type Division} from './divisions'
 import {terrain,type ProvinceMap} from './map'
+import {mod} from './nationState'
 import {adjacent,enemy,report,shortage} from './warState'
 
 export function loss(f:Forces,d:Division,amount:number,reason:string){
@@ -27,6 +29,28 @@ export function loss(f:Forces,d:Division,amount:number,reason:string){
   report(f,d.name+' · '+reason)
 }
 
+type Reach={radius:number,alien:boolean,cells:[string,number][],edge:string[]}
+const reaches=new WeakMap<ProvinceMap,Map<string,Reach>>()
+/** Terrain cost from a source to every cell it can feed. Reused until control changes inside its reach. */
+function spread(map:ProvinceMap,held:Set<string>,root:string,radius:number,alien:boolean){
+  let cache=reaches.get(map)
+  if(!cache)reaches.set(map,cache=new Map())
+  const old=cache.get(root)
+  if(old&&old.radius===radius&&old.alien===alien&&old.cells.every(([id])=>held.has(id)===alien)&&old.edge.every(id=>held.has(id)!==alien))return old.cells
+  const costs=new Map([[root,0]]),open=[root],edge=new Set<string>()
+  for(const id of open){
+    for(const {id:next,b} of adjacent(map,id)){
+      if(held.has(next)!==alien){edge.add(next);continue}
+      const river=b.type==='river_major'?1:b.type==='river_minor'?.5:0
+      const cost=costs.get(id)!+Math.max(.6,terrain[map.byId[next].terrain][0]+river-(alien?0:b.road*.15))
+      if(cost>=radius||cost>=(costs.get(next)??Infinity))continue
+      costs.set(next,cost);open.push(next)
+    }
+  }
+  const cells=[...costs]
+  cache.set(root,{radius,alien,cells,edge:[...edge]})
+  return cells
+}
 // Widest path, so a longer high-level rail route beats a short single-track spur.
 export function updateSupply(f:Forces,map:ProvinceMap){
   const assets=f.industry?.assets
@@ -40,6 +64,8 @@ export function updateSupply(f:Forces,map:ProvinceMap){
     demand[d.province]=(demand[d.province]??0)+profile(d).supply*(d.battle?1.4:1)
   }
   if(!held.has(w.capital))rail[w.capital]=3
+  // Every surviving mega city can feed its own continent's railways.
+  if(f.nation)for(const p of land)if(p.objective===50&&!held.has(p.id))rail[p.id]=3
   const queue=Object.keys(rail)
   for(const id of queue){
     for(const {id:next,b} of adjacent(map,id)){
@@ -59,7 +85,7 @@ export function updateSupply(f:Forces,map:ProvinceMap){
     }
     const port=(p.port||assets?.[id]?.Port)&&!w.closedPorts.includes(id)?cfg.portCapacity:0
     const air=(p.airfield||assets?.[id]?.Airfield)&&w.airDrops.includes(id)?100:0
-    const flow=id===w.capital?w.capacity:Math.min(w.capacity,(rail[id]??0)*cfg.railCapacity)
+    const flow=id===w.capital?w.capacity:Math.min(w.capacity,(rail[id]??0)*cfg.railCapacity*(1+mod(f,'rail')))
     if(id===w.capital||port||air||(p.depot||assets?.[id]?.Depot)&&flow)sources.set(id,Math.max(port,air,flow))
   }
   // Connectivity is separate from practical reach. A distant connected province can run short.
@@ -72,29 +98,22 @@ export function updateSupply(f:Forces,map:ProvinceMap){
   const elapsed=w.updated<0?0:(f.hour-w.updated)/24
   w.pockets=[]
   for(const p of land){
+    // An occupation force lives off the land it holds, badly.
+    if(f.occupation&&held.has(p.id))value[p.id]=ground.local
     if(!connected.has(p.id))w.pockets.push(p.id)
     else if(!held.has(p.id))value[p.id]=cfg.local+Math.min(30,p.objective)+(p.depot+(assets?.[p.id]?.Depot??0))*15
   }
   // A source contributes once per destination along its cheapest terrain path.
   function push(root:string,budget:number,alien:boolean){
-    const radius=alien?cfg.supplyRadius+w.adaptation:cfg.supplyRadius+(w.trucks[root]??0)+(assets?.[root]?.Depot??0)+((f.industry?.sites[map.byId[root].state]?.Infrastructure??1)-1)*.25
-    const costs=new Map([[root,0]]),open=[root]
-    for(const id of open){
-      for(const {id:next,b} of adjacent(map,id)){
-        if(held.has(next)!==alien)continue
-        const p=map.byId[next]
-        const river=b.type==='river_major'?1:b.type==='river_minor'?.5:0
-        const cost=costs.get(id)!+Math.max(.6,terrain[p.terrain][0]+river-(alien?0:b.road*.15))
-        if(cost>=radius||cost>=(costs.get(next)??Infinity))continue
-        costs.set(next,cost);open.push(next)
-      }
-    }
+    const radius=alien?cfg.supplyRadius+w.adaptation:cfg.supplyRadius+mod(f,'supplyRange')+(w.trucks[root]??0)+(assets?.[root]?.Depot??0)+((f.industry?.sites[map.byId[root].state]?.Infrastructure??1)-1)*.25
+    const costs=spread(map,held,root,radius,alien)
     let load=0
     for(const [id,c] of costs)load+=(demand[id]??0)/(1-c/radius)
     const available=alien?budget:budget+(w.stock[root]??0)
     const share=Math.min(1,available/Math.max(1,load))
     for(const [id,c] of costs){
-      const delivered=Math.min(available*(1-c/radius),Math.max(demand[id]??0,100*(1-c/radius))*share)
+      const cut=alien?1-(f.air?.cut[map.byId[id].state]??0):1
+      const delivered=cut*Math.min(available*(1-c/radius),Math.max(demand[id]??0,100*(1-c/radius))*share)
       value[id]=(value[id]??0)+delivered
     }
     if(!alien)w.stock[root]=Math.max(0,Math.min(cfg.stock,(w.stock[root]??0)+(budget-load)*elapsed))
@@ -110,7 +129,7 @@ export function updateSupply(f:Forces,map:ProvinceMap){
 }
 export function sustain(f:Forces,d:Division){
   const effects=shortage(d.supply)
-  if((d.move||d.battle)&&!enemy(d))f.war!.fuel=Math.max(0,f.war!.fuel-profile(d).fuel/24)
+  if((d.move||d.battle)&&!enemy(d))f.war!.fuel=Math.max(0,f.war!.fuel-profile(d).fuel/24*(1+mod(f,'fuelUse')))
   d.isolated=d.supply===0?(d.isolated??0)+1:0
   if(d.isolated>=cfg.zeroHours){loss(f,d,100,'Surrendered');return}
   if(effects.attrition)loss(f,d,effects.drain?.09:.025,'Attrition')
