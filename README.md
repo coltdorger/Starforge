@@ -1,6 +1,27 @@
 # Starforge
 
-An original real-time grand strategy game set in space, played in the browser.
+**A grand strategy game about the defense of Earth, for Windows and Mac.** Three Elven fleets hang in orbit. You have 120 days to steer your nation, build your armies and draw your fronts. Then they land.
+
+![The title screen of Starforge](https://github.com/coltdorger/Starforge/releases/download/playtest-0.1.2/title.jpg)
+
+### [Download the newest playtest](https://github.com/coltdorger/Starforge/releases/latest)
+
+It is free and unfinished, and your opinion shapes what comes next. The download page says how to install it and what your computer will warn you about.
+
+- **Unified Earth** and **US President**: two campaigns against the landing, with industry, research, government, air, sea, trenches, and battles you can watch on the ground
+- **Occupied Earth**: the war is lost, and you lead the resistance
+- **Training**: twelve short lessons, and a handbook with search
+
+![War on the map](https://github.com/coltdorger/Starforge/releases/download/playtest-0.1.2/war.jpg)
+
+Found a problem, or got bored somewhere? Please [write it down here](https://github.com/coltdorger/Starforge/issues/new). *Report* on the title screen makes a file you can attach.
+
+---
+
+# The first version, in the browser
+
+Everything below, and all the code in this repository, belongs to the first version of the game, which ran in a browser. The game for Windows and Mac grew out of it.
+
 
 Play **Chapter 1, Defense of Earth**. You have 120 days to
 prepare for an Elven invasion, then you fight to hold six mega cities and take the planet back.
