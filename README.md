@@ -1,18 +1,27 @@
 # Starforge
 
-**A grand strategy game about the defense of Earth, for Windows and Mac.** Three Elven fleets hang in orbit. You have 120 days to steer your nation, build your armies and draw your fronts. Then they land.
+**A grand strategy game about the defense of Earth, and about what comes after it. For Windows and Mac.** Three Elven fleets hang in orbit. You have 120 days to steer your nation, build your armies and draw your fronts. Then they land. And when they are beaten, a second chapter begins.
 
-![The title screen of Starforge](https://github.com/coltdorger/Starforge/releases/download/playtest-0.1.2/title.jpg)
+![A town on the Moon](https://github.com/coltdorger/Starforge/releases/download/playtest-0.2.0/colony.jpg)
 
 ### [Download the newest playtest](https://github.com/coltdorger/Starforge/releases/latest)
 
 It is free and unfinished, and your opinion shapes what comes next. The download page says how to install it and what your computer will warn you about.
 
+**Chapter 1: Defense of Earth**
+
 - **Unified Earth** and **US President**: two campaigns against the landing, with industry, research, government, air, sea, trenches, and battles you can watch on the ground
 - **Occupied Earth**: the war is lost, and you lead the resistance
-- **Training**: twelve short lessons, and a handbook with search
+- **Training**: twelve short lessons
 
-![War on the map](https://github.com/coltdorger/Starforge/releases/download/playtest-0.1.2/war.jpg)
+**Chapter 2: The Long Road Out**
+
+- A hundred years: rebuild the burned Earth, launch rockets, put stations together, found towns on the Moon and on Mars
+- Draw your own ships and send them through a solar system that moves as the real one does
+- Look into the dark with telescopes, and fight one last war in space
+
+![A station with 24 ports](https://github.com/coltdorger/Starforge/releases/download/playtest-0.2.0/station.jpg)
+![War on the map](https://github.com/coltdorger/Starforge/releases/download/playtest-0.2.0/war.jpg)
 
 Found a problem, or got bored somewhere? Please [write it down here](https://github.com/coltdorger/Starforge/issues/new). *Report* on the title screen makes a file you can attach.
 
