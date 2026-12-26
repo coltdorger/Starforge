@@ -61,7 +61,7 @@ Choose **Training** on the title screen if you are new. The twelve short lessons
 
 **Chapter 1: Defense of Earth.** Three Elven fleets hang in orbit. You have 120 days to steer your nation, build your armies and draw your fronts. Then they land. Lead a united Earth, be the president of the United States, or lead the resistance after the war is lost. You can watch the battles on the ground.
 
-**Chapter 2: The Long Road Out.** A hundred years to rebuild the burned Earth, build giant stations, found towns on the Moon and on Mars, and win one last war in space. You can watch its battles from among the ships.
+**Chapter 2: The Long Road Out.** A hundred years to rebuild the burned Earth and make it rich again, build giant stations, found towns on the Moon and on Mars, and win one last war in space. You can watch its battles from among the ships.
 
 ![A space battle over the Earth](pictures/among.jpg)
 ![A battle on the ground](pictures/battle.jpg)
