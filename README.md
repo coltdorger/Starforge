@@ -11,6 +11,8 @@
 
 Click the button for your computer. The download starts right away. It is free and needs no account.
 
+**Newest version: 0.4.0**, December 26, 2026. [What is new](https://github.com/coltdorger/Starforge/releases/latest)
+
 **You are on a phone?** The game needs a computer. Open this page there: `github.com/coltdorger/Starforge`
 
 ## 2. Install
@@ -66,6 +68,8 @@ Choose **Training** on the title screen if you are new. The twelve short lessons
 ![A space battle over the Earth](pictures/among.jpg)
 ![A battle on the ground](pictures/battle.jpg)
 ![A town on the Moon](pictures/moon-town.jpg)
+
+**New in 0.4:** make the whole Earth rich again with the new page *Industry*, watch space battles from among the ships, and try one right away with *New: battle in space* on the title screen.
 
 This is a playtest: unfinished, and your opinion shapes it. [What is new](https://github.com/coltdorger/Starforge/releases/latest) · [Report a problem or an idea](https://github.com/coltdorger/Starforge/issues/new)
 
