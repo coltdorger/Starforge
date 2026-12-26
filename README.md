@@ -2,8 +2,6 @@
 
 **Defend the Earth. Then build the road to the stars.** A free strategy game for Windows and Mac.
 
-![A giant station over the Earth](pictures/station.jpg)
-
 ## 1. Download
 
 <p>
@@ -12,6 +10,8 @@
 </p>
 
 Click the button for your computer. The download starts right away. It is free and needs no account.
+
+**You are on a phone?** The game needs a computer. Open this page there: `github.com/coltdorger/Starforge`
 
 ## 2. Install
 
@@ -56,6 +56,8 @@ Choose **Training** on the title screen if you are new. The twelve short lessons
 ---
 
 ## What the game is
+
+![A giant station over the Earth](pictures/station.jpg)
 
 **Chapter 1: Defense of Earth.** Three Elven fleets hang in orbit. You have 120 days to steer your nation, build your armies and draw your fronts. Then they land. Lead a united Earth, be the president of the United States, or lead the resistance after the war is lost. You can watch the battles on the ground.
 
