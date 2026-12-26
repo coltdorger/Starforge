@@ -1,134 +1,69 @@
 # Starforge
 
-**A grand strategy game about the defense of Earth, and about what comes after it. For Windows and Mac.** Three Elven fleets hang in orbit. You have 120 days to steer your nation, build your armies and draw your fronts. Then they land. And when they are beaten, a second chapter begins.
+**Defend the Earth. Then build the road to the stars.** A free strategy game for Windows and Mac.
 
-![A town on the Moon](https://github.com/coltdorger/Starforge/releases/download/playtest-0.2.0/colony.jpg)
+![A giant station over the Earth](pictures/station.jpg)
 
-### [Download the newest playtest](https://github.com/coltdorger/Starforge/releases/latest)
+## 1. Download
 
-It is free and unfinished, and your opinion shapes what comes next. The download page says how to install it and what your computer will warn you about.
+<p>
+<a href="https://github.com/coltdorger/Starforge/releases/latest/download/Starforge-Windows-Setup.exe"><img src="pictures/download-windows.png" width="390" alt="Download for Windows 10 or 11"></a>
+<a href="https://github.com/coltdorger/Starforge/releases/latest/download/Starforge-Mac.zip"><img src="pictures/download-mac.png" width="390" alt="Download for Mac with Apple chip"></a>
+</p>
 
-**Chapter 1: Defense of Earth**
+Click the button for your computer. The download starts right away. It is free and needs no account.
 
-- **Unified Earth** and **US President**: two campaigns against the landing, with industry, research, government, air, sea, trenches, and battles you can watch on the ground
-- **Occupied Earth**: the war is lost, and you lead the resistance
-- **Training**: twelve short lessons
+## 2. Install
 
-**Chapter 2: The Long Road Out**
+### Windows
 
-- A hundred years: rebuild the burned Earth, launch rockets, put stations together, found towns on the Moon and on Mars
-- Draw your own ships and send them through a solar system that moves as the real one does
-- Look into the dark with telescopes, and fight one last war in space
+1. Wait until the download is finished (about 550 MB). If your browser says that the file is not commonly downloaded, choose **Keep**.
+2. Open **Starforge-Windows-Setup.exe** in your *Downloads* folder.
+3. Windows shows a blue warning, because the game is new and Windows does not know it yet. Click **More info**, then **Run anyway**.
+4. Accept the terms, click **Next** until you see **Install**, then **Finish**. The game starts.
 
-![A station with 24 ports](https://github.com/coltdorger/Starforge/releases/download/playtest-0.2.0/station.jpg)
-![War on the map](https://github.com/coltdorger/Starforge/releases/download/playtest-0.2.0/war.jpg)
+<img src="pictures/windows-warning.png" width="800" alt="Click More info, then Run anyway">
 
-Found a problem, or got bored somewhere? Please [write it down here](https://github.com/coltdorger/Starforge/issues/new). *Report* on the title screen makes a file you can attach.
+From now on you find **Starforge** on your desktop and in the Start menu.
+
+<details>
+<summary><b>There is no "Run anyway" on my computer</b></summary>
+
+<br>Some computers only allow programs that Windows already knows. Try the version without an installer: download [Starforge-Windows.zip](https://github.com/coltdorger/Starforge/releases/latest/download/Starforge-Windows.zip), right-click it, choose *Extract All*, open the new folder and start **Starforge.exe**. If Windows blocks that too, the game cannot run on this computer yet. Please do not switch off any protection for it.
+</details>
+
+### Mac
+
+You need a Mac with an Apple chip. The Apple menu, *About This Mac*, shows it: M1, M2, M3 or newer.
+
+1. Wait until the download is finished (about 670 MB) and open **Starforge-Mac.zip** in your *Downloads* folder.
+2. A folder opens. Drag **Starforge** from it into your *Applications* folder, then open it there.
+3. Your Mac says that it was not opened. Click **Done**.
+4. Open *System Settings*, choose *Privacy & Security*, scroll down and click **Open Anyway**. Confirm with your password. The game starts.
+
+<img src="pictures/mac-warning.png" width="800" alt="Click Done, then Open Anyway in the System Settings">
+
+You only do this once. We build the Mac version without having a Mac to try it on, so please [tell us](https://github.com/coltdorger/Starforge/issues/new) whether it works.
+
+## 3. Play
+
+Choose **Training** on the title screen if you are new. The twelve short lessons take about an hour, and you can stop after any of them. For space, choose **Chapter Two**. You do not need to finish Chapter 1 first.
+
+**You need:** 8 GB of memory (16 GB is better), 3 GB of free space and a mouse.
+
+**A new version is out?** Download it again and install it over the old one. Your campaigns stay.
 
 ---
 
-# The first version, in the browser
+## What the game is
 
-Everything below, and all the code in this repository, belongs to the first version of the game, which ran in a browser. The game for Windows and Mac grew out of it.
+**Chapter 1: Defense of Earth.** Three Elven fleets hang in orbit. You have 120 days to steer your nation, build your armies and draw your fronts. Then they land. Lead a united Earth, be the president of the United States, or lead the resistance after the war is lost. You can watch the battles on the ground.
 
+**Chapter 2: The Long Road Out.** A hundred years to rebuild the burned Earth, build giant stations, found towns on the Moon and on Mars, and win one last war in space.
 
-Play **Chapter 1, Defense of Earth**. You have 120 days to
-prepare for an Elven invasion, then you fight to hold six mega cities and take the planet back.
-The Elven are stronger unit for unit but have never fought a modern combined army, and they get
-better the longer the war lasts.
+![A battle on the ground](pictures/battle.jpg)
+![A town on the Moon](pictures/moon-town.jpg)
 
-## Play on a laptop
+This is a playtest: unfinished, and your opinion shapes it. [What is new](https://github.com/coltdorger/Starforge/releases/latest) · [Report a problem or an idea](https://github.com/coltdorger/Starforge/issues/new)
 
-Download [the main branch ZIP](https://github.com/coltdorger/Starforge/archive/refs/heads/main.zip) and extract it, or pull the latest main branch. Install [Node.js 24](https://nodejs.org). On Windows, double-click **Start Starforge.cmd** in the extracted folder. Keep the terminal open while playing. On other platforms use the commands below.
-
-Choose **US President** for the 300-formation campaign. The separate **Unified Earth** option starts with 137 formations under joint command and a smaller invasion. Existing saves keep their original forces and countdown. Browser saves are local to the device, browser profile and port.
-
-```
-npm ci
-npm run dev -- --open
-```
-
-Then open the address it prints (usually http://localhost:5173).
-
-| Command | What it does |
-|---|---|
-| `npm run dev` | Start the game locally with live reload |
-| `npm test` | Run the rules tests |
-| `npm run build` | Type-check and build a production copy into `dist/` |
-
-## The first 120 days
-
-- Issue the first public statement. Intel updates as satellite observations turn suspected sightings into a confirmed fleet.
-- In **Intel → Coalition summit**, spend influence on negotiations. A delegation grants command of its industry and forces at 100% support. Automatic production only uses idle allied cities and protects resource reserves. Select Manual to stop new automatic contracts.
-- Drag a counter to order it directly. Shift-drag to select a group. In the bottom tray, set the count and drag the tile to detach. Lock keeps formations separate. Right-click to order and Shift-right-click to add a waypoint.
-- Select aircraft to see their combat and rebase ranges. Select a fleet to see eligible coastlines and right-click water to position it. Open F1 for controls and settings.
-- Save version 12 upgrades versions 10 and 11. Older maps require a new campaign. See [interface](docs/UI_SPEC.md) and [tuning](docs/COMMAND_BALANCE.md).
-- On first contact, 150–200 Elven formations arrive at 12 sites in the presidential campaign. Spires are counted separately. Occupied land produces new units after five uncontested days. Inspect captured regions for production timers.
-
-[Playtest report and screenshots](docs/CHAPTER_ONE_QA.md) · [Proposed story for Chapters 2 and 3](docs/AFTER_EARTH.md)
-
-## How to play
-
-- Open **3D city** to inspect a district. Use **City buildings** to commission projects. Ordinary cities have two slots and mega cities have three. Naval yards require a coast.
-- Click morale or unity to open the Home Front. Check Operations for live battles and select a battle to see losses.
-- Left-click a territory to select it. Drag the map or use the arrow keys to pan. More map folds the side panels. Scroll to zoom.
-- Build units in your cities from the left panel. Start research on the right; the technology
-  and military trees each research one project at a time.
-- To move units, choose how many with + or All, then right-click the destination.
-- Research Strategic Airlift for automatic travel between friendly cities and Strategic Sealift for sea crossings.
-- In Intel, choose Guard cities or Counterattack to delegate the war. Lock a formation to reserve it for manual control. A priority city gets extra defenders.
-- Use Print $1,000 in Intel when cash runs low. Each issue adds four points of persistent inflation and reduces real revenue.
-- Use the city production filters to browse Land, Air, Sea and Missiles. Select any unit name, including locked units, to see a 3D preview and the required research.
-- Radar stations, mobile radar and AWACS improve local landing warnings. Only the best warning bonus applies. Stationary theater defense also helps neighboring regions.
-- In peaceful regions, stationary supply trucks restore land units on friendly ground. Carriers restore aircraft. Repairs pause during shortages.
-- Fire from a cruise battery or stopped destroyer. They reload after 24 or 36 hours respectively. Nuclear missiles require separate confirmation and are single-use.
-- Artillery and cruisers fire into the next territory without being hit back.
-- Terrain matters: armor on plains and desert, infantry in cities, forests and mountains.
-  Mountains can be fortified further than anywhere else.
-- Adopt doctrines in the Doctrine tab. Some choices close others for the rest of the war.
-- Watch morale and unity in the top bar. Random events will ask you for decisions that move
-  them, and The Earth Dispatch reports how the war and your choices are going.
-- In Intel, choose Quantity for basic forces, Balanced for combined arms or Quality for advanced equipment. Nuclear launches always require your authorization.
-- Track estimated human deaths and orbital defenses in Intel. Ten major assaults follow first contact at 21-day intervals. Destroy Spires to cut reinforcements and research orbital defenses to speed up fleet kills.
-- Reclaim all territory and clear the invasion so Earth can shoot down the command fleet and salvage its drive. You lose if all six mega
-  cities fall, or if morale collapses to zero.
-
-The game saves in your browser once per in-game day and when you press Save.
-
-See [Chapter 1 screenshots, campaign tests and balance results](docs/CHAPTER_ONE_QA.md).
-
-## How the code is organized
-
-```
-src/
-  data/      Game content as data: map, terrain, units, tech, doctrines, events.
-  game/      The rules. engine.ts runs the war, society.ts runs the home front
-             (morale, unity, doctrines, events, newspaper). No renderer or browser code.
-  render/    Three.js top-down 3D view and model loading.
-  ui/        Panels, top bar, and modals.
-  main.ts    Wires the engine, view, and UI together.
-tests/       Rules tests (Vitest).
-docs/        Design, roadmap, and the model and interface specs for Astra 6.3.
-public/models/final/   Final 3D models go here.
-```
-
-The rules in `src/game` never import from `src/render` or `src/ui`. The whole game is one
-JSON-serializable state object advanced by `tick()`, so it can be tested without a browser and
-moved to a server later for multiplayer.
-
-## Adding or replacing a 3D model
-
-Astra 6.3 is the primary designer of the visual models. Until a final model exists, the game
-draws a simple placeholder shape for each unit.
-
-To replace one, export it as `<unit id>.glb` and put it in `public/models/final/`. Reload the
-game and it is used automatically. Unit ids and model requirements are in
-[docs/ASSET_SPEC.md](docs/ASSET_SPEC.md).
-
-## Documents
-
-- [docs/DESIGN.md](docs/DESIGN.md): the rules, the Elven escalation, terrain, and the home front.
-- [docs/ROADMAP.md](docs/ROADMAP.md): what is built, what is waiting on design, and what comes next.
-- [docs/UI_SPEC.md](docs/UI_SPEC.md): every screen and element of the interface, for Astra 6.3.
-- [docs/ASSET_SPEC.md](docs/ASSET_SPEC.md): every 3D model needed and its technical rules.
-- [docs/ASTRA_SETUP_PROMPT.md](docs/ASTRA_SETUP_PROMPT.md): the prompt that starts Astra 6.3 on the project.
+<sub>The files behind the green *Code* button are not the game. They belong to the [first version, which ran in a browser](docs/BROWSER_VERSION.md).</sub>
