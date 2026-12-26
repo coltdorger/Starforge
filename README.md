@@ -36,7 +36,7 @@ From now on you find **Starforge** on your desktop and in the Start menu.
 
 You need a Mac with an Apple chip. The Apple menu, *About This Mac*, shows it: M1, M2, M3 or newer.
 
-1. Wait until the download is finished (about 670 MB) and open **Starforge-Mac.zip** in your *Downloads* folder.
+1. Wait until the download is finished (about 680 MB) and open **Starforge-Mac.zip** in your *Downloads* folder.
 2. A folder opens. Drag **Starforge** from it into your *Applications* folder, then open it there.
 3. Your Mac says that it was not opened. Click **Done**.
 4. Open *System Settings*, choose *Privacy & Security*, scroll down and click **Open Anyway**. Confirm with your password. The game starts.
