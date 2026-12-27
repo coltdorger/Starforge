@@ -11,7 +11,7 @@
 
 Click the button for your computer. The download starts right away. It is free and needs no account.
 
-**Newest version: 0.4.0**, December 26, 2026. [What is new](https://github.com/coltdorger/Starforge/releases/latest)
+**Newest version: 0.5.0**, December 27, 2026. [What is new](https://github.com/coltdorger/Starforge/releases/latest)
 
 **You are on a phone?** The game needs a computer. Open this page there: `github.com/coltdorger/Starforge`
 
@@ -38,22 +38,30 @@ From now on you find **Starforge** on your desktop and in the Start menu.
 
 You need a Mac with an Apple chip. The Apple menu, *About This Mac*, shows it: M1, M2, M3 or newer.
 
-1. Wait until the download is finished (about 680 MB) and open **Starforge-Mac.zip** in your *Downloads* folder.
-2. A folder opens. Drag **Starforge** from it into your *Applications* folder, then open it there.
+1. Wait until the download is finished (about 690 MB). In your *Downloads* folder you find the folder **Starforge 0.5.0**. If you see **Starforge-Mac.zip** instead, open it, and the folder appears beside it.
+2. Open the folder and drag **Starforge** into your *Applications* folder, then open it there.
 3. Your Mac says that it was not opened. Click **Done**.
 4. Open *System Settings*, choose *Privacy & Security*, scroll down and click **Open Anyway**. Confirm with your password. The game starts.
 
 <img src="pictures/mac-warning.png" width="800" alt="Click Done, then Open Anyway in the System Settings">
 
-You only do this once. We build the Mac version without having a Mac to try it on, so please [tell us](https://github.com/coltdorger/Starforge/issues/new) whether it works.
+You only do this once. The game needs macOS 12 or newer. If your Mac shows something else, *READ ME FIRST* in the folder helps. We build the Mac version without having a Mac to try it on, so please [tell us](https://github.com/coltdorger/Starforge/issues/new) whether it works.
 
 ## 3. Play
 
-Choose **Training** on the title screen if you are new. The twelve short lessons take about an hour, and you can stop after any of them. For space, choose **Chapter Two**. You do not need to finish Chapter 1 first.
+New to games like this? Click **Unified Earth** and answer the question with **Beginner**. A card then shows you one step at a time. **Training** has twelve short lessons, if you want to practice first. For space, choose **Chapter Two**. You do not need to finish Chapter 1 first.
 
-**You need:** 8 GB of memory (16 GB is better), 3 GB of free space and a mouse.
+**You need:** 8 GB of memory (16 GB is better), 3 GB of free space (5 GB if the game may update itself) and a mouse.
 
-**A new version is out?** Download it again and install it over the old one. Your campaigns stay.
+**You play an older version?** Install this one over it. Your campaigns stay. On Windows the game can then update itself, if you allow it, usually with a few MB. On a Mac you download each new version here.
+
+<details>
+<summary><b>The update does not work on my computer</b></summary>
+
+<br>Your old version stays whole, so you can go on playing. The game says in plain words what was wrong. If another program holds a file, wait a few minutes and try again: often it is a virus scanner that looks at it. An update needs about 2 GB of free space beside the game.
+
+If it still does not work, download the game here again and install it over the old one. If you use the zip file, extract it into a new folder and delete the old one. Your campaigns are in another place and stay.
+</details>
 
 ---
 
@@ -69,8 +77,18 @@ Choose **Training** on the title screen if you are new. The twelve short lessons
 ![A battle on the ground](pictures/battle.jpg)
 ![A town on the Moon](pictures/moon-town.jpg)
 
-**New in 0.4:** make the whole Earth rich again with the new page *Industry*, watch space battles from among the ships, and try one right away with *New: battle in space* on the title screen.
+**New in 0.5:**
 
-This is a playtest: unfinished, and your opinion shapes it. [What is new](https://github.com/coltdorger/Starforge/releases/latest) · [Report a problem or an idea](https://github.com/coltdorger/Starforge/issues/new)
+- **Three levels:** Beginner, Intermediate and Expert.
+- **What now?** One card shows the next useful step, and why.
+- **Orders for ships:** reserve haulers for a world, and let fleets guard one. You can watch them leave.
+- **Save** from everywhere with one button.
+- **Small updates** on Windows.
+
+![Haulers leave a station above the Earth](pictures/leaving.jpg)
+
+Want to see a space battle right away? Click *New: battle in space* on the title screen.
+
+This is a playtest: unfinished, and your opinion shapes it. [What is new](https://github.com/coltdorger/Starforge/releases/latest) · [Report a problem or an idea](https://github.com/coltdorger/Starforge/issues/new) (needs a free GitHub account)
 
 <sub>The files behind the green *Code* button are not the game. They belong to the [first version, which ran in a browser](docs/BROWSER_VERSION.md).</sub>
