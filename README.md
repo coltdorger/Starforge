@@ -53,7 +53,7 @@ New to games like this? Click **Unified Earth** and answer the question with **B
 
 **You need:** 8 GB of memory (16 GB is better), 3 GB of free space (5 GB if the game may update itself) and a mouse.
 
-**You play an older version?** Install this one over it. Your campaigns stay. On Windows the game can then update itself, if you allow it, usually with a few MB. On a Mac you download each new version here.
+**You play an older version?** Close the game and install this one over it. Your campaigns stay. On Windows the game can then update itself, if you allow it, usually with a few MB. On a Mac you download each new version here.
 
 <details>
 <summary><b>The update does not work on my computer</b></summary>
