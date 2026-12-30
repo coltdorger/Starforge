@@ -11,7 +11,7 @@
 
 Click the button for your computer. The download starts right away. It is free and needs no account.
 
-**Newest version: 0.5.0**, December 27, 2026. [What is new](https://github.com/coltdorger/Starforge/releases/latest)
+**Newest version: 0.5.1**, December 29, 2026. [What is new](https://github.com/coltdorger/Starforge/releases/latest)
 
 **You are on a phone?** The game needs a computer. Open this page there: `github.com/coltdorger/Starforge`
 
@@ -38,7 +38,7 @@ From now on you find **Starforge** on your desktop and in the Start menu.
 
 You need a Mac with an Apple chip. The Apple menu, *About This Mac*, shows it: M1, M2, M3 or newer.
 
-1. Wait until the download is finished (about 690 MB). In your *Downloads* folder you find the folder **Starforge 0.5.0**. If you see **Starforge-Mac.zip** instead, open it, and the folder appears beside it.
+1. Wait until the download is finished (about 690 MB). In your *Downloads* folder you find the folder **Starforge 0.5.1**. If you see **Starforge-Mac.zip** instead, open it, and the folder appears beside it.
 2. Open the folder and drag **Starforge** into your *Applications* folder, then open it there.
 3. Your Mac says that it was not opened. Click **Done**.
 4. Open *System Settings*, choose *Privacy & Security*, scroll down and click **Open Anyway**. Confirm with your password. The game starts.
@@ -53,7 +53,10 @@ New to games like this? Click **Unified Earth** and answer the question with **B
 
 **You need:** 8 GB of memory (16 GB is better), 3 GB of free space (5 GB if the game may update itself) and a mouse.
 
-**You play an older version?** Close the game and install this one over it. Your campaigns stay. On Windows the game can then update itself, if you allow it, usually with a few MB. On a Mac you download each new version here.
+**You play an older version?**
+
+- **0.5.0 on Windows:** you need no download. Start the game and press **Update** on the title screen. If you do not see it, press *Look now* under *Settings*.
+- **Anything older, or a Mac:** close the game and install this one over it. Your campaigns stay. On Windows the game can then update itself, if you allow it. On a Mac you download each new version here.
 
 <details>
 <summary><b>The update does not work on my computer</b></summary>
